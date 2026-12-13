@@ -1,9 +1,11 @@
 # Dependencies & build outputs
+# Obsidian portal build output
+portal/_site/
+portal/data/*.json
 node_modules/
 dist/
 dist-electron/
 /release/
-book/
 *.tsbuildinfo
 
 # Untracked local research, handoff, and helper scripts

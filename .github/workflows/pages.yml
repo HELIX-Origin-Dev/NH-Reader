@@ -1,11 +1,10 @@
-name: Deploy Documentation (mdBook)
+name: Deploy Documentation (Obsidian)
 
 on:
   push:
     branches: [main]
     paths:
-      - 'docs/**'
-      - 'book.toml'
+      - 'portal/**'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
@@ -20,7 +19,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build mdBook Site
+    name: Build documentation site
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -28,44 +27,35 @@ jobs:
         with:
           token: ${{ secrets.PAT_TOKEN || github.token }}
 
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
       - name: Setup Pages
         id: pages
         uses: actions/configure-pages@v6
 
-      - name: Cache mdBook & mdbook-mermaid binaries
-        id: cache-mdbook
-        uses: actions/cache@v6
-        with:
-          path: ~/.local/bin
-          key: mdbook-0.4.44-mermaid-0.14.0-${{ runner.os }}
-
-      - name: Install mdBook & mdbook-mermaid
-        if: steps.cache-mdbook.outputs.cache-hit != 'true'
-        run: |
-          mkdir -p ~/.local/bin
-          curl -sSL https://github.com/rust-lang/mdBook/releases/download/v0.4.44/mdbook-v0.4.44-x86_64-unknown-linux-gnu.tar.gz | tar -xz -C ~/.local/bin
-          curl -sSL https://github.com/badboy/mdbook-mermaid/releases/download/v0.14.0/mdbook-mermaid-v0.14.0-x86_64-unknown-linux-gnu.tar.gz | tar -xz -C ~/.local/bin
-          chmod +x ~/.local/bin/mdbook ~/.local/bin/mdbook-mermaid
-
+      # Zero-build assembler (portal/scripts/build-pages.mjs): no
+      # npm install needed — js-yaml/marked are vendored. Output is
+      # self-contained (copies CNAME, _config.yml, assets/, data/).
       - name: Build documentation
+        working-directory: portal
         run: |
-          export PATH="$HOME/.local/bin:$PATH"
-          mdbook-mermaid install .
-          mdbook build
-          if [ -f docs/CNAME ]; then cp docs/CNAME book/CNAME; fi
-          if [ -f docs/health ]; then cp docs/health book/health; fi
-          touch book/.nojekyll
+          node scripts/build-pages.mjs _site
+          printf '{"status":"ok","service":"nh-reader-docs","domain":"nh-reader.helix-origin.club"}\n' > _site/health
+          touch _site/.nojekyll
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v5
         with:
-          path: ./book
+          path: portal/_site
 
   deploy:
     name: Deploy to GitHub Pages
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${steps.deployment.outputs.page_url}
     runs-on: ubuntu-latest
     needs: build
     steps:
