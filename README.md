@@ -71,7 +71,8 @@ Requires Node.js 20+.
 ```
 npm install
 node scripts/dev/start.mjs   # dev loop (Vite renderer + Electron)
-npm test                     # unit lane (other lanes via tests/run.mjs)
+node scripts/check/typecheck.mjs
+node scripts/check/lint.mjs
 ```
 
 Builds and packaging are scripted under `scripts/build/`; the

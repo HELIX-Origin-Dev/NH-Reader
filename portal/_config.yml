@@ -5,7 +5,7 @@
 # assets/js/site-config.js (merged over assets/js/config.js defaults).
 
 title: "NH Reader Documentation"
-description: "User and developer documentation for NH Reader — clean desktop doujin reader, hard-filtering catalog browser, account sync, and offline CBZ library for nhentai.net."
+description: "User and developer documentation for NH Reader — desktop doujin reader, hard-filtering catalog browser, account sync, and offline CBZ library for nhentai.net."
 logo: /assets/img/logo.svg
 color_scheme: dark
 

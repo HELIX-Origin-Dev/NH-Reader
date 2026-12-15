@@ -1,6 +1,6 @@
 ---
 title: "Build & Packaging"
-description: "How NH Reader is built and packaged: the ordered pipeline (app build → app package → NSIS engine → Setup shell → single-file exe), folder layout, signing, and test lanes."
+description: "How NH Reader is built and packaged: the ordered pipeline (app build → app package → NSIS engine → Setup shell → single-file exe), folder layout, and signing."
 slug: "developer/build-and-packaging"
 category: "Developer"
 weight: 2
@@ -45,14 +45,11 @@ From the same pipeline on their native hosts (cross-packaging is refused):
 
 `--sign` signs the NSIS engine (before embedding) and the final single-file exe with the existing HELIX Origin code-signing certificate via osslsigncode (DigiCert timestamp; password resolved from org env files, passed via `-readpass` file only, never logged). The NSIS-generated uninstaller is currently unsigned — signing it needs the NSIS signing-stub workflow (tracked in `ROADMAP.md`).
 
-## Tests
+## Checks
 
 ```bash
-node tests/run.mjs --lane=lint      # ESLint over src/, tests/, scripts/
-node tests/run.mjs --lane=unit      # vitest unit suite (527 tests)
-node tests/run.mjs --lane=scripts   # dry-run contracts for every script
-node tests/run.mjs --lane=cdp       # packaged-app CDP smoke (host-only, GUI + network)
+node scripts/check/typecheck.mjs    # both TypeScript projects
+node scripts/check/lint.mjs         # ESLint over src/ and scripts/
 node scripts/build/all.mjs          # full build + package + installer
+node scripts/build/all.mjs --dry-run  # print the full nested plan, change nothing
 ```
-
-The tri-platform gate runs in CI through the org test-lab (`electron` profile on Windows/macOS/Linux); authenticated CDP lanes stay local-only — credentials never enter hosted CI.

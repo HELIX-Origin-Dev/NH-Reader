@@ -1,7 +1,7 @@
 // ESLint flat config — the lint lane's rule surface (see scripts/check/lint.mjs).
 //
-// Scope: TypeScript sources under src/ and tests/, plus the Node .mjs
-// tooling under scripts/ and tests/. Recommended rule sets only, with
+// Scope: TypeScript sources under src/, plus the Node .mjs
+// tooling under scripts/. Recommended rule sets only, with
 // unused-variable checks aligned to the TS projects' noUnusedLocals
 // (underscore-prefixed names are deliberate omissions).
 
@@ -16,7 +16,7 @@ export default tseslint.config(
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
-    files: ['src/**/*.{ts,tsx}', 'tests/**/*.ts'],
+    files: ['src/**/*.{ts,tsx}'],
     languageOptions: {
       ecmaVersion: 'latest',
       sourceType: 'module',
@@ -36,7 +36,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['scripts/**/*.mjs', 'tests/**/*.mjs', 'eslint.config.mjs', 'vitest.config.mts', 'vitest.cdp.config.mts'],
+    files: ['scripts/**/*.mjs', 'eslint.config.mjs'],
     languageOptions: {
       ecmaVersion: 'latest',
       sourceType: 'module',

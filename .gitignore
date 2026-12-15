@@ -18,6 +18,9 @@ dist-electron/
 build/app/
 build/installer/
 portal/_site/
+portal/data/*.json
+# Temp generation scripts — never committed; generated assets are committed instead.
+scripts/assets/
 *.tsbuildinfo
 
 # ── Caches ─────────────────────────────────────────────────────────────────
@@ -38,6 +41,7 @@ certs/
 *.key
 *.pfx
 *.p12
+*.cer
 .env
 *.env
 .env.*
@@ -55,7 +59,7 @@ coverage/
 # ── Editors & tooling ──────────────────────────────────────────────────────
 .vscode/
 .idea/
-.opencode/
+/.opencode/
 *.swp
 *.swo
 
@@ -63,8 +67,8 @@ coverage/
 AGENTS.md
 HANDOFF.md
 CLAUDE.md
-.cursor/
-.continue/
+/.cursor/
+/.continue/
 research/
 
 # ── OS artifacts ───────────────────────────────────────────────────────────

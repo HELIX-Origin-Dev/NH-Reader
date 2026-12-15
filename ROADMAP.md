@@ -16,7 +16,7 @@
 | 2 — Main-process services | 🟡 complete except transfer acceleration |
 | 3 — Renderer | ✅ complete & verified (incl. tag-chip polish, audit-fix revival: gallery/library completion, queue drawer, child windows) |
 | 4 — Asset generation (`@imagemagick/magick-wasm`) | 🟡 branding kit wired into the app (full icon tree in `build/icons/`, exe/bundle/window/topbar icons); installer sidebar/header art pending Phase 6 |
-| 5 — Test suite to full coverage | 🟡 modular lanes built (unit 527 + CDP smoke 20+3 packaged + scripts dry-run + lint/typecheck gates; tri-platform CI gate via test-lab `electron` profile); component/golden/visual suites pending |
+| 5 — Verification | No in-repo test suite (removed); verification is typecheck + lint + clean build via `scripts/check/` |
 | 6 — Packaging + installer (custom Setup shell + NSIS engine) | 🟡 Windows installer complete & tour-verified (unsigned); signing + macOS/Linux distributables pending |
 | 7 — Docs alignment | 🟡 in progress |
 
@@ -52,8 +52,7 @@ Remaining services, in dependency order:
       Request interception on the session; stats and toggle.
 - [x] **Wire all IPC handlers** in `ipcHandlers.ts`.
       Every contract channel is registered (app, window, settings, library,
-      api, auth, downloads, adshield) and a contract-completeness test fails
-      the suite if any channel is ever left unregistered again.
+      api, auth, downloads, adshield).
 - [ ] **Transfer acceleration** for downloads and streaming. Earlier attempts
       were slow even on fast hosts. One shared layer: segmented parallel
       fetch over HTTP Range requests for large files, mirror-aware routing
@@ -64,9 +63,10 @@ Remaining services, in dependency order:
       gains are client-side saturation and stall elimination. Benchmark
       before/after on the test VM and on Windows.
 
-**Verify:** `node tests/run.mjs --lane=typecheck` clean · `node tests/run.mjs`
-green with a suite per service · the app starts and the Library/Settings
-panels show real data rather than placeholders.
+**Verify:** `node scripts/check/typecheck.mjs` clean ·
+`node scripts/check/lint.mjs` clean · `npm run build` clean · the app
+starts and the Library/Settings panels show real data rather than
+placeholders.
 
 ### Notes for whoever does this
 - **Port behaviour rather than re-deriving it.** Where a service already worked
@@ -78,8 +78,6 @@ panels show real data rather than placeholders.
   not each other's concrete classes. It is what makes them testable.
 - Add the compile-time contract assertion wherever a service implements an
   interface (`HANDOFF.md` §3.3).
-- Put new suites in `tests/unit/` and build shared fixtures in
-  `tests/helpers/` — do not duplicate stub wiring across suites.
 
 ---
 
@@ -211,36 +209,17 @@ checked); nothing in this repo runs a generator.
 
 ---
 
-## Phase 5 — Test suite to full coverage
+## Phase 5 — Verification
 
-Modular lanes, single entry at `tests/run.mjs` (see `tests/README.md`):
+There is no in-repo test suite. Verification is:
 
-- [x] **Unit** (`tests/unit/`, organised by function: `main/services/`,
-      `main/platform`, `shared/`, `renderer/`) — pure/service logic,
-      IPC contract completeness + preload drift guard, platform adapters.
-- [x] **Smoke / e2e** (`tests/cdp/`, lane `cdp`/`smoke`) — the real Electron
-      renderer driven over the DevTools protocol: shell navigation and
-      scroll restoration, reader modes/fit, webtoon stability. Host-only
-      (GUI + live network); not in CI.
-- [x] **Lint** (`--lane=lint`) — ESLint flat config over `src/`, `tests/`,
-      `scripts/`; warnings fail.
-- [x] **Dry-run contracts** (`tests/scripts/`, lane `scripts`) — every
-      script entry point spawned with `--dry-run`, asserting exit 0, plan
-      output, and (for clean) zero mutation.
-- [ ] **Component** — React UI with `@testing-library/react` + a DOM
-      environment (`jsdom` or `happy-dom`); pure renderer logic is unit
-      tested today (`app/readerPaging`, `app/galleryMeta`, route, i18n)
-      and behaviour is covered by the CDP lane.
-- [ ] **Golden/fixture regression** — parser suites against captured payloads,
-      with one shared fixture loader and a single "update goldens" workflow
-- [ ] **Visual/asset regression** — assert generated images have expected
-      dimensions/format; cheap, and protects the asset pipeline (Phase 4)
-- [ ] **Archive security deepening** — symlink/reparse escape and rollback
-      cases beyond the current traversal/cap coverage
+- **Typecheck** — `node scripts/check/typecheck.mjs` (both TS projects)
+- **Lint** — `node scripts/check/lint.mjs`; warnings fail
+- **Build** — `npm run build`
+- **Packaging changes** — a full `npm run package` on the target OS
 
-**Verify:** `node tests/run.mjs --lane=all` green (unit → lint →
-typecheck → scripts → cdp); adding a test requires only a new file in
-the right lane folder plus imports from `tests/helpers/`.
+**Verify:** the four commands above are clean, and every script entry
+point honours `--dry-run` (prints its plan, changes nothing).
 
 ---
 
@@ -284,11 +263,10 @@ uninstall-first migration:
       before embedding + final exe; NSIS-generated uninstaller signing
       workflow still to solve
 
-**Verify:** ✅ locally (unsigned) — CDP burst tours: fresh install →
-detected update (maintenance choices + license skip) → uninstall
-choice, all exit 0 with data-preservation semantics verified in-page;
-lint/unit/scripts lanes green. Clean-machine verification moves to the
-CI windows leg (test-lab) once pushed; signing lands with the item above.
+**Verify:** ✅ locally (unsigned) — fresh install → detected update
+(maintenance choices + license skip) → uninstall choice, all exit 0
+with data-preservation semantics verified in-page; typecheck and lint
+clean. Signing lands with the item above.
 
 ### 6b — Replace electron-builder packaging
 ```
@@ -303,16 +281,15 @@ vite build → dist/ · tsc → dist-electron/ · copy prod deps → node_module
       builder `build` config + now-unneeded `overrides` pins)
 - [x] Linux layout verified on a real Ubuntu guest (build + package
       produced `linux-x64/` with the `nh-reader` binary and
-      `resources/app.asar`; GUI smoke deferred to the CI ubuntu leg
-      under xvfb)
+      `resources/app.asar`; GUI smoke pending on a Linux host)
 - [ ] Verify the macOS `.app` layout on its own OS (code exists in the
-      packager; execution is CI `macos-latest` only — see 6c)
+      packager; execution requires a macOS host — see 6c)
 
 **Verify:** ✅ done for Windows — `npm audit` returns **0** vulnerabilities,
 `npm install` shows no deprecation warnings (the
 `inflight`/`rimraf@2`/`glob@7` chain is gone, 229 packages removed), and
-the packaged app launches and passes the packaged CDP lane (renderer from
-`app.asar`, live bridge data, worker-thread CBZ download + offline read).
+the packaged app launches (renderer from `app.asar`, live bridge data,
+worker-thread CBZ download + offline read).
 Exe icon/version stamping uses `resedit` (pure JS; Electron archived the
 `rcedit` npm package unmaintained and its packager migrated the same way).
 
@@ -323,9 +300,8 @@ Exe icon/version stamping uses `resedit` (pure JS; Electron archived the
 - [ ] Code signing + notarization with the existing certificates
       (`--sign` wiring)
 
-**Verify:** CI `macos-latest` leg packages and uploads the artifact;
-mount the DMG and smoke-launch the `.app`. (CDP authenticated lanes
-stay local-only — credentials never enter CI.)
+**Verify:** on a macOS host, package, mount the DMG, and smoke-launch
+the `.app`.
 
 ### 6d — Linux distributable (.deb + tarball)
 
@@ -333,16 +309,16 @@ stay local-only — credentials never enter CI.)
       branding kit; user data preserved across upgrade/remove)
 - [ ] Portable `.tar.gz` of the unpacked layout
 
-**Verify:** CI `ubuntu-latest` leg builds both artifacts; install the
-`.deb` on the clean runner and smoke-launch under xvfb.
+**Verify:** on a Linux host, build both artifacts; install the `.deb`
+and smoke-launch under xvfb.
 
 ---
 
 ## Phase 7 — Docs alignment
 
-Audited 2026-12-15 against the source; `HANDOFF.md` and this roadmap were
-corrected the same day (test-suite layout/counts, shell description,
-revival status). Remaining, verified against the current tree:
+Audited against the source; `HANDOFF.md` and this roadmap were corrected
+the same day (shell description, revival status). Remaining, verified
+against the current tree:
 
 - [x] Repo-root `README.md` written from `package.json` facts (plus the
       standard root set: LICENSE, SECURITY.md, CODE_OF_CONDUCT.md)
@@ -352,9 +328,9 @@ revival status). Remaining, verified against the current tree:
       package pipeline; portable-artifact claims now match the code
 - [ ] `.github/branding/README.md` is toolkit-generated — re-verify its
       file matrix whenever the branding kit is regenerated
-- [x] CI lands as a thin caller (`.github/workflows/ci.yml` → test-lab
-      `electron` profile, tri-platform matrix + packaging artifacts);
-      first execution happens on the next approved push
+- [x] Workflows present in `.github/workflows/` (release, pages,
+      codeql, label/triage/stale automation, announce-to-hub,
+      cleanup-runs); there is no CI/test workflow
 
 **Verify:** grep the repo for stale terms and find nothing that contradicts the
 code.

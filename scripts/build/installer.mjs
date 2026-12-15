@@ -108,14 +108,16 @@ function newestMtimeAmong(roots) {
   return newest;
 }
 
-const CERT_PATH = path.join(
-  ROOT_DIR,
-  '..',
-  '..',
-  'certificates',
-  'certs',
-  'helix-origin-codesign.pfx',
-);
+const CERT_PATH = process.env.HELIX_CODESIGN_PFX
+  ? path.resolve(process.env.HELIX_CODESIGN_PFX)
+  : path.join(
+      ROOT_DIR,
+      '..',
+      '..',
+      'certificates',
+      'certs',
+      'helix-origin-codesign.pfx',
+    );
 
 function readOrgEnvValue(name) {
   const orgRoot = path.join(ROOT_DIR, '..', '..');

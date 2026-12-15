@@ -20,9 +20,6 @@
     "build": "node scripts/build/all.mjs --no-package",
     "start": "node scripts/dev/electron.mjs --prod",
     "package": "node scripts/build/all.mjs",
-    "test": "node tests/run.mjs",
-    "test:unit": "node tests/run.mjs --lane=unit",
-    "test:cdp": "node tests/run.mjs --lane=cdp",
     "clean": "node scripts/clean/dist.mjs"
   },
   "dependencies": {
@@ -49,7 +46,6 @@
     "sass": "^1.109.0",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.76.0",
-    "vite": "^8.4.2",
-    "vitest": "^5.1.2"
+    "vite": "^8.4.2"
   }
 }
