@@ -51,6 +51,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Install Electron binary
+        run: npx install-electron
+
       - name: Verify TypeScript & Build
         run: |
           node scripts/check/typecheck.mjs
