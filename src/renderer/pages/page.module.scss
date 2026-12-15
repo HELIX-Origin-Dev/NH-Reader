@@ -1,0 +1,51 @@
+/**
+ * Page-level styles shared by every routed page. Page-specific styles go in
+ * the page's own module; this file is the common frame (page head, sections,
+ * empty/loading states).
+ */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.pageTitle {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.pageSubtitle {
+  margin: 0;
+  color: var(--text-muted, #8b93a7);
+  line-height: 1.5;
+}
+
+.placeholder {
+  margin: 0;
+  padding: 1.25rem 1.5rem;
+  border: 1px solid var(--border-subtle, #23283c);
+  border-radius: 0.75rem;
+  color: var(--text-muted, #8b93a7);
+  line-height: 1.5;
+}
+
+.paramList {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.35rem 1rem;
+  margin: 0;
+  font-size: 0.95rem;
+
+  dt {
+    color: var(--text-muted, #8b93a7);
+    margin: 0;
+  }
+
+  dd {
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+  }
+}

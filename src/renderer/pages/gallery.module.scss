@@ -1,0 +1,240 @@
+/**
+ * Gallery detail — cover-first header with the information column beside it,
+ * then tag groups and comments below. Reader-app identity: the cover is the
+ * largest element; chrome stays quiet.
+ */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 1.4rem;
+}
+
+.header {
+  display: flex;
+  gap: 1.25rem;
+  align-items: flex-start;
+}
+
+.cover,
+.coverBlur {
+  width: 15rem;
+  max-width: 38%;
+  flex: none;
+  border: 1px solid var(--border-subtle, #23283c);
+  border-radius: 0.65rem;
+  background: var(--surface-raised, #141827);
+  object-fit: cover;
+}
+
+.coverBlur {
+  filter: blur(14px) saturate(0.8);
+
+  /* SFW blur is about previews — hovering deliberately reveals. */
+  &:hover {
+    filter: none;
+  }
+}
+
+.info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  font-size: 1.45rem;
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+
+.subtitle {
+  margin: 0;
+  color: var(--text-muted, #8b93a7);
+  line-height: 1.5;
+}
+
+.meta {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.3rem 1rem;
+  margin: 0;
+  color: var(--text-muted, #8b93a7);
+  font-size: 0.9rem;
+
+  dt,
+  dd {
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+  }
+
+  dd {
+    color: var(--text, #e6e9f2);
+  }
+}
+
+.actions {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 0.25rem;
+}
+
+.primaryAction {
+  appearance: none;
+  background: var(--accent, #38bdf8);
+  border: none;
+  border-radius: 0.5rem;
+  color: #0b1020;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+  padding: 0.55rem 1.4rem;
+
+  &:hover {
+    filter: brightness(1.08);
+  }
+}
+
+.action {
+  appearance: none;
+  background: none;
+  border: 1px solid var(--border-subtle, #23283c);
+  border-radius: 0.5rem;
+  color: var(--text-muted, #8b93a7);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.9rem;
+  padding: 0.45rem 1rem;
+
+  &:hover:not(:disabled) {
+    color: var(--text, #e6e9f2);
+    border-color: var(--border, #2e3550);
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+}
+
+.state {
+  color: var(--text-muted, #8b93a7);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.notice {
+  margin: 0;
+  padding: 1rem 1.25rem;
+  border: 1px dashed var(--border-subtle, #23283c);
+  border-radius: 0.75rem;
+  color: var(--text-muted, #8b93a7);
+}
+
+.sectionTitle {
+  margin: 0 0 0.5rem;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+/* Tags */
+.tags {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.tagGroup {
+  display: flex;
+  gap: 0.75rem;
+  align-items: baseline;
+}
+
+.tagGroupLabel {
+  color: var(--text-muted, #8b93a7);
+  font-size: 0.85rem;
+  min-width: 7.5rem;
+  flex: none;
+}
+
+.tagRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.tagPlain {
+  color: var(--text-muted, #8b93a7);
+  font-size: 0.85rem;
+  border: 1px solid var(--border-subtle, #23283c);
+  border-radius: 999px;
+  padding: 0.25rem 0.75rem;
+}
+
+/* Comments */
+.comments {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.commentList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.comment {
+  border-left: 2px solid var(--border-subtle, #23283c);
+  padding-left: 0.85rem;
+}
+
+.commentHead {
+  display: flex;
+  gap: 0.75rem;
+  align-items: baseline;
+}
+
+.commentAuthor {
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.commentDate {
+  color: var(--text-muted, #8b93a7);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.commentBody {
+  margin: 0.35rem 0 0;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 720px) {
+  .header {
+    flex-direction: column;
+  }
+
+  .cover,
+  .coverBlur {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .tagGroup {
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+}

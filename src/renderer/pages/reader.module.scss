@@ -1,0 +1,146 @@
+/**
+ * Reader — the page takes the whole content area. Three backgrounds (the
+ * setting), a thin control bar, and nothing else competing with the page
+ * image. Fit modes differ only in the page's sizing rules; webtoon is a
+ * vertical flow.
+ */
+
+.reader {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  margin: -0.75rem;
+  border-radius: 0.75rem;
+  overflow: hidden;
+}
+
+.bgObsidian {
+  background: #0a0b12;
+}
+
+.bgSlate {
+  background: #1d2233;
+}
+
+.bgBlack {
+  background: #000;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0.85rem;
+  border-bottom: 1px solid var(--border-subtle, #23283c);
+  background: color-mix(in srgb, #000 35%, transparent);
+  flex: none;
+}
+
+.barButton {
+  appearance: none;
+  background: none;
+  border: 1px solid var(--border-subtle, #23283c);
+  border-radius: 0.375rem;
+  color: var(--text-muted, #8b93a7);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.85rem;
+  padding: 0.25rem 0.7rem;
+
+  &:hover {
+    color: var(--text, #e6e9f2);
+    border-color: var(--border, #2e3550);
+  }
+}
+
+.barTitle {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.9rem;
+}
+
+.barPage {
+  color: var(--text-muted, #8b93a7);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.canvas {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Single/double spread. RTL reverses the visual order — the first page of a
+   pair sits on the right, matching right-to-left reading. */
+.spread {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 100%;
+  cursor: pointer;
+}
+
+.spreadRtl {
+  flex-direction: row-reverse;
+}
+
+.page {
+  display: block;
+  background: color-mix(in srgb, #000 20%, transparent);
+}
+
+.fitWidth {
+  max-width: 100%;
+  height: auto;
+}
+
+.fitHeight {
+  max-height: 100%;
+  width: auto;
+  align-self: center;
+}
+
+.fitOriginal {
+  max-width: none;
+  max-height: none;
+}
+
+/* Webtoon: pages flow vertically at full width. */
+.canvas[data-mode='webtoon'] {
+  display: block;
+  padding: 0;
+}
+
+.webtoonPage {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 0;
+}
+
+.notice {
+  margin: auto;
+  padding: 1rem 1.25rem;
+  color: var(--text-muted, #8b93a7);
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 0.5rem;
+  border-top: 1px solid var(--border-subtle, #23283c);
+  background: color-mix(in srgb, #000 35%, transparent);
+  flex: none;
+}

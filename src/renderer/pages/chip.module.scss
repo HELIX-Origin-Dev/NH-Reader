@@ -1,0 +1,39 @@
+/**
+ * Shared tag-chip styles — the single home for the chip look and its three
+ * states (the state colour is the information). Used via `pages/TagChip.tsx`.
+ */
+
+.chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  border: 1px solid var(--border-subtle, #23283c);
+  border-radius: 999px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.85rem;
+  padding: 0.25rem 0.75rem;
+
+  small {
+    font-size: 0.7rem;
+    opacity: 0.75;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+}
+
+.chipOff {
+  color: var(--text-muted, #8b93a7);
+}
+
+.chipFilter {
+  background: color-mix(in srgb, var(--accent, #38bdf8) 18%, transparent);
+  border-color: var(--accent, #38bdf8);
+  color: var(--text, #e6e9f2);
+}
+
+.chipBlock {
+  background: color-mix(in srgb, var(--danger, #f43f5e) 18%, transparent);
+  border-color: var(--danger, #f43f5e);
+  color: var(--text, #e6e9f2);
+}

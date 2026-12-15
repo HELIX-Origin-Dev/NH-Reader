@@ -1,0 +1,235 @@
+/**
+ * Settings page — form-panel layout with a quiet, readable rhythm. Rows are
+ * label/control pairs; dense but never cramped. The tag chips carry the only
+ * strong colour (their state is the information).
+ */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.pageTitle {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.panel {
+  border: 1px solid var(--border-subtle, #23283c);
+  border-radius: 0.75rem;
+  overflow: hidden;
+}
+
+.panelHeading {
+  margin: 0;
+  padding: 0.65rem 1rem;
+  background: var(--surface-raised, #141827);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.panelBody {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: 0.9rem 1rem 1.1rem;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(12rem, 18rem) 1fr;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.rowLabel {
+  color: var(--text-muted, #8b93a7);
+  font-size: 0.9rem;
+}
+
+.rowControl {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.plain {
+  color: var(--text, #e6e9f2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hint {
+  margin: 0.25rem 0 0;
+  color: var(--text-muted, #8b93a7);
+  font-size: 0.85rem;
+}
+
+.subheading {
+  margin: 0.5rem 0 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text, #e6e9f2);
+}
+
+.input {
+  background: var(--surface, #0f1320);
+  border: 1px solid var(--border-subtle, #23283c);
+  border-radius: 0.375rem;
+  color: var(--text, #e6e9f2);
+  font: inherit;
+  padding: 0.35rem 0.65rem;
+  min-width: 12rem;
+}
+
+.select {
+  background: var(--surface, #0f1320);
+  border: 1px solid var(--border-subtle, #23283c);
+  border-radius: 0.375rem;
+  color: var(--text, #e6e9f2);
+  font: inherit;
+  padding: 0.35rem 0.5rem;
+}
+
+.checkLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--text, #e6e9f2);
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.checkGroup {
+  display: flex;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.secondaryButton {
+  appearance: none;
+  background: none;
+  border: 1px solid var(--border-subtle, #23283c);
+  border-radius: 0.375rem;
+  color: var(--text-muted, #8b93a7);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.85rem;
+  padding: 0.3rem 0.75rem;
+
+  &:hover {
+    color: var(--text, #e6e9f2);
+    border-color: var(--border, #2e3550);
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+}
+
+/* Tag rule chips — state is the information, so colour lives here. */
+.chipRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  border: 1px solid var(--border-subtle, #23283c);
+  border-radius: 999px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.85rem;
+  padding: 0.25rem 0.75rem;
+
+  small {
+    font-size: 0.7rem;
+    opacity: 0.75;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+}
+
+.chipFilter {
+  background: color-mix(in srgb, var(--accent, #38bdf8) 18%, transparent);
+  border-color: var(--accent, #38bdf8);
+  color: var(--text, #e6e9f2);
+}
+
+.chipBlock {
+  background: color-mix(in srgb, var(--danger, #f43f5e) 18%, transparent);
+  border-color: var(--danger, #f43f5e);
+  color: var(--text, #e6e9f2);
+}
+
+/* Filter profiles */
+.profiles {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.profileCreate {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.profileList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.profileRow {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.profileName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* PIN */
+.pinRow {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.pinOk {
+  color: var(--success, #22c55e);
+  font-size: 0.85rem;
+}
+
+.pinBad {
+  color: var(--danger, #f43f5e);
+  font-size: 0.85rem;
+}
+
+@media (max-width: 720px) {
+  .row {
+    grid-template-columns: 1fr;
+    gap: 0.35rem;
+  }
+}

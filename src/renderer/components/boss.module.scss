@@ -1,0 +1,24 @@
+/**
+ * Boss screen — a full-viewport, opaque, content-free wall. Neutral grey so
+ * it reads as an idle screen on any desktop.
+ */
+
+.screen {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #3c4149;
+  cursor: default;
+  user-select: none;
+}
+
+.clock {
+  color: #d7dbe2;
+  font-size: 3.5rem;
+  font-weight: 300;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+}

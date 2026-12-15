@@ -1,0 +1,160 @@
+/**
+ * Library page styles — list-first, quiet chrome (the reader's identity):
+ * rows over cards, small type, minimal colour outside state.
+ */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.pageTitle {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.tabs {
+  display: flex;
+  gap: 0.25rem;
+  border-bottom: 1px solid var(--border-subtle, #23283c);
+}
+
+.tab {
+  appearance: none;
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: var(--text-muted, #8b93a7);
+  cursor: pointer;
+  font: inherit;
+  padding: 0.5rem 0.9rem;
+
+  &:hover {
+    color: var(--text, #e6e9f2);
+  }
+}
+
+.tabActive {
+  border-bottom-color: var(--accent, #38bdf8);
+  color: var(--text, #e6e9f2);
+}
+
+.tabActions {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 0.5rem;
+  padding: 0.35rem 0.5rem;
+
+  &:hover {
+    background: var(--surface-raised, #141827);
+  }
+}
+
+.rowMain {
+  appearance: none;
+  background: none;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex: 1;
+  font: inherit;
+  min-width: 0;
+  text-align: start;
+  padding: 0.25rem 0;
+}
+
+.thumb {
+  width: 2.75rem;
+  height: 3.75rem;
+  object-fit: cover;
+  border-radius: 0.25rem;
+  flex: none;
+  background: var(--surface-raised, #141827);
+  transition: filter 0.15s ease;
+}
+
+/* SFW blur — previews dimmed until hovered deliberately. */
+.thumbBlur {
+  filter: blur(8px) saturate(0.8);
+
+  &:hover {
+    filter: none;
+  }
+}
+
+.rowTitle {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rowMeta {
+  color: var(--text-muted, #8b93a7);
+  font-size: 0.85rem;
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.rowAction {
+  appearance: none;
+  background: none;
+  border: 1px solid var(--border-subtle, #23283c);
+  border-radius: 0.375rem;
+  color: var(--text-muted, #8b93a7);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.85rem;
+  padding: 0.25rem 0.65rem;
+  flex: none;
+
+  &:hover {
+    color: var(--text, #e6e9f2);
+    border-color: var(--border, #2e3550);
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+}
+
+.input {
+  background: var(--surface, #0f1320);
+  border: 1px solid var(--border-subtle, #23283c);
+  border-radius: 0.375rem;
+  color: var(--text, #e6e9f2);
+  font: inherit;
+  padding: 0.35rem 0.65rem;
+}
+
+.empty {
+  margin: 0;
+  padding: 1.25rem 1.5rem;
+  border: 1px dashed var(--border-subtle, #23283c);
+  border-radius: 0.75rem;
+  color: var(--text-muted, #8b93a7);
+}
