@@ -20,7 +20,7 @@
  * extracts to %TEMP% on run and forwards all arguments + exit code.
  *
  * Prerequisites: the packaged app payload (scripts/build/package.mjs),
- * makensis (NSIS 3.x — $MAKENSIS, D:\Tools\nsis-3.11, or Program Files),
+ * makensis (NSIS 3.x — $MAKENSIS env, PATH, or Program Files),
  * and an installed electron devDependency. Signing of the installer exe
  * (and of the embedded engine before embedding) is a follow-up
  * section — this build is the unsigned UI-verification artifact.
@@ -81,14 +81,26 @@ function copyFile(src, dest, label) {
   fs.copyFileSync(src, dest);
 }
 
+/** First PATH hit for a tool name (`where` on Windows, `which` elsewhere). */
+function findOnPath(tool) {
+  try {
+    const out = execFileSync(process.platform === 'win32' ? 'where' : 'which', [tool], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+    return out.split(/\r?\n/).map((l) => l.trim()).find(Boolean) ?? null;
+  } catch {
+    return null;
+  }
+}
+
 function findMakensis() {
-  const candidates = [
-    process.env.MAKENSIS,
-    'D:\\Tools\\nsis-3.11\\makensis.exe',
-    'D:\\Tools\\NSIS\\makensis.exe',
-    'C:\\Program Files (x86)\\NSIS\\makensis.exe',
-    'C:\\Program Files\\NSIS\\makensis.exe',
-  ].filter(Boolean);
+  if (process.env.MAKENSIS) return process.env.MAKENSIS;
+  const onPath = findOnPath(process.platform === 'win32' ? 'makensis.exe' : 'makensis');
+  if (onPath) return onPath;
+  const candidates = [process.env['ProgramFiles(x86)'], process.env.ProgramFiles]
+    .filter(Boolean)
+    .map((dir) => path.join(dir, 'NSIS', 'makensis.exe'));
   return candidates.find((p) => fs.existsSync(p)) ?? null;
 }
 
@@ -156,10 +168,7 @@ function resolveSignPassword() {
 
 function signFileWithOrgCert(filePath, label) {
   const tool =
-    process.env.OSSLSIGNCODE ||
-    (fs.existsSync('D:\\Tools\\osslsigncode\\osslsigncode.exe')
-      ? 'D:\\Tools\\osslsigncode\\osslsigncode.exe'
-      : 'osslsigncode');
+    process.env.OSSLSIGNCODE || findOnPath('osslsigncode') || 'osslsigncode';
   log.step(SCOPE, `sign ${label} -> ${path.relative(ROOT_DIR, filePath)}`);
   if (DRY_RUN) return;
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nh-sign-'));
@@ -239,7 +248,7 @@ async function main() {
   ]) {
     if (!exists(p)) throw new Error(`missing: ${path.relative(ROOT_DIR, p)} — ${hint}`);
   }
-  if (!makensis) throw new Error('makensis.exe not found — set MAKENSIS or install NSIS 3.x under D:\\Tools');
+  if (!makensis) throw new Error('makensis.exe not found — set MAKENSIS or install NSIS 3.x');
   if (wantSign && !exists(CERT_PATH)) {
     throw new Error(`code-signing certificate not found: ${CERT_PATH}`);
   }
@@ -346,10 +355,14 @@ async function main() {
   const zipPath = path.join(singleStaging, 'embedded.zip');
   const stampPath = path.join(singleStaging, 'stamp.txt');
   const singleExe = fromRoot('build', 'installer', 'release', 'NH-Reader-setup.exe');
+  const windir = process.env.WINDIR || process.env.SystemRoot;
   const csc = [
-    'C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe',
-    'C:\\Windows\\Microsoft.NET\\Framework\\v4.0.30319\\csc.exe',
-  ].find((p) => fs.existsSync(p));
+    process.env.CSC,
+    windir && path.join(windir, 'Microsoft.NET', 'Framework64', 'v4.0.30319', 'csc.exe'),
+    windir && path.join(windir, 'Microsoft.NET', 'Framework', 'v4.0.30319', 'csc.exe'),
+  ]
+    .filter(Boolean)
+    .find((p) => fs.existsSync(p));
   if (!csc) throw new Error('csc.exe not found (expected .NET Framework compiler on Windows)');
   log.step(SCOPE, `zip payload -> ${path.relative(ROOT_DIR, zipPath)}`);
   if (!DRY_RUN) {

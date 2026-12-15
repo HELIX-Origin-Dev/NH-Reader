@@ -59,7 +59,7 @@ destination, and shortcuts. If NH Reader is already installed, Setup
 detects it and offers **Update**, **Repair**, or **Uninstall** (with an
 optional remove-all-files-and-data toggle); your settings, library, and
 downloads are preserved unless you check that toggle. Silent installs
-are supported (`NH-Reader-setup.exe /S /DIR="D:\Apps\NH Reader"`).
+are supported (`NH-Reader-setup.exe /S /DIR="<install-dir>"`).
 
 **macOS:** Open the `.dmg` and drag NH Reader to Applications.
 **Linux:** Install the `.deb`, or extract the portable tarball.
