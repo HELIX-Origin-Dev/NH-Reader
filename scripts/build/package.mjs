@@ -1,45 +1,128 @@
 #!/usr/bin/env node
 /**
- * Package the built app with electron-builder.
+ * Package the built app WITHOUT electron-builder.
  *
- * This does NOT build the app first — it consumes `dist/` and `dist-electron/`.
- * Use `scripts/build/all.mjs` when you want build + package in one step.
+ * electron-builder is deliberately not a dependency: its tree pulls the
+ * 2021-era `inflight`/`rimraf@2`/`glob@7` chain (known memory-leak and
+ * vulnerability advisories) via the Squirrel packager this project never
+ * uses. Packaging is instead: stage `dist/` + `dist-electron/` + the
+ * production dependency closure (resolved from the lockfile) →
+ * `@electron/asar` → copy the Electron binary → rename → flip fuses.
+ * App icons come from `build/icons/` (copied from the branding kit at
+ * `.github/branding/icons/`) and are stamped onto the Windows exe /
+ * macOS bundle when present. Installers are Phase 6a (Setup installer +
+ * NSIS engine, scripts/build/installer.mjs), consume this unpacked layout;
+ * there is no cross-platform packaging — build on the target OS.
+ *
+ * This does NOT build the app first — it consumes `dist/` and
+ * `dist-electron/`. Use `scripts/build/all.mjs` for build + package.
  *
  * Usage:
- *   node scripts/build/package.mjs --target=win|mac|linux|all|dir [--dry-run] [--sign]
+ *   node scripts/build/package.mjs [--target=win|mac|linux|all|dir] [--dry-run] [--sign]
  *
  * Flags:
- *   --target=<t>  win | mac | linux | all | dir   (default: current platform)
- *   --dir         unpacked output only, no installer — fastest local check
- *   --sign        enable code signing (off by default for local builds)
+ *   --target=<t>  win | mac | linux | all | dir   (default: current platform;
+ *                 `all`/`dir` mean the host platform's unpacked layout)
+ *   --sign        accepted for compatibility; code signing lands with the
+ *                 Phase 6 installer (warns and continues unsigned)
  *   --dry-run     print the plan, change nothing
+ *
+ * Output: build/app/payload/ (unpacked app directory — the payload
+ * the installer embeds; `NH Reader.app` bundle on macOS).
  */
-import { run, log, timed, fail, announceMode, parseFlag, exists, IS_WIN } from '../_common.mjs';
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import * as asar from '@electron/asar';
+import { flipFuses, FuseV1Options, FuseVersion } from '@electron/fuses';
+import { Data, NtExecutable, NtExecutableResource, Resource } from 'resedit';
+import {
+  DRY_RUN,
+  ROOT_DIR,
+  announceMode,
+  exists,
+  fail,
+  fromRoot,
+  log,
+  parseFlag,
+  removePath,
+} from '../_common.mjs';
 
 const SCOPE = 'build:package';
 
-const TARGETS = {
-  win: ['--win'],
-  mac: ['--mac'],
-  linux: ['--linux'],
-  all: [],
-  dir: ['--dir'],
-};
+const HOST_PLATFORM = process.platform === 'win32' ? 'win' : process.platform === 'darwin' ? 'mac' : 'linux';
+const HOST_ARCH = process.arch === 'arm64' ? 'arm64' : 'x64';
 
-const TARGET_LABELS = {
-  win: 'Windows (NSIS)',
-  mac: 'macOS (DMG + ZIP)',
-  linux: 'Linux (AppImage + DEB)',
-  all: 'all platforms',
-  dir: 'unpacked directory',
-};
+function targetLabel(platform) {
+  return platform === 'win' ? 'Windows (unpacked)' : platform === 'mac' ? 'macOS (app bundle)' : 'Linux (unpacked)';
+}
+
+/**
+ * Stamp the branding icon + version metadata onto the Windows exe
+ * with `resedit` (pure JS PE resource editor). This replaces the
+ * `rcedit` npm package, which Electron archived unmaintained in
+ * 2026 — its own packager and electron-builder migrated to resedit.
+ * Runs on the unsigned stock Electron binary; must stay before any
+ * Authenticode signing, since resedit regenerates the PE unsigned.
+ */
+function stampWindowsExe(binaryPath, { iconPath, version, productName, companyName, exeName }) {
+  const exe = NtExecutable.from(fs.readFileSync(binaryPath));
+  const res = NtExecutableResource.from(exe);
+
+  const iconGroups = Resource.IconGroupEntry.fromEntries(res.entries);
+  if (iconGroups.length !== 1) {
+    throw new Error(
+      `cannot stamp icon: expected exactly 1 icon group in ${exeName}, found ${iconGroups.length}`
+    );
+  }
+  const iconFile = Data.IconFile.from(fs.readFileSync(iconPath));
+  Resource.IconGroupEntry.replaceIconsForResource(
+    res.entries,
+    iconGroups[0].id,
+    iconGroups[0].lang,
+    iconFile.icons.map((icon) => icon.data)
+  );
+
+  const versionInfos = Resource.VersionInfo.fromEntries(res.entries);
+  if (versionInfos.length !== 1) {
+    throw new Error(
+      `cannot stamp version info: expected exactly 1 version resource in ${exeName}, found ${versionInfos.length}`
+    );
+  }
+  const versionInfo = versionInfos[0];
+  const languages = versionInfo.getAllLanguagesForStringValues();
+  if (languages.length !== 1) {
+    throw new Error(
+      `cannot stamp version info: expected exactly 1 language in ${exeName}, found ${languages.length}`
+    );
+  }
+  versionInfo.setFileVersion(version);
+  versionInfo.setProductVersion(version);
+  const strings = {
+    CompanyName: companyName,
+    FileDescription: productName,
+    FileVersion: version,
+    InternalName: exeName,
+    OriginalFilename: exeName,
+    ProductName: productName,
+    ProductVersion: version,
+  };
+  for (const key of Object.keys(strings)) {
+    if (!strings[key]) delete strings[key];
+  }
+  versionInfo.setStringValues(languages[0], strings);
+  versionInfo.outputToResourceEntries(res.entries);
+
+  res.outputResource(exe);
+  fs.writeFileSync(binaryPath, Buffer.from(exe.generate()));
+}
 
 /** Fail early and clearly when prerequisites are missing. */
 function assertBuildOutputs() {
   const required = [
     ['dist', 'renderer bundle — run scripts/build/renderer.mjs first'],
     ['dist-electron', 'main/preload/shared — run scripts/build/electron.mjs first'],
-    ['package.json', 'project manifest'],
+    ['node_modules/electron/dist', 'Electron binary — run npm install'],
   ];
   const missing = required.filter(([p]) => !exists(p));
   if (missing.length) {
@@ -50,31 +133,386 @@ function assertBuildOutputs() {
   }
 }
 
+function readJson(relPath) {
+  return JSON.parse(fs.readFileSync(fromRoot(relPath), 'utf8'));
+}
+
+/**
+ * App version from the root VERSION file (release source of truth,
+ * mirrors package.json). Stamped into the staged manifest (runtime
+ * `app.getVersion()` in packaged builds), Windows exe version info,
+ * and the macOS bundle versions below.
+ */
+function readAppVersion(manifest) {
+  const versionFile = fromRoot('VERSION');
+  if (exists(versionFile)) {
+    const v = fs.readFileSync(versionFile, 'utf8').trim();
+    if (/^\d+\.\d+\.\d+/.test(v)) return v;
+  }
+  return manifest.version;
+}
+
+/**
+ * Production dependency closure from the lockfile, as staging-relative
+ * `node_modules/...` package paths. Resolves names the way Node does
+ * (walking up `node_modules` chains) so nested conflicts land correctly.
+ */
+function collectProdDeps(manifest, lock) {
+  const packages = lock.packages ?? {};
+  const picked = new Set();
+  const queue = Object.keys(manifest.dependencies ?? {}).map((name) => ({ name, from: '' }));
+
+  const resolve = (name, fromPath) => {
+    let dir = fromPath;
+    for (;;) {
+      const candidate = dir ? `${dir}/node_modules/${name}` : `node_modules/${name}`;
+      if (packages[candidate]) return candidate;
+      if (!dir) return null;
+      const idx = dir.lastIndexOf('/node_modules/');
+      dir = idx >= 0 ? dir.slice(0, idx) : '';
+    }
+  };
+
+  while (queue.length) {
+    const { name, from } = queue.shift();
+    const resolved = resolve(name, from);
+    if (!resolved || picked.has(resolved)) continue;
+    picked.add(resolved);
+    for (const dep of Object.keys(packages[resolved].dependencies ?? {})) {
+      queue.push({ name: dep, from: resolved });
+    }
+    for (const dep of Object.keys(packages[resolved].optionalDependencies ?? {})) {
+      queue.push({ name: dep, from: resolved });
+    }
+  }
+  return [...picked].sort();
+}
+
+function copyTree(srcRel, destAbs, { excludeMaps = false } = {}) {
+  const srcAbs = fromRoot(srcRel);
+  fs.cpSync(srcAbs, destAbs, {
+    recursive: true,
+    filter: (src) => !excludeMaps || !src.endsWith('.map'),
+  });
+}
+
+function buildMacDmg({ outDir, productName, appVersion }) {
+  const dmgPath = fromRoot('build', 'app', `NH-Reader-${appVersion}-macos-${HOST_ARCH}.dmg`);
+  log.step(SCOPE, `dmg -> ${path.relative(ROOT_DIR, dmgPath)}`);
+  if (DRY_RUN) return;
+  if (process.platform !== 'darwin') {
+    log.warn(SCOPE, 'skipping DMG creation (hdiutil requires a macOS host)');
+    return;
+  }
+  const staging = fromRoot('build', 'app', '.dmg-staging');
+  removePath(staging);
+  try {
+    fs.mkdirSync(staging, { recursive: true });
+    fs.cpSync(path.join(outDir, `${productName}.app`), path.join(staging, `${productName}.app`), {
+      recursive: true,
+    });
+    fs.symlinkSync('/Applications', path.join(staging, 'Applications'), 'junction');
+    const bgSrc = fromRoot('src', 'installer', 'renderer', 'assets', 'dmg-background-dark.png');
+    if (exists(bgSrc)) {
+      const bgDir = path.join(staging, '.background');
+      fs.mkdirSync(bgDir, { recursive: true });
+      fs.copyFileSync(bgSrc, path.join(bgDir, 'background.png'));
+    }
+    removePath(dmgPath);
+    execFileSync(
+      'hdiutil',
+      ['create', '-volname', productName, '-srcfolder', staging, '-ov', '-format', 'UDZO', dmgPath],
+      { stdio: 'inherit' },
+    );
+  } finally {
+    removePath(staging);
+  }
+}
+
+function buildLinuxTarball({ outDir, appVersion }) {
+  const tarPath = fromRoot('build', 'app', `nh-reader-${appVersion}-linux-${HOST_ARCH}.tar.gz`);
+  log.step(SCOPE, `tarball -> ${path.relative(ROOT_DIR, tarPath)}`);
+  if (DRY_RUN) return;
+  removePath(tarPath);
+  execFileSync('tar', ['-czf', tarPath, '-C', path.dirname(outDir), path.basename(outDir)], {
+    stdio: 'inherit',
+  });
+}
+
+function buildLinuxDeb({ outDir, productName, appVersion }) {
+  const arch = HOST_ARCH === 'arm64' ? 'arm64' : 'amd64';
+  const debPath = fromRoot('build', 'app', `nh-reader_${appVersion}_${arch}.deb`);
+  log.step(SCOPE, `deb -> ${path.relative(ROOT_DIR, debPath)}`);
+  if (DRY_RUN) return;
+  if (process.platform !== 'linux') {
+    log.warn(SCOPE, 'skipping .deb creation (dpkg-deb requires a Linux host)');
+    return;
+  }
+  const staging = fromRoot('build', 'app', '.deb-staging');
+  removePath(staging);
+  try {
+    const optDir = path.join(staging, 'opt', 'nh-reader');
+    fs.mkdirSync(optDir, { recursive: true });
+    fs.cpSync(outDir, optDir, { recursive: true });
+    const appsDir = path.join(staging, 'usr', 'share', 'applications');
+    fs.mkdirSync(appsDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(appsDir, 'nh-reader.desktop'),
+      [
+        '[Desktop Entry]',
+        'Type=Application',
+        `Name=${productName}`,
+        'Comment=Clean desktop doujin reader for nhentai.net',
+        'Exec=/opt/nh-reader/nh-reader %U',
+        'Icon=nh-reader',
+        'Categories=Network;Office;',
+        'MimeType=x-scheme-handler/nhreader;',
+        'Terminal=false',
+        '',
+      ].join('\n'),
+    );
+    for (const size of ['16x16', '24x24', '32x32', '48x48', '64x64', '128x128', '256x256', '512x512']) {
+      const src = fromRoot('build', 'icons', 'linux', 'hicolor', size, 'apps', 'nh-reader.png');
+      if (!exists(src)) continue;
+      const dest = path.join(staging, 'usr', 'share', 'icons', 'hicolor', size, 'apps', 'nh-reader.png');
+      fs.mkdirSync(path.dirname(dest), { recursive: true });
+      fs.copyFileSync(src, dest);
+    }
+    const debianDir = path.join(staging, 'DEBIAN');
+    fs.mkdirSync(debianDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(debianDir, 'control'),
+      [
+        'Package: nh-reader',
+        `Version: ${appVersion}`,
+        `Architecture: ${arch}`,
+        'Maintainer: HELIX Origin',
+        'Section: net',
+        'Priority: optional',
+        'Depends: libgtk-3-0, libnss3, libxss1, libxtst6, libatspi2.0-0, libsecret-1-0, xdg-utils',
+        'Description: NH Reader',
+        ' Clean desktop doujin reader, hard-filtering catalog browser,',
+        ' account sync, and offline CBZ library for nhentai.net.',
+        '',
+      ].join('\n'),
+    );
+    fs.writeFileSync(
+      path.join(debianDir, 'postinst'),
+      '#!/bin/sh\nset -e\nln -sf /opt/nh-reader/nh-reader /usr/bin/nh-reader\n',
+    );
+    fs.writeFileSync(
+      path.join(debianDir, 'prerm'),
+      '#!/bin/sh\nset -e\nrm -f /usr/bin/nh-reader\n',
+    );
+    fs.chmodSync(path.join(debianDir, 'postinst'), 0o755);
+    fs.chmodSync(path.join(debianDir, 'prerm'), 0o755);
+    removePath(debPath);
+    execFileSync('dpkg-deb', ['--build', '--root-owner-group', staging, debPath], {
+      stdio: 'inherit',
+    });
+  } finally {
+    removePath(staging);
+  }
+}
+
 async function main() {
   announceMode(SCOPE);
-  log.section(SCOPE, 'Package (electron-builder)');
+  log.section(SCOPE, 'Package (asar + Electron binary, no electron-builder)');
 
-  const platformDefault = IS_WIN ? 'win' : process.platform === 'darwin' ? 'mac' : 'linux';
-  const target = String(parseFlag('target', platformDefault)).toLowerCase();
-  const flags = TARGETS[target];
-  if (!flags) {
-    throw new Error(`Unknown --target=${target}. Expected one of: ${Object.keys(TARGETS).join(', ')}`);
+  const requested = String(parseFlag('target', HOST_PLATFORM)).toLowerCase();
+  const platform = requested === 'dir' || requested === 'all' ? HOST_PLATFORM : requested;
+  if (!['win', 'mac', 'linux'].includes(platform)) {
+    throw new Error(`Unknown --target=${requested}. Expected one of: win, mac, linux, all, dir`);
+  }
+  if (platform !== HOST_PLATFORM) {
+    throw new Error(
+      `Cross-packaging ${platform} from a ${HOST_PLATFORM} host is not supported ` +
+        `(no electron-builder). Build on the target OS, or use --target=dir for the host layout.`
+    );
+  }
+  if (parseFlag('sign')) {
+    log.warn(SCOPE, 'code signing is not wired yet (Phase 6 installer) — packaging unsigned');
   }
 
-  log.step(SCOPE, `target: ${target} — ${TARGET_LABELS[target]}`);
+  log.step(SCOPE, `target: ${platform}/${HOST_ARCH} — ${targetLabel(platform)}`);
   assertBuildOutputs();
 
-  const args = [...flags];
-  if (!parseFlag('sign')) {
-    // Local builds stay unsigned; CI passes --sign with its certs configured.
-    args.push('-c.win.signAndEditExecutable=false');
-    log.step(SCOPE, 'signing: disabled (pass --sign to enable)');
-  }
-  args.push('-c.directories.output=build/release');
-  log.step(SCOPE, 'output: build/release/');
+  const manifest = readJson('package.json');
+  const lock = readJson('package-lock.json');
+  const productName = manifest.productName ?? 'NH Reader';
+  const appVersion = readAppVersion(manifest);
+  const outDirRel = path.join('build', 'app', 'payload');
+  const outDir = fromRoot(outDirRel);
+  const stagingApp = fromRoot('build', 'app', '.staging', 'app');
+  const electronDist = fromRoot('node_modules', 'electron', 'dist');
 
-  await timed(SCOPE, `electron-builder (${target})`, () => run('electron-builder', args));
-  log.ok(SCOPE, 'artifacts written to build/release/');
+  log.step(SCOPE, `output: ${outDirRel}/`);
+  if (!DRY_RUN) {
+    removePath(outDirRel);
+    removePath(path.join('build', 'app', '.staging'));
+    fs.mkdirSync(stagingApp, { recursive: true });
+    fs.mkdirSync(outDir, { recursive: true });
+  }
+
+  // ── Stage the app payload ──────────────────────────────────────────────
+  log.step(SCOPE, 'staging dist + dist-electron');
+  if (!DRY_RUN) {
+    copyTree('dist', path.join(stagingApp, 'dist'));
+    copyTree('dist-electron', path.join(stagingApp, 'dist-electron'), { excludeMaps: true });
+    if (exists('build/icons')) copyTree('build/icons', path.join(stagingApp, 'build', 'icons'));
+    const stagedManifest = {
+      name: manifest.name,
+      productName,
+      version: appVersion,
+      description: manifest.description,
+      main: 'dist-electron/main/index.js',
+      license: manifest.license,
+      author: manifest.author,
+    };
+    fs.writeFileSync(path.join(stagingApp, 'package.json'), `${JSON.stringify(stagedManifest, null, 2)}\n`);
+  }
+
+  const prodDeps = collectProdDeps(manifest, lock);
+  log.step(SCOPE, `production dependencies: ${prodDeps.length} package(s) from lockfile`);
+  if (!DRY_RUN) {
+    for (const rel of prodDeps) {
+      const dest = path.join(stagingApp, ...rel.split('/'));
+      fs.mkdirSync(path.dirname(dest), { recursive: true });
+      copyTree(rel, dest, { excludeMaps: true });
+    }
+  }
+
+  // ── Layout: resources/app.asar + Electron binary ───────────────────────
+  let binaryPath;
+  let resourcesDir;
+  if (platform === 'mac') {
+    const bundle = path.join(outDir, `${productName}.app`);
+    const contents = path.join(bundle, 'Contents');
+    resourcesDir = path.join(contents, 'Resources');
+    binaryPath = path.join(contents, 'MacOS', productName);
+    log.step(SCOPE, 'assembling .app bundle');
+    if (!DRY_RUN) {
+      fs.mkdirSync(path.join(contents, 'MacOS'), { recursive: true });
+      fs.mkdirSync(resourcesDir, { recursive: true });
+      const templateResources = path.join(electronDist, 'Electron.app', 'Contents', 'Resources');
+      fs.cpSync(templateResources, resourcesDir, { recursive: true });
+      fs.copyFileSync(
+        path.join(electronDist, 'Electron.app', 'Contents', 'MacOS', 'Electron'),
+        binaryPath
+      );
+      if (exists('build/icons/icon.icns')) {
+        fs.copyFileSync(fromRoot('build/icons/icon.icns'), path.join(resourcesDir, 'icon.icns'));
+      }
+      fs.writeFileSync(
+        path.join(contents, 'Info.plist'),
+        [
+          '<?xml version="1.0" encoding="UTF-8"?>',
+          '<plist version="1.0">',
+          '<dict>',
+          '  <key>CFBundleName</key>',
+          `  <string>${productName}</string>`,
+          '  <key>CFBundleDisplayName</key>',
+          `  <string>${productName}</string>`,
+          '  <key>CFBundleExecutable</key>',
+          `  <string>${productName}</string>`,
+          '  <key>CFBundleIdentifier</key>',
+          '  <string>com.helixorigin.nh-reader</string>',
+          '  <key>CFBundleIconFile</key>',
+          '  <string>icon.icns</string>',
+          '  <key>CFBundleVersion</key>',
+          `  <string>${appVersion}</string>`,
+          '  <key>CFBundleShortVersionString</key>',
+          `  <string>${appVersion}</string>`,
+          '  <key>CFBundlePackageType</key>',
+          '  <string>APPL</string>',
+          '  <key>CFBundleURLTypes</key>',
+          '  <array>',
+          '    <dict>',
+          '      <key>CFBundleURLName</key>',
+          '      <string>com.helixorigin.nh-reader</string>',
+          '      <key>CFBundleURLSchemes</key>',
+          '      <array>',
+          '        <string>nhreader</string>',
+          '      </array>',
+          '    </dict>',
+          '  </array>',
+          '  <key>NSHighResolutionCapable</key>',
+          '  <true/>',
+          '</dict>',
+          '</plist>',
+          '',
+        ].join('\n')
+      );
+      fs.chmodSync(binaryPath, 0o755);
+    }
+  } else {
+    resourcesDir = path.join(outDir, 'resources');
+    const exeName = platform === 'win' ? `${productName}.exe` : 'nh-reader';
+    binaryPath = path.join(outDir, exeName);
+    log.step(SCOPE, 'copying Electron runtime');
+    if (!DRY_RUN) {
+      fs.cpSync(electronDist, outDir, { recursive: true });
+      fs.mkdirSync(resourcesDir, { recursive: true });
+      const stockExe = path.join(outDir, platform === 'win' ? 'electron.exe' : 'electron');
+      fs.renameSync(stockExe, binaryPath);
+      if (platform !== 'win') fs.chmodSync(binaryPath, 0o755);
+      if (platform === 'win' && exists('build/icons/icon.ico')) {
+        // Stamp the branding-kit icon + version metadata onto the exe
+        // (Explorer/taskbar icon, file Properties). Windows-only step;
+        // packaging already refuses cross-platform targets.
+        log.step(SCOPE, 'stamping exe icon + version metadata (resedit)');
+        stampWindowsExe(binaryPath, {
+          iconPath: fromRoot('build', 'icons', 'icon.ico'),
+          version: appVersion,
+          productName,
+          companyName: manifest.author ?? '',
+          exeName,
+        });
+      }
+    }
+  }
+
+  const asarPath = path.join(resourcesDir, 'app.asar');
+  log.step(SCOPE, `asar → ${path.relative(ROOT_DIR, asarPath)}`);
+  if (!DRY_RUN) {
+    await asar.createPackage(stagingApp, asarPath);
+    if (exists('build/icons')) {
+      const unpackedIcons = path.join(resourcesDir, 'app.asar.unpacked', 'build', 'icons');
+      fs.mkdirSync(path.dirname(unpackedIcons), { recursive: true });
+      copyTree('build/icons', unpackedIcons);
+    }
+    removePath(path.join('build', 'app', '.staging'));
+  }
+
+  const skipFuses = parseFlag('no-fuses') === true;
+  log.step(SCOPE, skipFuses ? 'skipping Electron fuses (--no-fuses)' : 'flipping Electron fuses (hardened defaults)');
+  if (!DRY_RUN && !skipFuses) {
+    await flipFuses(binaryPath, {
+      version: FuseVersion.V1,
+      resetAdHocDarwinSignature: platform === 'mac',
+      [FuseV1Options.RunAsNode]: false,
+      [FuseV1Options.EnableCookieEncryption]: true,
+      [FuseV1Options.EnableNodeOptionsEnvironmentVariable]: false,
+      [FuseV1Options.EnableNodeCliInspectArguments]: false,
+      // Embedded asar integrity needs the hash embedded at flip time; the
+      // Phase 6 installer work owns that hardening step.
+      [FuseV1Options.EnableEmbeddedAsarIntegrityValidation]: false,
+      [FuseV1Options.OnlyLoadAppFromAsar]: true,
+      [FuseV1Options.LoadBrowserProcessSpecificV8Snapshot]: false,
+      // REQUIRED true: without the file protocol's extra privileges the
+      // renderer's ES-module bundle is CORS-blocked over file:// (packaged
+      // renderer loads as chrome-error). Verified by the packaged CDP lane.
+      [FuseV1Options.GrantFileProtocolExtraPrivileges]: true,
+    });
+  }
+
+  if (platform === 'mac') buildMacDmg({ outDir, productName, appVersion });
+  if (platform === 'linux') {
+    buildLinuxTarball({ outDir, appVersion });
+    buildLinuxDeb({ outDir, productName, appVersion });
+  }
+
+  log.ok(SCOPE, `packaged app written to ${outDirRel}/`);
 }
 
 main().catch(fail(SCOPE));

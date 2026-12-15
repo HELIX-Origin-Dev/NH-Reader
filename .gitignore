@@ -10,16 +10,21 @@ node_modules/
 
 # ── Build output ───────────────────────────────────────────────────────────
 # Renderer bundle, main/preload/shared compile output, and packaged artifacts.
-# NOTE: build/ itself is tracked — only build/release/ is generated.
+# NOTE: build/ itself is tracked — only the generated subtrees
+# build/app/ (packaged payloads) and build/installer/ (installer
+# staging/payload/release + generated assets) are ignored.
 dist/
 dist-electron/
-build/release/
-release/
+build/app/
+build/installer/
+portal/_site/
 *.tsbuildinfo
 
 # ── Caches ─────────────────────────────────────────────────────────────────
+.cache/
 .npm-cache/
 _cacache/
+_logs/
 .vite/
 .vite-temp/
 _update-notifier-last-checked
@@ -46,13 +51,6 @@ logs/
 coverage/
 *.lcov
 .nyc_output/
-
-# ── .NET installer build output ────────────────────────────────────────────
-# The WPF installer project lives alongside the app; only its output is
-# generated. bin/obj appear per-project, so match them at any depth.
-**/bin/
-**/obj/
-*.user
 
 # ── Editors & tooling ──────────────────────────────────────────────────────
 .vscode/

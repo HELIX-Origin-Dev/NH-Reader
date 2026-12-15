@@ -1,0 +1,81 @@
+// Launch PIN lock — full-window overlay that replaces the shell until the
+// correct PIN is entered. Centred card on the deepest background.
+@use 'tokens' as t;
+
+.overlay {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  background-color: t.$color-bg;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: t.$space-3;
+  width: min(22rem, 90vw);
+  padding: t.$space-8 t.$space-6;
+  background-color: t.$color-bg-raised;
+  border: 1px solid t.$color-border-strong;
+  border-radius: t.$radius-lg;
+  box-shadow: t.$shadow-lg;
+  text-align: center;
+}
+
+.badge {
+  font-size: t.$font-size-2xl;
+  line-height: 1;
+}
+
+.title {
+  margin: 0;
+  font-size: t.$font-size-xl;
+  font-weight: t.$font-weight-semibold;
+  color: t.$color-text;
+}
+
+.subtitle {
+  margin: 0;
+  font-size: t.$font-size-sm;
+  color: t.$color-text-muted;
+}
+
+.input {
+  width: 100%;
+  padding: t.$space-2 t.$space-3;
+  background-color: t.$color-surface;
+  border: 1px solid t.$color-border-strong;
+  border-radius: t.$radius-md;
+  color: t.$color-text;
+  font: inherit;
+  text-align: center;
+  letter-spacing: 0.3em;
+}
+
+.error {
+  margin: 0;
+  font-size: t.$font-size-sm;
+  color: t.$color-danger;
+}
+
+.button {
+  width: 100%;
+  padding: t.$space-2 t.$space-5;
+  background-color: t.$color-accent;
+  border: 1px solid transparent;
+  border-radius: t.$radius-md;
+  color: t.$color-text;
+  font-size: t.$font-size-sm;
+  font-weight: t.$font-weight-semibold;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background-color: t.$color-accent-hover;
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+}

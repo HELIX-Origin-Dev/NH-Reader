@@ -75,6 +75,16 @@ svg {
   max-width: 100%;
 }
 
+// Lucide icons replace font glyphs: exact-size SVGs that render the
+// same at every resolution/DPI (glyphs did not). Inline by default so
+// icon+text buttons align on one line; flex/grid containers centre
+// them as children regardless.
+svg.lucide {
+  display: inline-block;
+  vertical-align: -0.15em;
+  flex: none;
+}
+
 // ── Scrollbars ─────────────────────────────────────────────────────────────
 // Dark, unobtrusive — the native light scrollbar breaks the illusion.
 ::-webkit-scrollbar {

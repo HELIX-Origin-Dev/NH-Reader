@@ -1,11 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Dices } from 'lucide-react';
 import type { AppSettings, NhGallerySummary, NhSortOrder, NhTag } from '@shared/types';
-import { cycleTagChip, filterGalleries, tagChipState } from '@shared/filterEngine';
+import { DEFAULT_FILTER_SETTINGS, buildSearchQuery, filterGalleries } from '@shared/filterEngine';
+import { pickRandomGallery } from '../app/randomGallery';
+import { collectVisiblePage } from '../app/feedPaging';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n';
+import { applyTagSuggestion, lastWordOf } from '../app/tagQuery';
 import { navigate } from '../app/useRoute';
 import type { BrowseView } from '../app/route';
 import styles from './browse.module.scss';
+import { TagChip } from './TagChip';
+import { GalleryCard } from '../components/GalleryCard';
 
 /**
  * Browse — popular, latest, search and tag feeds.
@@ -41,6 +47,8 @@ interface FeedState {
   error: boolean;
   items: NhGallerySummary[];
   numPages: number;
+  /** Hidden count across all backfilled server pages (pre-filtered feeds). */
+  hiddenCount?: number;
 }
 
 const EMPTY_FEED: FeedState = { loading: true, error: false, items: [], numPages: 1 };
@@ -51,9 +59,24 @@ export function BrowsePage({ view, settings }: BrowsePageProps) {
   const [blacklistIds, setBlacklistIds] = useState<number[]>([]);
   const [tag, setTag] = useState<NhTag | null>(null);
   const [queryDraft, setQueryDraft] = useState(view.kind === 'search' ? view.query : '');
+  const [suggestions, setSuggestions] = useState<NhTag[]>([]);
+  const [listOpen, setListOpen] = useState(false);
   const [refreshNonce, setRefreshNonce] = useState(0);
+  // Display count: exactly 3 rows of the fixed 7-across grid (same
+  // card size as Discover Latest), backfilled so every slot is filled.
+  const targetCount = 21;
 
   // ── Feed fetch ─────────────────────────────────────────────────────────
+  // Server-side query shaping: the route keeps the raw user query (for
+  // display/editing), the request carries the shaped form (language +
+  // required/excluded tag clauses) so result pages stay dense. The
+  // shaped string is the effect dependency, so unrelated settings
+  // changes don't refetch, but filter changes do re-shape.
+  const shapedQuery = useMemo(() => {
+    if (view.kind !== 'search') return '';
+    return settings ? buildSearchQuery(view.query, settings.filters) : view.query;
+  }, [view, settings]);
+
   useEffect(() => {
     const desktop = window.desktop;
     if (!desktop) return;
@@ -64,22 +87,30 @@ export function BrowsePage({ view, settings }: BrowsePageProps) {
       try {
         let items: NhGallerySummary[];
         let numPages = 1;
+        let hiddenCount: number | undefined;
         if (view.kind === 'popular') {
           items = await desktop.api.getPopular();
-        } else if (view.kind === 'latest') {
-          const res = await desktop.api.getLatest(view.page);
-          items = res.result;
-          numPages = res.num_pages;
-        } else if (view.kind === 'search') {
-          const res = await desktop.api.search(view.query, view.sort, view.page);
-          items = res.result;
-          numPages = res.num_pages;
         } else {
-          const res = await desktop.api.getTagged(view.tagId, view.sort, view.page);
-          items = res.result;
-          numPages = res.num_pages;
+          // Backfill: keep fetching server pages until filtering leaves
+          // a full page (bounded; mostly cache hits).
+          const fetchPage = (page: number) =>
+            view.kind === 'latest'
+              ? desktop.api.getLatest(page)
+              : view.kind === 'search'
+                ? desktop.api.search(shapedQuery, view.sort, page)
+                : desktop.api.getTagged(view.tagId, view.sort, page);
+          const collected = await collectVisiblePage({
+            startPage: view.page,
+            fetchPage,
+            filters: settings?.filters ?? DEFAULT_FILTER_SETTINGS,
+            accountBlacklistIds: blacklistIds,
+            targetCount,
+          });
+          items = collected.visible;
+          numPages = collected.numPages;
+          hiddenCount = collected.hiddenCount;
         }
-        if (!cancelled) setFeed({ loading: false, error: false, items, numPages });
+        if (!cancelled) setFeed({ loading: false, error: false, items, numPages, hiddenCount });
       } catch {
         if (!cancelled) setFeed((prev) => ({ ...prev, loading: false, error: true }));
       }
@@ -88,7 +119,7 @@ export function BrowsePage({ view, settings }: BrowsePageProps) {
     return () => {
       cancelled = true;
     };
-  }, [view, refreshNonce]);
+  }, [view, shapedQuery, refreshNonce, settings, blacklistIds, targetCount]);
 
   // ── Account blacklist (feeds the filter engine) ────────────────────────
   useEffect(() => {
@@ -123,9 +154,53 @@ export function BrowsePage({ view, settings }: BrowsePageProps) {
 
   // ── Hard filtering, applied visibly ────────────────────────────────────
   const filtered = useMemo(() => {
+    // Backfilled feeds arrive pre-filtered with their consumed hidden count.
+    if (feed.hiddenCount !== undefined) {
+      return { visible: feed.items, hiddenCount: feed.hiddenCount };
+    }
     if (!settings) return { visible: feed.items, hiddenCount: 0 };
     return filterGalleries(feed.items, settings.filters, blacklistIds);
-  }, [feed.items, settings, blacklistIds]);
+  }, [feed.items, feed.hiddenCount, settings, blacklistIds]);
+
+  // Last-word tag autocomplete: debounced, min 2 chars, through the
+  // cached autocomplete endpoint (never per-keystroke network spam).
+  useEffect(() => {
+    const desktop = window.desktop;
+    const { text } = lastWordOf(queryDraft);
+    if (!desktop || text.length < 2) {
+      setSuggestions([]);
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      void desktop.api
+        .autocompleteTags(text, null, 10)
+        .then((result) => {
+          if (!cancelled) setSuggestions(result);
+        })
+        .catch(() => {
+          if (!cancelled) setSuggestions([]);
+        });
+    }, 300);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [queryDraft]);
+
+  // Random is an action (nhentai's random-gallery endpoint), not a
+  // page — a button beside the search box, like on Discover, and
+  // filter/blacklist-respecting (unlike the site itself).
+  const openRandom = useCallback(() => {
+    const desktop = window.desktop;
+    if (!desktop) return;
+    void pickRandomGallery(desktop, settings?.filters ?? DEFAULT_FILTER_SETTINGS, blacklistIds)
+      .then((gallery) => {
+        // Opens the picked doujin straight into the reader.
+        if (gallery) navigate({ name: 'reader', galleryId: gallery.id, page: 1, offline: false });
+      })
+      .catch(() => undefined);
+  }, [settings, blacklistIds]);
 
   const commitSearch = useCallback(() => {
     navigate({
@@ -166,15 +241,54 @@ export function BrowsePage({ view, settings }: BrowsePageProps) {
       <h1 className={styles.pageTitle}>{t(VIEW_TITLES[view.kind])}</h1>
 
       <div className={styles.controls}>
-        <input
-          className={styles.searchInput}
-          value={queryDraft}
-          placeholder={t('browse.searchPlaceholder')}
-          onChange={(event) => setQueryDraft(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') commitSearch();
-          }}
-        />
+        <div className={styles.searchWrap}>
+          <input
+            className={styles.searchInput}
+            data-testid="browse-search"
+            value={queryDraft}
+            placeholder={t('browse.searchPlaceholder')}
+            onChange={(event) => {
+              setQueryDraft(event.target.value);
+              setListOpen(true);
+            }}
+            onFocus={() => setListOpen(true)}
+            onBlur={() => setListOpen(false)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') commitSearch();
+              if (event.key === 'Escape') setListOpen(false);
+            }}
+          />
+          {listOpen && suggestions.length > 0 ? (
+            <ul className={styles.suggestionList} data-testid="browse-tag-suggestions">
+              {suggestions.map((tag) => (
+                <li key={tag.id}>
+                  <button
+                    type="button"
+                    className={styles.suggestionItem}
+                    data-testid={`browse-tag-suggestion-${tag.id}`}
+                    onMouseDown={(event) => {
+                      event.preventDefault();
+                      setQueryDraft((q) => applyTagSuggestion(q, tag));
+                      setListOpen(false);
+                    }}
+                  >
+                    <span>{tag.name}</span>
+                    <small>{tag.type}</small>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+
+        <button
+          type="button"
+          className={styles.retry}
+          data-testid="browse-random"
+          onClick={openRandom}
+        >
+          <Dices size={14} aria-hidden="true" /> {t('nav.random')}
+        </button>
 
         {view.kind === 'search' || view.kind === 'tag' ? (
           <select
@@ -190,19 +304,15 @@ export function BrowsePage({ view, settings }: BrowsePageProps) {
           </select>
         ) : null}
 
-        {view.kind === 'tag' && tag ? (
+        {view.kind === 'tag' && tag && settings ? (
           <TagChip
             tag={tag}
-            state={settings ? tagChipState(settings.filters, tag.id) : 'off'}
-            hint={t('settings.filters.hint')}
-            stateFilter={t('settings.filters.stateFilter')}
-            stateBlock={t('settings.filters.stateBlock')}
-            onCycle={() => {
-              if (!settings || !window.desktop) return;
+            filters={settings.filters}
+            accountBlacklistIds={blacklistIds}
+            onFilters={(filters) => {
+              if (!window.desktop) return;
               // App listens to settingsChanged, so this refreshes everywhere.
-              void window.desktop.settings.update({
-                filters: cycleTagChip(settings.filters, tag),
-              });
+              void window.desktop.settings.update({ filters });
             }}
           />
         ) : null}
@@ -219,36 +329,17 @@ export function BrowsePage({ view, settings }: BrowsePageProps) {
         </p>
       ) : (
         <>
-          {filtered.hiddenCount > 0 ? (
-            <p className={styles.hidden}>
-              {t('browse.hiddenByFilters', { count: filtered.hiddenCount })}
-            </p>
-          ) : null}
-
           {filtered.visible.length === 0 ? (
             <p className={styles.notice}>{t('browse.body')}</p>
           ) : (
             <ul className={styles.grid}>
               {filtered.visible.map((item) => (
                 <li key={item.id}>
-                  <button
-                    type="button"
-                    className={styles.card}
-                    onClick={() => navigate({ name: 'gallery', galleryId: item.id })}
-                  >
-                    <img
-                      className={settings?.sfwBlur ? styles.coverBlur : styles.cover}
-                      src={item.thumbnailUrl}
-                      alt=""
-                      loading="lazy"
-                    />
-                    <span className={styles.cardTitle}>
-                      {item.english_title || item.japanese_title || `#${item.id}`}
-                    </span>
-                    <span className={styles.cardMeta}>
-                      {t('library.pageCount', { count: item.num_pages })}
-                    </span>
-                  </button>
+                  <GalleryCard
+                    gallery={item}
+                    blur={settings?.sfwBlur ?? false}
+                    onOpen={(galleryId) => navigate({ name: 'gallery', galleryId })}
+                  />
                 </li>
               ))}
             </ul>
@@ -281,38 +372,3 @@ export function BrowsePage({ view, settings }: BrowsePageProps) {
   );
 }
 
-/**
- * The org-standard tag chip: click cycles filter → block → off. Used wherever
- * tags appear; this is the tag-view header instance.
- */
-function TagChip({
-  tag,
-  state,
-  hint,
-  stateFilter,
-  stateBlock,
-  onCycle,
-}: {
-  tag: NhTag;
-  state: 'filter' | 'block' | 'off';
-  hint: string;
-  stateFilter: string;
-  stateBlock: string;
-  onCycle: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      className={`${styles.chip} ${state === 'filter' ? styles.chipFilter : ''} ${
-        state === 'block' ? styles.chipBlock : ''
-      } ${state === 'off' ? styles.chipOff : ''}`}
-      title={hint}
-      onClick={onCycle}
-    >
-      {tag.name}
-      <small>
-        {state === 'filter' ? stateFilter : state === 'block' ? stateBlock : ''}
-      </small>
-    </button>
-  );
-}

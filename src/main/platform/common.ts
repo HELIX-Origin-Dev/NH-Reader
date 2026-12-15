@@ -24,6 +24,7 @@ export const MAX_FILENAME_BYTES = 255;
 export const FILENAME_HEADROOM_BYTES = 48;
 
 /** Control characters are illegal as path segments on every supported OS. */
+// eslint-disable-next-line no-control-regex -- matching control chars is the point
 export const CONTROL_CHARS_RE = /[\x00-\x1f]/g;
 
 /**
@@ -55,6 +56,7 @@ export function normaliseWhitespace(input: string): string {
  * Characters illegal on **any** of Windows, macOS or Linux.
  * This is the strictest common denominator.
  */
+// eslint-disable-next-line no-control-regex -- matching control chars is the point
 export const PORTABLE_ILLEGAL_RE = /[<>:"/\\|?*\x00-\x1f]/g;
 
 /** Windows device names — unusable as a path segment on Windows. */

@@ -1,0 +1,358 @@
+// Dashboard — stat cards over three library rails. Quiet panels, dense rows.
+@use 'tokens' as t;
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: t.$space-5;
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: t.$space-4;
+}
+
+.pageTitle {
+  margin: 0;
+  font-size: t.$font-size-2xl;
+  font-weight: t.$font-weight-semibold;
+}
+
+.subtitle {
+  margin: t.$space-1 0 0;
+  color: t.$color-text-muted;
+  font-size: t.$font-size-sm;
+}
+
+.primaryButton {
+  padding: t.$space-2 t.$space-4;
+  background-color: t.$color-accent;
+  border: 1px solid transparent;
+  border-radius: t.$radius-md;
+  color: t.$color-on-accent;
+  font-size: t.$font-size-sm;
+  font-weight: t.$font-weight-semibold;
+  cursor: pointer;
+  white-space: nowrap;
+
+  &:hover {
+    background-color: t.$color-accent-hover;
+  }
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: t.$space-3;
+}
+
+.statCard {
+  display: flex;
+  align-items: center;
+  gap: t.$space-3;
+  padding: t.$space-4;
+  background-color: t.$color-bg-raised;
+  border: 1px solid t.$color-border;
+  border-radius: t.$radius-lg;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  &:hover {
+    border-color: t.$color-border-strong;
+    background-color: t.$color-surface-hover;
+  }
+}
+
+.statIcon {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: t.$radius-full;
+  background: t.$color-accent-soft;
+  color: t.$color-accent-text;
+  font-size: t.$font-size-lg;
+  flex: none;
+}
+
+.statBody {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+
+  strong {
+    font-size: t.$font-size-xl;
+    line-height: t.$line-height-tight;
+  }
+
+  span {
+    color: t.$color-text-muted;
+    font-size: t.$font-size-xs;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+/* Purpose-sized panels on a 6-column grid: Continue and Recent
+   Favourites get the wide spans their content needs (resume rows /
+   cover grid); Downloads and Collections are compact lists. Rows are
+   content-height, so empty states stay compact — no dead space. */
+.split {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: t.$space-4;
+  /* Stretch: row-mates share the tallest height, so slots keep their
+     designed size whether populated or showing the empty state. */
+  align-items: stretch;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  padding: t.$space-4;
+  background-color: t.$color-bg-raised;
+  border: 1px solid t.$color-border;
+  border-radius: t.$radius-lg;
+}
+
+/* Fixed slot sizes (minimums): widgets don't shrink when unused —
+   populated content can grow beyond them, empty ones hold size. */
+.panelContinue {
+  grid-column: span 4;
+  min-height: 12.5rem;
+}
+
+.panelDownloads {
+  grid-column: span 2;
+  min-height: 12.5rem;
+}
+
+.panelFavourites {
+  grid-column: span 4;
+  min-height: 24rem;
+}
+
+.panelCollections {
+  grid-column: span 2;
+  min-height: 24rem;
+}
+
+@media (max-width: 1100px) {
+  .panelContinue,
+  .panelDownloads,
+  .panelFavourites,
+  .panelCollections {
+    grid-column: span 3;
+  }
+}
+
+@media (max-width: 720px) {
+  .panelContinue,
+  .panelDownloads,
+  .panelFavourites,
+  .panelCollections {
+    grid-column: span 6;
+  }
+}
+
+/* Continue rows in two columns at wide span, one at narrow. */
+.continueGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: t.$space-1;
+}
+
+.headerActions {
+  display: flex;
+  gap: t.$space-2;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.secondaryButton {
+  padding: t.$space-2 t.$space-4;
+  background: none;
+  border: 1px solid t.$color-border;
+  border-radius: t.$radius-md;
+  color: t.$color-text-muted;
+  font-size: t.$font-size-sm;
+  font-weight: t.$font-weight-medium;
+  cursor: pointer;
+  white-space: nowrap;
+
+  &:hover:not(:disabled) {
+    color: t.$color-text;
+    border-color: t.$color-border-strong;
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+}
+
+.panelHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: t.$space-3;
+  margin-bottom: t.$space-3;
+
+  h2 {
+    margin: 0;
+    font-size: t.$font-size-md;
+    font-weight: t.$font-weight-semibold;
+  }
+}
+
+.linkButton {
+  appearance: none;
+  background: none;
+  border: none;
+  color: t.$color-accent-text;
+  font: inherit;
+  font-size: t.$font-size-sm;
+  cursor: pointer;
+  white-space: nowrap;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+/* Empty widget state: centred icon + one short encouraging line,
+   filling the slot the populated widget would occupy. */
+.emptyState {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: t.$space-3;
+  padding: t.$space-4;
+  text-align: center;
+
+  p {
+    margin: 0;
+    color: t.$color-text-muted;
+    font-size: t.$font-size-sm;
+    max-width: 26rem;
+  }
+}
+
+.emptyIcon {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: t.$radius-full;
+  background: t.$color-accent-soft;
+  color: t.$color-accent-text;
+}
+
+/* Recent Favourites cover grid inside its wide panel. */
+.favGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  gap: t.$space-3;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: t.$space-1;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: t.$space-3;
+  width: 100%;
+  padding: t.$space-2;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: t.$radius-md;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  &:hover {
+    background-color: t.$color-surface-hover;
+  }
+}
+
+.thumb,
+.thumbBlur {
+  width: 3rem;
+  height: 4rem;
+  object-fit: cover;
+  border-radius: t.$radius-sm;
+  border: 1px solid t.$color-border;
+  background: t.$color-surface;
+  flex: none;
+}
+
+.thumbBlur {
+  filter: blur(8px) saturate(0.8);
+
+  .row:hover & {
+    filter: none;
+  }
+}
+
+.thumbFallback {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 4rem;
+  border-radius: t.$radius-sm;
+  border: 1px solid t.$color-border;
+  background: t.$color-surface;
+  color: t.$color-text-muted;
+  font-size: t.$font-size-lg;
+  flex: none;
+}
+
+.rowMeta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+  flex: 1;
+
+  strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: t.$font-size-sm;
+  }
+
+  > span {
+    color: t.$color-text-muted;
+    font-size: t.$font-size-xs;
+  }
+}
+
+.progressTrack {
+  display: block;
+  height: 4px;
+  border-radius: t.$radius-full;
+  background: t.$color-surface-active;
+  overflow: hidden;
+  margin-top: 0.2rem;
+}
+
+.progressBar {
+  display: block;
+  height: 100%;
+  background: t.$color-accent;
+}

@@ -47,6 +47,22 @@ export const LOCALE_MESSAGES: Record<SupportedLocale, Messages> = {
 
 export type TFunction = (key: MessageKey, params?: Record<string, string | number>) => string;
 
+/**
+ * Display label for a locale code in pickers: the language's own name
+ * for itself (autonym, from CLDR via `Intl.DisplayNames`) plus the
+ * code when they differ, e.g. `日本語 (ja)`. Falls back to the bare
+ * code on runtimes without DisplayNames data.
+ */
+export function localeLabel(code: SupportedLocale): string {
+  try {
+    const autonym = new Intl.DisplayNames([code], { type: 'language' }).of(code);
+    if (!autonym || autonym === code) return code;
+    return `${autonym} (${code})`;
+  } catch {
+    return code;
+  }
+}
+
 /** Replace `{name}` tokens. Unknown tokens survive untouched. */
 export function interpolate(
   template: string,

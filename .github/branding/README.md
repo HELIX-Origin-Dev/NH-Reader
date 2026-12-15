@@ -2,7 +2,11 @@
 
 Official branding assets for **nh-reader** by **HELIX Origin**.
 
-![nh-reader Banner](banners/readme-banner-1280x320-dark.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="banners/readme-banner-1280x320-dark.png" />
+  <source media="(prefers-color-scheme: light)" srcset="banners/readme-banner-1280x320-light.png" />
+  <img alt="nh-reader Banner" src="banners/readme-banner-1280x320-dark.png" />
+</picture>
 
 Every image ships in **two variants** — `-dark` and `-light` — for dark and
 light surfaces (the project portals select by theme). The drop-in files

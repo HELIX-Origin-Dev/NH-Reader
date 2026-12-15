@@ -3,6 +3,7 @@
  * label/control pairs; dense but never cramped. The tag chips carry the only
  * strong colour (their state is the information).
  */
+@use 'tokens' as t;
 
 .page {
   display: flex;
@@ -21,6 +22,7 @@
   border: 1px solid var(--border-subtle, #23283c);
   border-radius: 0.75rem;
   overflow: hidden;
+  break-inside: avoid;
 }
 
 .panelHeading {
@@ -38,11 +40,116 @@
   padding: 0.9rem 1rem 1.1rem;
 }
 
+/**
+ * Settings card layout — panels flow into as many columns as the width
+ * allows instead of a stack of screen-width cards. CSS multi-column
+ * (masonry) packing is deliberate: cards fill the vertical space in
+ * their column, so there are no empty row/column gaps under shorter
+ * cards the way a rigid grid would leave.
+ */
+.cardGrid {
+  column-width: 24rem;
+  column-gap: 1.25rem;
+}
+
+.cardGrid > * {
+  margin-bottom: 1.25rem;
+}
+
+.spanAll {
+  column-span: all;
+}
+
+/* Stacked label-over-control rows: readable inside narrower cards. */
 .row {
   display: grid;
-  grid-template-columns: minmax(12rem, 18rem) 1fr;
-  gap: 0.75rem;
+  grid-template-columns: 1fr;
+  gap: 0.35rem;
+  align-items: start;
+}
+
+/* Child window (modal overlay) — blacklist management lives here so
+   the settings page itself stays uncluttered. */
+.windowOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
   align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.windowPanel {
+  display: flex;
+  flex-direction: column;
+  width: min(56rem, 100%);
+  max-height: calc(100vh - 2rem);
+  overflow: hidden;
+  background: var(--surface-raised, #141827);
+  border: 1px solid var(--border, #2e3550);
+  border-radius: 0.75rem;
+  box-shadow: 0 1.5rem 3rem rgba(0, 0, 0, 0.45);
+}
+
+.windowHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.65rem 1rem;
+  border-bottom: 1px solid var(--border-subtle, #23283c);
+}
+
+.windowTitle {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.windowBody {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  overflow-y: auto;
+  padding: 1rem;
+}
+
+/* Filters window needs more width than the blacklist window: its
+   rules panel + tag browser stack vertically at a readable measure. */
+.windowPanelWide {
+  width: min(64rem, 100%);
+}
+
+/**
+ * FiltersPage embedded in its child window (no route/page chrome):
+ * single-column stack with two-column label/control rows at window
+ * width, tighter gaps, and no nested scroll region for the tag grid
+ * (the window body scrolls as one).
+ */
+.pageEmbedded {
+  gap: 0.75rem;
+}
+
+.pageEmbedded .cardGrid {
+  column-width: auto;
+  columns: 1;
+}
+
+.pageEmbedded .cardGrid > * {
+  margin-bottom: 0.9rem;
+}
+
+.pageEmbedded .row {
+  grid-template-columns: minmax(10rem, 14rem) 1fr;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.pageEmbedded .tagGrid {
+  max-height: none;
+  overflow-y: visible;
 }
 
 .rowLabel {
@@ -134,42 +241,11 @@
   }
 }
 
-/* Tag rule chips — state is the information, so colour lives here. */
+/* Tag rule chips — layout only; chip look/state lives in chip.module.scss. */
 .chipRow {
   display: flex;
   flex-wrap: wrap;
   gap: 0.4rem;
-}
-
-.chip {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 0.4rem;
-  border: 1px solid var(--border-subtle, #23283c);
-  border-radius: 999px;
-  cursor: pointer;
-  font: inherit;
-  font-size: 0.85rem;
-  padding: 0.25rem 0.75rem;
-
-  small {
-    font-size: 0.7rem;
-    opacity: 0.75;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-  }
-}
-
-.chipFilter {
-  background: color-mix(in srgb, var(--accent, #38bdf8) 18%, transparent);
-  border-color: var(--accent, #38bdf8);
-  color: var(--text, #e6e9f2);
-}
-
-.chipBlock {
-  background: color-mix(in srgb, var(--danger, #f43f5e) 18%, transparent);
-  border-color: var(--danger, #f43f5e);
-  color: var(--text, #e6e9f2);
 }
 
 /* Filter profiles */
@@ -209,6 +285,26 @@
   white-space: nowrap;
 }
 
+.profileActive {
+  .profileName {
+    color: var(--accent-text, #7dd3fc);
+    font-weight: 600;
+  }
+}
+
+.profileActiveBadge {
+  margin-left: 0.5rem;
+  padding: 0.05rem 0.45rem;
+  border: 1px solid var(--accent, #38bdf8);
+  border-radius: 999px;
+  color: var(--accent-text, #7dd3fc);
+  font-size: 0.68rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  vertical-align: middle;
+}
+
 /* PIN */
 .pinRow {
   display: flex;
@@ -225,6 +321,62 @@
 .pinBad {
   color: var(--danger, #f43f5e);
   font-size: 0.85rem;
+}
+
+/* Tag browser (type pills + paged chips) */
+.typePills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: t.$space-2;
+}
+
+.typePill {
+  padding: t.$space-1 t.$space-3;
+  background-color: t.$color-surface;
+  border: 1px solid t.$color-border;
+  border-radius: t.$radius-full;
+  color: t.$color-text-muted;
+  font-size: t.$font-size-xs;
+  font-weight: t.$font-weight-medium;
+  cursor: pointer;
+
+  &:hover {
+    color: t.$color-text;
+    border-color: t.$color-border-strong;
+  }
+}
+
+.typePillActive {
+  background-color: t.$color-accent;
+  border-color: t.$color-accent;
+  color: t.$color-text;
+
+  &:hover {
+    color: t.$color-text;
+    border-color: t.$color-accent;
+  }
+}
+
+.tagGrid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: t.$space-2;
+  max-height: 16rem;
+  overflow-y: auto;
+  padding: t.$space-1;
+}
+
+.pagerRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: t.$space-3;
+}
+
+.pagerIndicator {
+  color: t.$color-text-muted;
+  font-size: t.$font-size-sm;
+  font-variant-numeric: tabular-nums;
 }
 
 @media (max-width: 720px) {

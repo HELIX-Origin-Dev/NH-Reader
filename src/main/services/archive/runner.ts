@@ -54,7 +54,8 @@ export function createExecRunner(): CommandRunner {
         .slice(-3)
         .join(' | ');
       throw new Error(
-        `archiver "${executablePath}" failed (exit ${String(e.code ?? 'signal')}): ${detail}`
+        `archiver "${executablePath}" failed (exit ${String(e.code ?? 'signal')}): ${detail}`,
+        { cause: err }
       );
     }
   };

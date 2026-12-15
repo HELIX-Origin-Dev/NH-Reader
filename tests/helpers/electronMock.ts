@@ -18,7 +18,7 @@
  */
 
 export interface ElectronMockState {
-  /** Toggle `safeStorage.isEncryptionAvailable()`. */
+  /** Toggle `safeStorage.isAsyncEncryptionAvailable()`. */
   encryptionAvailable: boolean;
   /** Backing store for the mocked `safeStorage` cipher. */
   encryptedValues: Map<string, Buffer>;
@@ -40,6 +40,10 @@ export interface ElectronMockState {
   revealedItems: string[];
   /** True once `app.quit()` was called. */
   quitCalled: boolean;
+  /** When true, mocked `decryptStringAsync` throws. */
+  decryptThrows: boolean;
+  /** How many initial decrypts report `shouldReEncrypt: true`. */
+  decryptReEncryptTimes: number;
 }
 
 export const electronMock: ElectronMockState = {
@@ -54,6 +58,8 @@ export const electronMock: ElectronMockState = {
   openedPaths: [],
   revealedItems: [],
   quitCalled: false,
+  decryptThrows: false,
+  decryptReEncryptTimes: 0,
 };
 
 /** Reset all mutable state between tests. */
@@ -70,6 +76,8 @@ export function resetElectronMock(): void {
   electronMock.openedPaths.length = 0;
   electronMock.revealedItems.length = 0;
   electronMock.quitCalled = false;
+  electronMock.decryptThrows = false;
+  electronMock.decryptReEncryptTimes = 0;
 }
 
 // ── Fake BrowserWindow ────────────────────────────────────────────────────
@@ -134,17 +142,23 @@ export function createElectronMock(): Record<string, unknown> {
     },
 
     safeStorage: {
-      isEncryptionAvailable: () => electronMock.encryptionAvailable,
-      encryptString: (plain: string) => {
+      // Async-only surface, mirroring current Electron: the deprecated
+      // synchronous trio is intentionally absent so a regression to it
+      // fails loudly here instead of warning at runtime.
+      isAsyncEncryptionAvailable: async () => electronMock.encryptionAvailable,
+      encryptStringAsync: async (plain: string) => {
         // Deliberately not real encryption — only distinguishable from
         // plaintext so tests can assert the vault was not written in the clear.
         const buf = Buffer.from(`enc:${plain}`, 'utf8');
         electronMock.encryptedValues.set(buf.toString('base64'), buf);
         return buf;
       },
-      decryptString: (buf: Buffer) => {
+      decryptStringAsync: async (buf: Buffer) => {
+        if (electronMock.decryptThrows) throw new Error('mock decrypt failure');
         const text = buf.toString('utf8');
-        return text.startsWith('enc:') ? text.slice(4) : text;
+        const shouldReEncrypt = electronMock.decryptReEncryptTimes > 0;
+        if (shouldReEncrypt) electronMock.decryptReEncryptTimes -= 1;
+        return { shouldReEncrypt, result: text.startsWith('enc:') ? text.slice(4) : text };
       },
     },
 

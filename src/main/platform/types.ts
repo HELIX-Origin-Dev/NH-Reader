@@ -19,13 +19,37 @@ export interface AppDirectories {
   dataDir: string;
   downloadsDir: string;
   cacheDir: string;
+  /** Per-OS conventional log directory (see each adapter). */
+  logsDir: string;
   settingsFile: string;
   libraryFile: string;
   vaultFile: string;
 }
 
+/** BrowserWindow chrome for this OS (frame + title-bar style + who draws buttons). */
+export interface WindowChrome {
+  frame: boolean;
+  titleBarStyle?: 'hidden' | 'hiddenInset';
+  /**
+   * Who provides the min/max/close buttons: `native` = the OS/WM draws
+   * them (macOS traffic lights, KDE server decorations); `custom` = the
+   * renderer draws its own compact controls.
+   */
+  controls: 'native' | 'custom';
+}
+
 export interface PlatformAdapter {
   readonly id: PlatformId;
+
+  /**
+   * Window chrome for this OS. macOS keeps the OS-provided traffic lights
+   * (`hiddenInset`, top-left) — never recreate them; Windows is frameless
+   * with renderer-drawn controls flush right; Linux varies by desktop
+   * environment (see the Linux adapter — KDE gets native decorations).
+   * `env` is injectable for tests; adapters that need no environment
+   * ignore it.
+   */
+  windowChrome(env?: NodeJS.ProcessEnv): WindowChrome;
 
   /**
    * Per-platform application directory layout.

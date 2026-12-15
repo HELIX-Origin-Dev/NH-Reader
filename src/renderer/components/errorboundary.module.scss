@@ -1,0 +1,46 @@
+// Page crash card — shown by ErrorBoundary in place of the failed page.
+@use 'tokens' as t;
+
+.card {
+  max-width: 34rem;
+  margin: t.$space-8 auto;
+  padding: t.$space-6;
+  background-color: t.$color-surface;
+  border: 1px solid t.$color-accent;
+  border-radius: t.$radius-lg;
+}
+
+.title {
+  margin: 0 0 t.$space-2;
+  font-size: t.$font-size-lg;
+  color: t.$color-accent-text;
+}
+
+.body {
+  margin: 0 0 t.$space-2;
+  color: t.$color-text-muted;
+  font-size: t.$font-size-sm;
+}
+
+.message {
+  margin: 0 0 t.$space-4;
+  color: t.$color-text-subtle;
+  font-family: t.$font-mono;
+  font-size: t.$font-size-xs;
+  word-break: break-word;
+}
+
+.reload {
+  padding: t.$space-2 t.$space-5;
+  background-color: t.$color-accent;
+  border: 1px solid transparent;
+  border-radius: t.$radius-md;
+  color: t.$color-text;
+  font-size: t.$font-size-sm;
+  font-weight: t.$font-weight-semibold;
+  cursor: pointer;
+
+  &:hover {
+    background-color: t.$color-accent-hover;
+  }
+}

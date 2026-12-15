@@ -154,7 +154,20 @@ export interface FilterSettings {
   /** Hide blacklisted/excluded galleries outright instead of greying them out. */
   hardHideBlacklisted: boolean;
   syncWithAccountBlacklist: boolean;
+  /**
+   * Local filter "block" state (chip cycle) — hides matching galleries in
+   * this app only. Deliberately separate from the account blacklist below:
+   * blocking a tag as a filter never touches the nhentai account.
+   */
   excludedTags: NhTagRef[];
+  /**
+   * The blacklist proper — nhentai's own account blacklist, mirrored
+   * locally. Binary toggle in its own Settings section (1 click adds,
+   * 2nd click removes = null); local-only until the global two-way sync
+   * pushes it. Blacklisted tags cannot be selected as filters (they are
+   * greyed out) until removed from this list.
+   */
+  blacklistTags: NhTagRef[];
   /**
    * Tags a gallery must carry — the tri-state tag chip's "filter" state.
    * Semantics are AND, like the site's search: every required tag must be
@@ -162,6 +175,13 @@ export interface FilterSettings {
    * `excludedTags` together.
    */
   requiredTags: NhTagRef[];
+  /**
+   * Account-blacklist tag ids the user has locally removed from the
+   * blacklist (toggle off in the blacklist section) but not yet pushed.
+   * The removal is local-only until the global two-way sync pushes it;
+   * see filterEngine `toggleBlacklistTag` / `effectiveBlacklistIds`.
+   */
+  blacklistExemptions: number[];
   requiredLanguage: LanguageFilter;
   excludedLanguages: Array<'english' | 'japanese' | 'chinese'>;
   minPages: number;
@@ -327,6 +347,21 @@ export interface LibraryState {
 
 export interface AppSettings {
   locale: SupportedLocale;
+  /** AdShield ad blocking on/off (persisted; applied to the service in main). */
+  adshieldEnabled: boolean;
+  /** Register the `nhreader://` deep-link scheme with the OS (opt-in). */
+  registerDeepLinks: boolean;
+  /** Appearance: fixed dark, fixed light, or follow the OS (see styles/_tokens.scss). */
+  colorScheme: 'dark' | 'light' | 'system';
+  /**
+   * Main-process log levels (electron-log file+console transports):
+   * separate keys per mode, so a dev run never overrides the
+   * production setting or vice versa. `null` = logging disabled;
+   * defaults are dev `info` / production `null`. Both keys accept the
+   * same explicit values, including hand-edited ones.
+   */
+  devLogLevel: 'error' | 'warn' | 'info' | 'debug' | null;
+  prodLogLevel: 'error' | 'warn' | 'info' | 'debug' | null;
   sfwBlur: boolean;
   bossKey: string;
   pinEnabled: boolean;
@@ -348,6 +383,13 @@ export interface CacheStats {
 
 export interface AdShieldStats {
   enabled: boolean;
+  /**
+   * True only when enabled, attached to a session, and the list engine
+   * loaded (or is still loading — the hard rules are live meanwhile).
+   * The topbar shield is green when working, red when enabled but not
+   * working, and unhighlighted when disabled.
+   */
+  working: boolean;
   blockedCount: number;
   recentBlockedDomains: string[];
 }
@@ -361,6 +403,13 @@ export interface AppInfo {
   node: string;
   /** `process.platform` as a plain string so this file stays isomorphic. */
   platform: string;
+  /**
+   * Who draws the window controls on this OS, decided by the platform
+   * adapter (`'native'` = OS/WM-provided, `'custom'` = renderer-drawn).
+   */
+  windowControls: 'native' | 'custom';
+  /** True in the packaged production build (drives the mode log default). */
+  isPackaged: boolean;
 }
 
 // ── Narrowing helpers ─────────────────────────────────────────────────────

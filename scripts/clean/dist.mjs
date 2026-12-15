@@ -15,7 +15,7 @@ import { log, fail, announceMode, parseFlag, removePath, exists, formatDuration 
 
 const SCOPE = 'clean';
 
-const BUILD_OUTPUTS = ['dist', 'dist-electron', 'build/release'];
+const BUILD_OUTPUTS = ['dist', 'dist-electron', 'build/app', 'build/installer'];
 
 const EXTRA = ['.vite', '.vite-temp', 'node_modules/.vite', 'tsconfig.tsbuildinfo'];
 

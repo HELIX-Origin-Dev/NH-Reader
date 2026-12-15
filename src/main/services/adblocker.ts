@@ -137,6 +137,8 @@ export class AdShieldService {
   private recentDomains: string[] = [];
   private engine: ListEngine | null = null;
   private engineLoading = false;
+  private engineLoadFailed = false;
+  private attachedCount = 0;
   private readonly attached = new WeakSet<SessionLike>();
   private readonly onUpdate?: (stats: AdShieldStats) => void;
   private readonly loadEngine: ListEngineLoader;
@@ -175,6 +177,7 @@ export class AdShieldService {
   attachToSession(sess: SessionLike): void {
     if (this.attached.has(sess)) return;
     this.attached.add(sess);
+    this.attachedCount += 1;
 
     // Single unified listener — see the file header: Electron replaces
     // listeners rather than composing them, so everything goes through here.
@@ -225,25 +228,44 @@ export class AdShieldService {
       }
     );
 
-    if (!this.engine && !this.engineLoading) {
-      this.engineLoading = true;
-      void this.loadEngine()
-        .then((engine) => {
+    this.ensureEngineLoading();
+  }
+
+  /**
+   * Start the list-engine load once (concurrent calls share it). The
+   * outcome is emitted so the topbar shield can flip green/red without
+   * waiting for the next blocked request: a failed load (offline is
+   * the normal case) marks the shield not-working until a later
+   * attach/toggle retries successfully.
+   */
+  private ensureEngineLoading(): void {
+    if (this.engine || this.engineLoading) return;
+    this.engineLoading = true;
+    this.engineLoadFailed = false;
+    void this.loadEngine()
+      .then((engine) => {
+        if (engine) {
           this.engine = engine;
-        })
-        .catch(() => {
-          // Loader contract says it resolves null, but never trust that.
-        })
-        .finally(() => {
-          this.engineLoading = false;
-        });
-    }
+        } else {
+          this.engineLoadFailed = true;
+        }
+      })
+      .catch(() => {
+        // Loader contract says it resolves null, but never trust that.
+        this.engineLoadFailed = true;
+      })
+      .finally(() => {
+        this.engineLoading = false;
+        this.emit();
+      });
   }
 
   // ── State ────────────────────────────────────────────────────────────────
 
   setEnabled(enabled: boolean): AdShieldStats {
     this.enabled = enabled;
+    // Re-enabling retries a failed engine load (e.g. back online).
+    if (enabled) this.ensureEngineLoading();
     this.emit();
     return this.getStats();
   }
@@ -251,6 +273,11 @@ export class AdShieldService {
   getStats(): AdShieldStats {
     return {
       enabled: this.enabled,
+      // Working = on, wired into a session, and the engine load has not
+      // failed. While the engine is still loading the hard rules are
+      // already live, so that counts as working; a failed load (offline
+      // lists) does not, until a retry succeeds.
+      working: this.enabled && this.attachedCount > 0 && !this.engineLoadFailed,
       blockedCount: this.blockedCount,
       recentBlockedDomains: [...this.recentDomains],
     };

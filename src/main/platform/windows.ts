@@ -12,7 +12,7 @@
  */
 import os from 'node:os';
 import path from 'node:path';
-import type { AppDirectories, PlatformAdapter } from './types';
+import type { AppDirectories, PlatformAdapter, WindowChrome } from './types';
 import {
   FILENAME_HEADROOM_BYTES,
   MAX_FILENAME_BYTES,
@@ -48,6 +48,8 @@ export class WindowsAdapter implements PlatformAdapter {
       dataDir,
       downloadsDir: path.join(dataDir, 'Downloads'),
       cacheDir: rootOverride ? path.join(rootOverride, 'cache') : path.join(dataDir, 'Cache'),
+      // Logs live with the rest of the app data under %LOCALAPPDATA%.
+      logsDir: rootOverride ? path.join(rootOverride, 'logs') : path.join(dataDir, 'Logs'),
       settingsFile: path.join(configDir, 'settings.json'),
       libraryFile: path.join(configDir, 'library.json'),
       vaultFile: path.join(configDir, 'auth.vault.json'),
@@ -83,5 +85,10 @@ export class WindowsAdapter implements PlatformAdapter {
       process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, 'Programs') : undefined,
     ];
     return dirs.filter((d): d is string => Boolean(d));
+  }
+
+  windowChrome(): WindowChrome {
+    // Frameless; the renderer draws compact controls flush right.
+    return { frame: false, titleBarStyle: 'hidden', controls: 'custom' };
   }
 }

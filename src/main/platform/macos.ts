@@ -17,7 +17,7 @@
  */
 import os from 'node:os';
 import path from 'node:path';
-import type { AppDirectories, PlatformAdapter } from './types';
+import type { AppDirectories, PlatformAdapter, WindowChrome } from './types';
 import {
   FILENAME_HEADROOM_BYTES,
   MAX_FILENAME_BYTES,
@@ -50,6 +50,10 @@ export class MacAdapter implements PlatformAdapter {
       dataDir,
       downloadsDir: path.join(dataDir, 'Downloads'),
       cacheDir,
+      // macOS convention: ~/Library/Logs/<org>/<app>.
+      logsDir: rootOverride
+        ? path.join(rootOverride, 'logs')
+        : path.join(os.homedir(), 'Library', 'Logs', ORG_NAME, APP_NAME),
       settingsFile: path.join(configDir, 'settings.json'),
       libraryFile: path.join(configDir, 'library.json'),
       vaultFile: path.join(configDir, 'auth.vault.json'),
@@ -76,5 +80,11 @@ export class MacAdapter implements PlatformAdapter {
       '/opt/homebrew/bin',
       '/opt/local/bin',
     ];
+  }
+
+  windowChrome(): WindowChrome {
+    // Frameless but keep the OS traffic lights (top-left inset) — macOS
+    // provides the window controls; we never recreate them.
+    return { frame: false, titleBarStyle: 'hiddenInset', controls: 'native' };
   }
 }

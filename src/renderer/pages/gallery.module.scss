@@ -86,10 +86,10 @@
 
 .primaryAction {
   appearance: none;
-  background: var(--accent, #38bdf8);
+  background: var(--accent, #f43f5e);
   border: none;
   border-radius: 0.5rem;
-  color: #0b1020;
+  color: var(--color-on-accent, #0b1020);
   cursor: pointer;
   font: inherit;
   font-weight: 600;
@@ -220,6 +220,93 @@
   line-height: 1.55;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+/* Favourite toggles + collection membership (pressed state is the info) */
+.favActive {
+  border-color: var(--accent, #38bdf8);
+  color: var(--accent-text, #7dd3fc);
+}
+
+/* Collections picker */
+.collections {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.collectionRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.collectionCreate {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.collectionInput {
+  background: var(--surface, #0f1320);
+  border: 1px solid var(--border-subtle, #23283c);
+  border-radius: 0.5rem;
+  color: var(--text, #e6e9f2);
+  font: inherit;
+  padding: 0.45rem 0.85rem;
+  min-width: 14rem;
+}
+
+/* Pages preview */
+.preview {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  align-items: flex-start;
+}
+
+.previewGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
+  gap: 0.6rem;
+  width: 100%;
+}
+
+.previewItem {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0;
+  background: none;
+  border: none;
+  color: var(--text-muted, #8b93a7);
+  font: inherit;
+  font-size: 0.8rem;
+  text-align: center;
+  cursor: pointer;
+
+  img {
+    width: 100%;
+    aspect-ratio: 2 / 3;
+    object-fit: cover;
+    border: 1px solid var(--border-subtle, #23283c);
+    border-radius: 0.5rem;
+    background: var(--surface-raised, #141827);
+  }
+
+  &:hover img {
+    border-color: var(--border, #2e3550);
+  }
+}
+
+/* Related galleries */
+.relatedGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 0.75rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
 }
 
 @media (max-width: 720px) {

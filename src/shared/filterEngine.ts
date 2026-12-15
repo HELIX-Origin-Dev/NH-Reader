@@ -34,6 +34,8 @@ export const NH_LANGUAGE_TAG_IDS: Record<Exclude<LanguageFilter, 'all'>, number>
 export const MAX_SERVER_SIDE_EXCLUSIONS = 15;
 
 export const DEFAULT_FILTER_SETTINGS: FilterSettings = {
+  blacklistTags: [],
+  blacklistExemptions: [],
   hardHideBlacklisted: true,
   syncWithAccountBlacklist: true,
   excludedTags: [],
@@ -118,6 +120,15 @@ export function buildSearchQuery(rawQuery: string, filters: FilterSettings): str
     if (!lower.includes(clause.toLowerCase())) parts.push(clause);
   }
 
+  // Blacklist tags (local mirror of the account blacklist) are also
+  // server-side exclusions; account-only ids without local objects are
+  // still enforced client-side via effectiveBlacklistIds.
+  for (const tag of (filters.blacklistTags ?? []).slice(0, MAX_SERVER_SIDE_EXCLUSIONS)) {
+    const typePrefix = tag.type && tag.type !== 'tag' ? tag.type : 'tag';
+    const clause = `-${typePrefix}:${quoteTerm(tag.name)}`;
+    if (!lower.includes(clause.toLowerCase())) parts.push(clause);
+  }
+
   // `0` means "no limit", so only positive bounds are emitted.
   if (filters.minPages > 0 && !/pages:/i.test(trimmed)) {
     parts.push(`pages:>=${filters.minPages}`);
@@ -146,15 +157,16 @@ export function getGalleryHideReason(
 
   if (gallery.blacklisted) return 'blacklistedFlag';
 
-  // Local exclusions, optionally merged with the account's own blacklist.
+  // Local filter blocks, plus the effective blacklist (local blacklist
+  // list, merged with the account's when sync is on). See
+  // effectiveBlacklistIds — the blacklist is a separate list from the
+  // filter rules, not a chip state.
   const blockedIds = new Set<number>();
   for (const tag of filters.excludedTags ?? []) {
     if (typeof tag.id === 'number' && tag.id > 0) blockedIds.add(tag.id);
   }
-  if (filters.syncWithAccountBlacklist) {
-    for (const id of accountBlacklistIds) {
-      if (typeof id === 'number' && id > 0) blockedIds.add(id);
-    }
+  for (const id of effectiveBlacklistIds(filters, accountBlacklistIds)) {
+    blockedIds.add(id);
   }
 
   const tagIds = Array.isArray(gallery.tag_ids) ? gallery.tag_ids : [];
@@ -244,12 +256,98 @@ export function tagChipState(filters: FilterSettings, tagId: number): TagChipSta
 }
 
 /**
+ * The effective blacklist: the local blacklist list, merged with the
+ * account's ids when account sync is on, minus locally-removed
+ * exemptions. This is nhentai's blacklist proper — separate from the
+ * filter rules (`requiredTags`/`excludedTags`).
+ */
+export function effectiveBlacklistIds(
+  filters: FilterSettings,
+  accountBlacklistIds: number[] = []
+): number[] {
+  const ids = new Set<number>();
+  for (const tag of filters.blacklistTags ?? []) {
+    if (typeof tag.id === 'number' && tag.id > 0) ids.add(tag.id);
+  }
+  if (filters.syncWithAccountBlacklist) {
+    const exemptions = new Set(filters.blacklistExemptions ?? []);
+    for (const id of accountBlacklistIds) {
+      if (typeof id === 'number' && id > 0 && !exemptions.has(id)) ids.add(id);
+    }
+  }
+  return [...ids];
+}
+
+/** True when the tag is on the effective blacklist (not filter-selectable). */
+export function isBlacklisted(
+  filters: FilterSettings,
+  tagId: number,
+  accountBlacklistIds: number[] = []
+): boolean {
+  return effectiveBlacklistIds(filters, accountBlacklistIds).includes(tagId);
+}
+
+/**
+ * Binary blacklist toggle for the blacklist's own Settings section:
+ * 1 click adds the tag to the blacklist, 2nd click removes it (null).
+ * Local-only until the global two-way sync pushes the change.
+ *
+ * Adding clears the tag from the filter lists — a blacklisted tag is
+ * greyed out and unselectable as a filter until it is removed here.
+ * Removing an account-synced tag records a local exemption so the
+ * synced state stays overridden until the next sync pushes it.
+ */
+export function toggleBlacklistTag(
+  filters: FilterSettings,
+  tag: NhTagRef,
+  accountBlacklistIds: number[] = []
+): FilterSettings {
+  const blacklisted = isBlacklisted(filters, tag.id, accountBlacklistIds);
+  const blacklistTags = (filters.blacklistTags ?? []).filter((t) => t.id !== tag.id);
+  let blacklistExemptions = [...(filters.blacklistExemptions ?? [])];
+
+  if (blacklisted) {
+    if (
+      filters.syncWithAccountBlacklist &&
+      accountBlacklistIds.includes(tag.id) &&
+      !blacklistExemptions.includes(tag.id)
+    ) {
+      blacklistExemptions = [...blacklistExemptions, tag.id];
+    }
+    return {
+      ...filters,
+      blacklistTags,
+      blacklistExemptions,
+      requiredTags: (filters.requiredTags ?? []).filter((t) => t.id !== tag.id),
+      excludedTags: (filters.excludedTags ?? []).filter((t) => t.id !== tag.id),
+    };
+  }
+
+  blacklistExemptions = blacklistExemptions.filter((id) => id !== tag.id);
+  return {
+    ...filters,
+    blacklistTags: [...blacklistTags, tag],
+    blacklistExemptions,
+    requiredTags: (filters.requiredTags ?? []).filter((t) => t.id !== tag.id),
+    excludedTags: (filters.excludedTags ?? []).filter((t) => t.id !== tag.id),
+  };
+}
+
+/**
  * Cycle a tag chip: **filter → block → neutral** — the source site's own
  * interaction, kept as the standard because tag spaces are far too large for
  * searchable filter lists. Returns new filter settings; the tag never ends up
  * in both lists.
  */
-export function cycleTagChip(filters: FilterSettings, tag: NhTagRef): FilterSettings {
+export function cycleTagChip(
+  filters: FilterSettings,
+  tag: NhTagRef,
+  accountBlacklistIds: number[] = []
+): FilterSettings {
+  // Blacklisted tags are not filter-selectable: greyed out in the UI and
+  // a no-op here. Remove the tag from the blacklist section first.
+  if (isBlacklisted(filters, tag.id, accountBlacklistIds)) return filters;
+
   const state = tagChipState(filters, tag.id);
   const requiredTags = (filters.requiredTags ?? []).filter((t) => t.id !== tag.id);
   const excludedTags = (filters.excludedTags ?? []).filter((t) => t.id !== tag.id);
@@ -263,11 +361,30 @@ export function cycleTagChip(filters: FilterSettings, tag: NhTagRef): FilterSett
   return { ...filters, requiredTags: [...requiredTags, tag], excludedTags };
 }
 
+/**
+ * Two-way blacklist sync diff. Push = local blacklist tags missing from
+ * the account (`added`) plus locally-removed (exempted) ids still on
+ * the account (`removed`). Filter blocks (`excludedTags`) never sync —
+ * only the blacklist proper does. Unpulled account tags are never
+ * treated as locally removed — only explicit exemptions count.
+ */
+export function computeBlacklistSync(
+  filters: FilterSettings,
+  accountBlacklistIds: number[]
+): { added: number[]; removed: number[] } {
+  const account = new Set(accountBlacklistIds);
+  const added = (filters.blacklistTags ?? []).map((t) => t.id).filter((id) => !account.has(id));
+  const removed = (filters.blacklistExemptions ?? []).filter((id) => account.has(id));
+  return { added, removed };
+}
+
 /** True when a filter set would remove nothing — useful for fast paths. */
 export function isNoOpFilter(filters: FilterSettings): boolean {
   return (
     !filters.hardHideBlacklisted ||
     ((filters.requiredTags ?? []).length === 0 &&
+      (filters.blacklistTags ?? []).length === 0 &&
+      (filters.blacklistExemptions ?? []).length === 0 &&
       filters.excludedTags.length === 0 &&
       filters.excludedLanguages.length === 0 &&
       filters.mutedKeywords.length === 0 &&

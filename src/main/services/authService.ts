@@ -16,7 +16,6 @@
  * concrete ad-blocker, so both can be tested independently.
  */
 import { BrowserWindow, safeStorage, session } from 'electron';
-import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import type { AuthState, NhUserProfile } from '../../shared/types';
 import type { AuthProvider } from './nhentaiClient';
@@ -66,13 +65,22 @@ export class AuthService {
   private user: NhUserProfile | null = null;
   private accountBlacklistIds: number[] = [];
   private cloudflareRequired = false;
+  private readonly vaultLoaded: Promise<void>;
 
   constructor(options: AuthServiceOptions) {
     this.vaultFile = options.vaultFile;
     this.shield = options.shield;
     this.appIcon = options.appIcon;
     this.onStateChanged = options.onStateChanged;
-    this.loadVault();
+    // Async safeStorage has no synchronous decrypt, so the vault load is a
+    // promise: `init()` (and login/logout internally) await it before the
+    // vault is read or replaced.
+    this.vaultLoaded = this.loadVault();
+  }
+
+  /** Resolves once the persisted vault has been loaded (or found absent). */
+  async init(): Promise<void> {
+    await this.vaultLoaded;
   }
 
   /** The persistent session carrying cookies and Cloudflare clearance. */
@@ -82,24 +90,56 @@ export class AuthService {
 
   // ── Credential vault ────────────────────────────────────────────────────
 
-  private loadVault(): void {
-    try {
-      if (!fs.existsSync(this.vaultFile)) return;
+  /**
+   * True when a vault file existed but could not be read/decrypted. While
+   * set, `saveVault` refuses to overwrite the file with the empty
+   * in-memory vault — an unreadable vault must never be clobbered into
+   * permanent data loss (the user's API key cannot be re-issued by
+   * nhentai, so destroying it is unrecoverable).
+   */
+  private vaultLoadFailed = false;
 
-      const parsed = JSON.parse(fs.readFileSync(this.vaultFile, 'utf8')) as EncryptedVaultFile;
-      const rawJson =
-        parsed.encrypted && safeStorage.isEncryptionAvailable()
-          ? safeStorage.decryptString(Buffer.from(parsed.data, 'base64'))
-          : Buffer.from(parsed.data, 'base64').toString('utf8');
+  private async loadVault(): Promise<void> {
+    let fileExisted = false;
+    try {
+      const raw = await fsp.readFile(this.vaultFile, 'utf8');
+      fileExisted = true;
+      const parsed = JSON.parse(raw) as EncryptedVaultFile;
+
+      let rawJson: string;
+      let needsReEncrypt = false;
+      if (parsed.encrypted && (await safeStorage.isAsyncEncryptionAvailable())) {
+        const encrypted = Buffer.from(parsed.data, 'base64');
+        let decrypted = await safeStorage.decryptStringAsync(encrypted);
+        // Key rotation: Electron asks for a re-decrypt (and then a persist
+        // under the current key) when the sealing key has changed. A
+        // failing re-decrypt keeps the last good plaintext — it must
+        // never escalate into losing the whole vault.
+        for (let i = 0; decrypted.shouldReEncrypt && i < 2; i += 1) {
+          try {
+            decrypted = await safeStorage.decryptStringAsync(encrypted);
+          } catch {
+            break;
+          }
+        }
+        needsReEncrypt = decrypted.shouldReEncrypt;
+        rawJson = decrypted.result;
+      } else {
+        rawJson = Buffer.from(parsed.data, 'base64').toString('utf8');
+      }
 
       const candidate = JSON.parse(rawJson) as Partial<VaultPayload>;
       this.vault =
         candidate.method === 'apikey' && candidate.apiKey
           ? { method: 'apikey', apiKey: candidate.apiKey }
           : { method: 'none' };
+
+      if (needsReEncrypt && this.vault.method === 'apikey') await this.saveVault();
     } catch {
-      // Missing or unreadable vault — start signed out rather than crash.
+      // Missing (fine) or unreadable vault — start signed out rather than
+      // crash, and remember the distinction so nothing overwrites it.
       this.vault = { method: 'none' };
+      this.vaultLoadFailed = fileExisted;
     }
   }
 
@@ -109,10 +149,15 @@ export class AuthService {
    * immediately after login silently discard the credentials.
    */
   private async saveVault(): Promise<void> {
+    // Never overwrite an existing-but-unreadable vault with the empty
+    // in-memory one (see vaultLoadFailed). A successful login sets a real
+    // API key first, which clears the flag below and may persist.
+    if (this.vaultLoadFailed && this.vault.method === 'none') return;
+    this.vaultLoadFailed = false;
     const json = JSON.stringify(this.vault);
-    const usingEncryption = safeStorage.isEncryptionAvailable();
+    const usingEncryption = await safeStorage.isAsyncEncryptionAvailable();
     const payload: EncryptedVaultFile = usingEncryption
-      ? { encrypted: true, data: safeStorage.encryptString(json).toString('base64') }
+      ? { encrypted: true, data: (await safeStorage.encryptStringAsync(json)).toString('base64') }
       : { encrypted: false, data: Buffer.from(json, 'utf8').toString('base64') };
 
     try {
@@ -177,6 +222,7 @@ export class AuthService {
     apiKey: string,
     fetchProfile: () => Promise<NhUserProfile | null>
   ): Promise<AuthState> {
+    await this.vaultLoaded;
     const clean = apiKey.trim().replace(/^Key\s+/i, '');
     if (!clean) throw new Error('API key cannot be empty.');
 
@@ -198,6 +244,7 @@ export class AuthService {
   }
 
   async logout(): Promise<AuthState> {
+    await this.vaultLoaded;
     this.vault = { method: 'none' };
     this.user = null;
     this.accountBlacklistIds = [];

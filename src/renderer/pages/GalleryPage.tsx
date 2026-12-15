@@ -1,17 +1,25 @@
 import { useCallback, useEffect, useState } from 'react';
 import type {
   AppSettings,
+  CustomCollection,
+  DownloadFormat,
   DownloadProgress,
   DownloadStatus,
+  LibraryState,
   NhComment,
   NhGalleryDetail,
+  NhGallerySummary,
   NhTag,
   NhTagType,
+  ReadingHistoryItem,
 } from '@shared/types';
+import { Heart } from 'lucide-react';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n';
 import { navigate } from '../app/useRoute';
 import { TagChip } from './TagChip';
+import { GalleryCard } from '../components/GalleryCard';
+import { MirrorImage } from '../components/MirrorImage';
 import styles from './gallery.module.scss';
 
 /**
@@ -59,6 +67,7 @@ const STATUS_KEYS: Record<DownloadStatus, MessageKey> = {
 };
 
 const COMMENTS_PAGE_SIZE = 25;
+const PREVIEW_PAGE_LIMIT = 24;
 
 export function GalleryPage({ galleryId, settings }: GalleryPageProps) {
   const { t, locale } = useI18n();
@@ -71,6 +80,34 @@ export function GalleryPage({ galleryId, settings }: GalleryPageProps) {
   const [commentsPage, setCommentsPage] = useState(1);
   const [commentsError, setCommentsError] = useState(false);
   const [commentsLoading, setCommentsLoading] = useState(false);
+  const [blacklistIds, setBlacklistIds] = useState<number[]>([]);
+  const [localFavourite, setLocalFavourite] = useState(false);
+  const [authenticated, setAuthenticated] = useState(false);
+  const [accountFavourite, setAccountFavourite] = useState(false);
+  const [collections, setCollections] = useState<CustomCollection[]>([]);
+  const [historyItem, setHistoryItem] = useState<ReadingHistoryItem | null>(null);
+  const [related, setRelated] = useState<NhGallerySummary[]>([]);
+  const [previewExpanded, setPreviewExpanded] = useState(false);
+  const [newCollectionName, setNewCollectionName] = useState('');
+
+  // ── Account state (blacklist ids for chips + favourite toggle) ───────
+  useEffect(() => {
+    const desktop = window.desktop;
+    if (!desktop) return;
+    let cancelled = false;
+    const apply = (state: Awaited<ReturnType<typeof desktop.auth.getState>>) => {
+      setBlacklistIds(state.accountBlacklistIds);
+      setAuthenticated(state.isAuthenticated);
+    };
+    void desktop.auth.getState().then((state) => {
+      if (!cancelled) apply(state);
+    });
+    const off = desktop.on.authChanged(apply);
+    return () => {
+      cancelled = true;
+      off();
+    };
+  }, []);
 
   // ── Gallery ─────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -80,11 +117,14 @@ export function GalleryPage({ galleryId, settings }: GalleryPageProps) {
     setLoading(true);
     setError(false);
 
+    setPreviewExpanded(false);
+    setRelated([]);
     void desktop.api
       .getGallery(galleryId)
       .then((detail) => {
         if (!cancelled) {
           setGallery(detail);
+          setAccountFavourite(detail.is_favorited ?? false);
           setLoading(false);
         }
       })
@@ -93,6 +133,15 @@ export function GalleryPage({ galleryId, settings }: GalleryPageProps) {
           setError(true);
           setLoading(false);
         }
+      });
+
+    void desktop.api
+      .getRelated(galleryId)
+      .then((items) => {
+        if (!cancelled) setRelated(items);
+      })
+      .catch(() => {
+        if (!cancelled) setRelated([]);
       });
 
     return () => {
@@ -127,7 +176,17 @@ export function GalleryPage({ galleryId, settings }: GalleryPageProps) {
     };
   }, [galleryId, commentsPage]);
 
-  // ── Download state for this gallery ────────────────────────────────────
+  // ── Library + download state for this gallery ─────────────────────────
+  const applyLibrary = useCallback(
+    (library: LibraryState) => {
+      setDownloaded(library.downloads.some((d) => d.galleryId === galleryId));
+      setLocalFavourite(library.localFavorites.some((f) => f.galleryId === galleryId));
+      setCollections(library.collections);
+      setHistoryItem(library.history.find((h) => h.galleryId === galleryId) ?? null);
+    },
+    [galleryId]
+  );
+
   useEffect(() => {
     const desktop = window.desktop;
     if (!desktop) return;
@@ -139,28 +198,69 @@ export function GalleryPage({ galleryId, settings }: GalleryPageProps) {
       }
     });
     void desktop.library.get().then((library) => {
-      if (!cancelled) {
-        setDownloaded(library.downloads.some((d) => d.galleryId === galleryId));
-      }
+      if (!cancelled) applyLibrary(library);
     });
 
     const offProgress = desktop.on.downloadProgress((p) => {
       if (p.galleryId === galleryId) setProgress(p);
     });
-    const offLibrary = desktop.on.libraryChanged((library) => {
-      setDownloaded(library.downloads.some((d) => d.galleryId === galleryId));
-    });
+    const offLibrary = desktop.on.libraryChanged(applyLibrary);
 
     return () => {
       cancelled = true;
       offProgress();
       offLibrary();
     };
-  }, [galleryId]);
+  }, [galleryId, applyLibrary]);
 
-  const startDownload = useCallback(() => {
-    if (gallery) void window.desktop?.downloads.start(gallery);
+  const libraryItem = useCallback(() => {
+    if (!gallery) return null;
+    return {
+      galleryId: gallery.id,
+      title:
+        gallery.title.english || gallery.title.japanese || gallery.title.pretty || `#${gallery.id}`,
+      thumbnailUrl: gallery.thumbnailUrl ?? gallery.thumbnail.path,
+      numPages: gallery.num_pages,
+    };
   }, [gallery]);
+
+  const toggleLocalFavourite = useCallback(() => {
+    const item = libraryItem();
+    if (!item) return;
+    void window.desktop?.library.toggleLocalFavorite(item).then(applyLibrary);
+  }, [libraryItem, applyLibrary]);
+
+  const toggleAccountFavourite = useCallback(() => {
+    void window.desktop?.auth.toggleFavorite(galleryId, !accountFavourite).then(setAccountFavourite);
+  }, [galleryId, accountFavourite]);
+
+  const toggleCollectionItem = useCallback(
+    (collectionId: string) => {
+      const item = libraryItem();
+      if (!item) return;
+      void window.desktop?.library.toggleCollectionItem(collectionId, item).then(applyLibrary);
+    },
+    [libraryItem, applyLibrary]
+  );
+
+  const createCollectionAndAdd = useCallback(async () => {
+    const desktop = window.desktop;
+    const item = libraryItem();
+    const name = newCollectionName.trim();
+    if (!desktop || !item || !name) return;
+    const library = await desktop.library.createCollection(name);
+    applyLibrary(library);
+    setNewCollectionName('');
+    const created = library.collections.find((c) => c.name === name);
+    if (created) toggleCollectionItem(created.id);
+  }, [libraryItem, newCollectionName, applyLibrary, toggleCollectionItem]);
+
+  const startDownload = useCallback(
+    (format?: DownloadFormat) => {
+      if (gallery) void window.desktop?.downloads.start(gallery, format);
+    },
+    [gallery]
+  );
 
   const tagGroups = groupTags(gallery?.tags ?? []);
   const uploaded = gallery
@@ -186,9 +286,12 @@ export function GalleryPage({ galleryId, settings }: GalleryPageProps) {
       {gallery ? (
         <>
           <div className={styles.header}>
-            <img
+            <MirrorImage
               className={settings?.sfwBlur ? styles.coverBlur : styles.cover}
               src={gallery.coverUrl}
+              relPath={gallery.cover.path}
+              galleryId={gallery.id}
+              kind="thumb"
               alt=""
             />
 
@@ -211,12 +314,42 @@ export function GalleryPage({ galleryId, settings }: GalleryPageProps) {
                 <button
                   type="button"
                   className={styles.primaryAction}
+                  data-testid="gallery-read"
                   onClick={() =>
-                    navigate({ name: 'reader', galleryId, page: 1, offline: false })
+                    navigate({
+                      name: 'reader',
+                      galleryId,
+                      page: historyItem && historyItem.lastPage > 1 ? historyItem.lastPage : 1,
+                      offline: false,
+                    })
                   }
                 >
-                  {t('gallery.read')}
+                  {historyItem && historyItem.lastPage > 1
+                    ? t('gallery.continueAt', { page: historyItem.lastPage })
+                    : t('gallery.read')}
                 </button>
+
+                <button
+                  type="button"
+                  className={`${styles.action} ${localFavourite ? styles.favActive : ''}`}
+                  data-testid="gallery-local-favourite"
+                  aria-pressed={localFavourite}
+                  onClick={toggleLocalFavourite}
+                >
+                  <Heart size={14} aria-hidden="true" fill={localFavourite ? 'currentColor' : 'none'} /> {t('gallery.localFavourite')}
+                </button>
+
+                {authenticated ? (
+                  <button
+                    type="button"
+                    className={`${styles.action} ${accountFavourite ? styles.favActive : ''}`}
+                    data-testid="gallery-account-favourite"
+                    aria-pressed={accountFavourite}
+                    onClick={toggleAccountFavourite}
+                  >
+                    <Heart size={14} aria-hidden="true" fill={accountFavourite ? 'currentColor' : 'none'} /> {t('gallery.accountFavourite')}
+                  </button>
+                ) : null}
 
                 {downloaded ? (
                   <>
@@ -261,13 +394,71 @@ export function GalleryPage({ galleryId, settings }: GalleryPageProps) {
                     {t('library.downloads.retry')}
                   </button>
                 ) : (
-                  <button type="button" className={styles.action} onClick={startDownload}>
-                    {t('gallery.download')}
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      className={styles.action}
+                      data-testid="gallery-download-cbz"
+                      onClick={() => startDownload('cbz')}
+                    >
+                      {t('gallery.downloadCbz')}
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.action}
+                      data-testid="gallery-download-folder"
+                      onClick={() => startDownload('folder')}
+                    >
+                      {t('gallery.downloadFolder')}
+                    </button>
+                  </>
                 )}
               </div>
             </div>
           </div>
+
+          {/* Collections picker + inline create */}
+          <section className={styles.collections}>
+            <h2 className={styles.sectionTitle}>{t('gallery.collections')}</h2>
+            <div className={styles.collectionRow}>
+              {collections.map((collection) => {
+                const member = collection.galleryIds.includes(galleryId);
+                return (
+                  <button
+                    key={collection.id}
+                    type="button"
+                    className={`${styles.action} ${member ? styles.favActive : ''}`}
+                    data-testid={`gallery-collection-${collection.id}`}
+                    aria-pressed={member}
+                    onClick={() => toggleCollectionItem(collection.id)}
+                  >
+                    {collection.name}
+                  </button>
+                );
+              })}
+            </div>
+            <div className={styles.collectionCreate}>
+              <input
+                className={styles.collectionInput}
+                data-testid="gallery-collection-name"
+                value={newCollectionName}
+                placeholder={t('gallery.collectionNamePlaceholder')}
+                onChange={(event) => setNewCollectionName(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') void createCollectionAndAdd();
+                }}
+              />
+              <button
+                type="button"
+                className={styles.action}
+                data-testid="gallery-collection-create"
+                disabled={!newCollectionName.trim()}
+                onClick={() => void createCollectionAndAdd()}
+              >
+                {t('gallery.createCollection')}
+              </button>
+            </div>
+          </section>
 
           {/* Tag groups — each chip cycles filter → block → off. */}
           <section className={styles.tags}>
@@ -286,6 +477,7 @@ export function GalleryPage({ galleryId, settings }: GalleryPageProps) {
                         key={tag.id}
                         tag={tag}
                         filters={settings.filters}
+                        accountBlacklistIds={blacklistIds}
                         onFilters={(next) =>
                           void window.desktop?.settings.update({ filters: next })
                         }
@@ -300,6 +492,66 @@ export function GalleryPage({ galleryId, settings }: GalleryPageProps) {
               </div>
             ))}
           </section>
+
+          {/* Pages preview — click through into the reader at that page. */}
+          {gallery.pages.length > 0 ? (
+            <section className={styles.preview}>
+              <h2 className={styles.sectionTitle}>{t('gallery.pages')}</h2>
+              <div className={styles.previewGrid} data-testid="gallery-pages-preview">
+                {(previewExpanded ? gallery.pages : gallery.pages.slice(0, PREVIEW_PAGE_LIMIT)).map(
+                  (page) => (
+                    <button
+                      key={page.number}
+                      type="button"
+                      className={styles.previewItem}
+                      data-testid={`gallery-page-preview-${page.number}`}
+                      aria-label={t('gallery.pageNumber', { page: page.number })}
+                      onClick={() =>
+                        navigate({ name: 'reader', galleryId, page: page.number, offline: false })
+                      }
+                    >
+                      <MirrorImage
+                        relPath={page.path}
+                        galleryId={gallery.id}
+                        kind="image"
+                        alt=""
+                        loading="lazy"
+                      />
+                      <span>{page.number}</span>
+                    </button>
+                  )
+                )}
+              </div>
+              {!previewExpanded && gallery.pages.length > PREVIEW_PAGE_LIMIT ? (
+                <button
+                  type="button"
+                  className={styles.action}
+                  data-testid="gallery-pages-show-all"
+                  onClick={() => setPreviewExpanded(true)}
+                >
+                  {t('gallery.showAllPages')}
+                </button>
+              ) : null}
+            </section>
+          ) : null}
+
+          {/* Related galleries */}
+          {related.length > 0 ? (
+            <section className={styles.related}>
+              <h2 className={styles.sectionTitle}>{t('gallery.related')}</h2>
+              <ul className={styles.relatedGrid} data-testid="gallery-related">
+                {related.map((item) => (
+                  <li key={item.id}>
+                    <GalleryCard
+                      gallery={item}
+                      blur={settings?.sfwBlur ?? false}
+                      onOpen={(relatedId) => navigate({ name: 'gallery', galleryId: relatedId })}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
 
           {/* Comments */}
           <section className={styles.comments}>

@@ -69,6 +69,14 @@ export interface LocalStoreOptions {
 function defaultSettings(dirs: AppDirectories): StoredSettings {
   return {
     locale: 'en',
+    adshieldEnabled: true,
+    registerDeepLinks: false,
+    colorScheme: 'dark',
+    // Separate log-level keys per mode: dev defaults to info,
+    // production to disabled (null). Neither mode's writes touch the
+    // other's key.
+    devLogLevel: 'info',
+    prodLogLevel: null,
     sfwBlur: true,
     bossKey: 'CommandOrControl+Shift+H',
     pinEnabled: false,
@@ -119,6 +127,16 @@ const pickOneOf = <T extends string>(v: unknown, allowed: readonly T[], fallback
  * Coerce unknown persisted settings into a valid object, field by field.
  * Never throws.
  */
+const LOG_LEVELS = ['error', 'warn', 'info', 'debug'] as const;
+
+/** `null` is explicit (logging disabled); absent/invalid falls back per key. */
+function pickLogLevel(v: unknown, fallback: AppSettings['devLogLevel']): AppSettings['devLogLevel'] {
+  if (v === null) return null;
+  return typeof v === 'string' && (LOG_LEVELS as readonly string[]).includes(v)
+    ? (v as (typeof LOG_LEVELS)[number])
+    : fallback;
+}
+
 export function normaliseSettings(raw: unknown, dirs: AppDirectories): StoredSettings {
   const s = isRecord(raw) ? raw : {};
   const defaults = defaultSettings(dirs);
@@ -126,9 +144,16 @@ export function normaliseSettings(raw: unknown, dirs: AppDirectories): StoredSet
   const q = isRecord(s.downloadQueue) ? s.downloadQueue : {};
   const r = isRecord(s.reader) ? s.reader : {};
   const f = isRecord(s.filters) ? s.filters : {};
+  const devLogLevel = pickLogLevel(s.devLogLevel, defaults.devLogLevel);
+  const prodLogLevel = pickLogLevel(s.prodLogLevel, defaults.prodLogLevel);
 
   return {
     locale: isSupportedLocale(s.locale) ? s.locale : defaults.locale,
+    adshieldEnabled: pickBoolean(s.adshieldEnabled, defaults.adshieldEnabled),
+    registerDeepLinks: pickBoolean(s.registerDeepLinks, defaults.registerDeepLinks),
+    colorScheme: pickOneOf(s.colorScheme, ['dark', 'light', 'system'] as const, defaults.colorScheme),
+    devLogLevel,
+    prodLogLevel,
     sfwBlur: pickBoolean(s.sfwBlur, defaults.sfwBlur),
     bossKey: pickString(s.bossKey, defaults.bossKey),
     pinEnabled: pickBoolean(s.pinEnabled, defaults.pinEnabled),
@@ -182,6 +207,18 @@ export function normaliseSettings(raw: unknown, dirs: AppDirectories): StoredSet
               typeof t.name === 'string'
           )
         : DEFAULT_FILTER_SETTINGS.requiredTags,
+      blacklistTags: Array.isArray(f.blacklistTags)
+        ? f.blacklistTags.filter(
+            (t): t is FilterProfile['filters']['blacklistTags'][number] =>
+              isRecord(t) &&
+              typeof t.id === 'number' &&
+              typeof t.type === 'string' &&
+              typeof t.name === 'string'
+          )
+        : DEFAULT_FILTER_SETTINGS.blacklistTags,
+      blacklistExemptions: Array.isArray(f.blacklistExemptions)
+        ? [...new Set(f.blacklistExemptions.filter((id): id is number => typeof id === 'number' && id > 0))]
+        : DEFAULT_FILTER_SETTINGS.blacklistExemptions,
       requiredLanguage: pickOneOf(
         f.requiredLanguage,
         ['all', 'english', 'japanese', 'chinese'] as const,

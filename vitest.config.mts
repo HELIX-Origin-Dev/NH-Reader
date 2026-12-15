@@ -12,6 +12,10 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
  * source tree, so a new test is placed by what it verifies, not by where the
  * code lives. Shared fixtures and helpers live in `tests/helpers`.
  *
+ * This config is the unit lane only (`tests/unit/**`). The CDP smoke lane
+ * (`tests/cdp/**`, real Electron over DevTools) has its own config
+ * (`vitest.cdp.config.mts`) and launcher (`scripts/test/cdp.mjs`).
+ *
  * Run everything:        vitest run
  * One area:              vitest run unit/cdn
  * One test:              vitest run -t "mirror rotation"
@@ -27,7 +31,7 @@ export default defineConfig({
   },
 
   test: {
-    include: ['tests/**/*.test.ts'],
+    include: ['tests/unit/**/*.test.ts'],
     setupFiles: ['tests/setup.ts'],
     environment: 'node',
 

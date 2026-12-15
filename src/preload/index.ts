@@ -6,13 +6,115 @@
  * `src/shared/ipc.ts`) and nothing else.
  *
  * Because `contextIsolation` stays on and `nodeIntegration` stays off, this
- * file is the complete attack surface for renderer content — keep it thin and
- * keep every channel name sourced from the shared registry rather than
- * hand-written here.
+ * file is the complete attack surface for renderer content — keep it thin.
+ *
+ * The channel constants below are **inlined, not imported**: a sandboxed
+ * preload (`sandbox: true`) may only require `electron` and Node built-ins,
+ * so `require("../shared/ipc")` fails and `window.desktop` never appears.
+ * They must mirror `src/shared/ipc.ts` exactly — a unit test in
+ * tests/unit/ipcHandlers.test.ts pins the two copies together.
  */
 import { contextBridge, ipcRenderer } from 'electron';
-import { IpcChannel, IpcEvent } from '../shared/ipc';
 import type { DesktopBridge, IpcEventMap } from '../shared/ipc';
+
+/** Mirrors IpcChannel in src/shared/ipc.ts — see header. */
+const IpcChannel = {
+  app: {
+    info: 'app:info',
+    openExternal: 'app:openExternal',
+    quit: 'app:quit',
+  },
+
+  window: {
+    minimize: 'win:minimize',
+    maximize: 'win:maximize',
+    close: 'win:close',
+  },
+
+  api: {
+    cdn: 'api:cdn',
+    popular: 'api:popular',
+    latest: 'api:latest',
+    search: 'api:search',
+    tagged: 'api:tagged',
+    gallery: 'api:gallery',
+    related: 'api:related',
+    comments: 'api:comments',
+    random: 'api:random',
+    tagsAutocomplete: 'api:tags:autocomplete',
+    tagsByType: 'api:tags:byType',
+    tagsByIds: 'api:tags:byIds',
+    cacheStats: 'api:cacheStats',
+  },
+
+  auth: {
+    state: 'auth:state',
+    loginApiKey: 'auth:loginApiKey',
+    openApiKeysPage: 'auth:openApiKeysPage',
+    logout: 'auth:logout',
+    favoritesList: 'auth:favorites:list',
+    favoriteToggle: 'auth:favorite:toggle',
+    blacklistSync: 'auth:blacklist:sync',
+    blacklistUpdate: 'auth:blacklist:update',
+    cloudflareVerifyWindow: 'cf:verifyWindow',
+  },
+
+  settings: {
+    get: 'settings:get',
+    update: 'settings:update',
+    pickDownloadDir: 'settings:pickDownloadDir',
+    filterProfileSave: 'filters:profile:save',
+    filterProfileApply: 'filters:profile:apply',
+    filterProfileRename: 'filters:profile:rename',
+    filterProfileDelete: 'filters:profile:delete',
+    privacySetPin: 'privacy:setPin',
+    privacyVerifyPin: 'privacy:verifyPin',
+    privacyClearPin: 'privacy:clearPin',
+  },
+
+  library: {
+    get: 'library:get',
+    toggleLocalFav: 'library:toggleLocalFav',
+    recordHistory: 'library:recordHistory',
+    clearHistory: 'library:clearHistory',
+    createCollection: 'library:createCollection',
+    renameCollection: 'library:renameCollection',
+    deleteCollection: 'library:deleteCollection',
+    toggleCollectionItem: 'library:toggleCollectionItem',
+    reorderCollection: 'library:reorderCollection',
+    exportCollections: 'library:exportCollections',
+    importCollections: 'library:importCollections',
+  },
+
+  downloads: {
+    start: 'download:start',
+    cancel: 'download:cancel',
+    retry: 'download:retry',
+    clearFinished: 'download:clearFinished',
+    remove: 'download:remove',
+    openFolder: 'download:openFolder',
+    listPages: 'download:listPages',
+    openOffline: 'download:openOffline',
+    active: 'download:active',
+  },
+
+  adshield: {
+    stats: 'adshield:stats',
+    toggle: 'adshield:toggle',
+  },
+} as const;
+
+/** Mirrors IpcEvent in src/shared/ipc.ts — see header. */
+const IpcEvent = {
+  downloadProgress: 'evt:download:progress',
+  authChanged: 'evt:auth:changed',
+  cloudflareRequired: 'evt:cloudflare:required',
+  adshieldUpdated: 'evt:adshield:updated',
+  bossKey: 'evt:bossKey',
+  settingsChanged: 'evt:settings:changed',
+  libraryChanged: 'evt:library:changed',
+  deepLink: 'evt:deep-link',
+} as const;
 import type {
   AppSettings,
   DownloadFormat,
@@ -150,6 +252,7 @@ const bridge: DesktopBridge = {
     bossKey: (cb) => subscribe(IpcEvent.bossKey, cb),
     settingsChanged: (cb) => subscribe(IpcEvent.settingsChanged, cb),
     libraryChanged: (cb) => subscribe(IpcEvent.libraryChanged, cb),
+    deepLink: (cb) => subscribe(IpcEvent.deepLink, cb),
   },
 };
 

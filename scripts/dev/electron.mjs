@@ -14,6 +14,7 @@
  *   --url=<u>     renderer dev-server URL (default: http://localhost:5174)
  *   --restart     relaunch Electron whenever main-process code changes
  */
+import fs from 'node:fs';
 import path from 'node:path';
 import {
   run,
@@ -69,10 +70,15 @@ async function main() {
 
   let electron = null;
   let launched = false;
+  let launchedMtime = 0;
 
   const tryLaunch = () => {
-    if (launched && !restartOnChange) return;
     if (!exists(ELECTRON_ENTRY)) return;
+    // Relaunch only when the compiled entry actually changed. Polling every
+    // 500ms with an unconditional kill+relaunch (the previous behaviour)
+    // restarted Electron forever and it never survived startup.
+    const mtime = fs.statSync(ELECTRON_ENTRY).mtimeMs;
+    if (launched && (!restartOnChange || mtime === launchedMtime)) return;
 
     if (electron && restartOnChange) {
       log.step(SCOPE, 'code changed — restarting Electron');
@@ -80,12 +86,25 @@ async function main() {
       electron = null;
     }
     if (!electron) {
+      launchedMtime = mtime;
       electron = launchElectron({
         ...process.env,
         ELECTRON_RENDERER_URL: devUrl,
         NODE_ENV: 'development',
       });
       launched = true;
+      // Attach per spawn: registering once at setup (when electron is still
+      // null) silently no-ops, and a crashing Electron then respawns every
+      // poll tick with no trace of why.
+      electron.on('exit', (code) => {
+        electron = null;
+        if (code) log.warn(SCOPE, `electron exited with code ${code}`);
+        if (!restartOnChange) {
+          clearInterval(poll);
+          killTree(compiler);
+          process.exit(code ?? 0);
+        }
+      });
     }
   };
 
@@ -107,14 +126,6 @@ async function main() {
     killTree(electron);
     if (code !== 0) log.error(SCOPE, `tsc exited with code ${code}`);
     process.exit(code ?? 0);
-  });
-
-  electron?.on?.('exit', (code) => {
-    if (!restartOnChange) {
-      clearInterval(poll);
-      killTree(compiler);
-      process.exit(code ?? 0);
-    }
   });
 
   log.step(SCOPE, 'Ctrl+C to stop');

@@ -134,6 +134,7 @@ const DIRECT_JS_BINS = {
   electron: 'electron/cli.js',
   'electron-builder': 'electron-builder/cli.js',
   vitest: 'vitest/vitest.mjs',
+  eslint: 'eslint/bin/eslint.js',
 };
 
 /**

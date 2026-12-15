@@ -42,6 +42,16 @@
   color: var(--text, #e6e9f2);
 }
 
+/* Account-favourites grid (GalleryCard covers) */
+.cardGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  gap: 0.75rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
 .tabActions {
   display: flex;
   gap: 0.5rem;

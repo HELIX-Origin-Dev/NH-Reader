@@ -8,7 +8,7 @@
  * unit-testable without a DOM.
  *
  * Parsing is deliberately **tolerant**: malformed or unknown hashes fall back
- * to the library rather than a dead screen, because the hash can arrive from
+ * to the dashboard rather than a dead screen, because the hash can arrive from
  * stale links, hand-editing, or future format changes.
  */
 import type { NhSortOrder } from '@shared/types';
@@ -19,14 +19,30 @@ export type BrowseView =
   | { kind: 'search'; query: string; sort: NhSortOrder; page: number }
   | { kind: 'tag'; tagId: number; sort: NhSortOrder; page: number };
 
+/** Library tabs addressable from the shell's sectioned navigation. */
+export type LibraryTab = 'favourites' | 'account' | 'history' | 'collections' | 'downloads';
+
+const LIBRARY_TABS: readonly LibraryTab[] = [
+  'favourites',
+  'account',
+  'history',
+  'collections',
+  'downloads',
+];
+
 export type Route =
-  | { name: 'library' }
+  | { name: 'dashboard' }
+  | { name: 'discover'; page?: number }
+  | { name: 'library'; tab?: LibraryTab }
   | { name: 'browse'; view: BrowseView }
   | { name: 'gallery'; galleryId: number }
   | { name: 'reader'; galleryId: number; page: number; offline: boolean }
-  | { name: 'settings' };
+  | { name: 'settings'; openFilters?: boolean };
 
 export const LIBRARY_ROUTE: Route = { name: 'library' };
+
+/** Landing route for empty/unknown hashes — the dashboard. */
+export const DEFAULT_ROUTE: Route = { name: 'dashboard' };
 
 const SORT_ORDERS: readonly NhSortOrder[] = [
   'date',
@@ -60,20 +76,35 @@ export function parseRoute(hash: string): Route {
 
   switch (segments[0]) {
     case undefined:
-    case 'library':
-      return LIBRARY_ROUTE;
+      return DEFAULT_ROUTE;
+
+    case 'dashboard':
+      return { name: 'dashboard' };
+
+    case 'discover':
+      return { name: 'discover', page: pageFrom(query) };
+
+    case 'library': {
+      const tabParam = query.get('tab');
+      const tab = LIBRARY_TABS.includes(tabParam as LibraryTab) ? (tabParam as LibraryTab) : undefined;
+      return tab ? { name: 'library', tab } : LIBRARY_ROUTE;
+    }
 
     case 'settings':
-      return { name: 'settings' };
+      // Filters live in a child window managed from Settings; the
+      // `?filters=1` form deep-links straight into that window.
+      return query.get('filters') === '1'
+        ? { name: 'settings', openFilters: true }
+        : { name: 'settings' };
 
     case 'gallery': {
       const galleryId = toPositiveInt(segments[1]);
-      return galleryId ? { name: 'gallery', galleryId } : LIBRARY_ROUTE;
+      return galleryId ? { name: 'gallery', galleryId } : DEFAULT_ROUTE;
     }
 
     case 'read': {
       const galleryId = toPositiveInt(segments[1]);
-      if (!galleryId) return LIBRARY_ROUTE;
+      if (!galleryId) return DEFAULT_ROUTE;
       return {
         name: 'reader',
         galleryId,
@@ -103,7 +134,7 @@ export function parseRoute(hash: string): Route {
           const tagId = toPositiveInt(segments[2]);
           return tagId
             ? { name: 'browse', view: { kind: 'tag', tagId, sort: sortFrom(query), page: pageFrom(query) } }
-            : LIBRARY_ROUTE;
+            : DEFAULT_ROUTE;
         }
         default:
           return { name: 'browse', view: { kind: 'popular' } };
@@ -111,17 +142,21 @@ export function parseRoute(hash: string): Route {
     }
 
     default:
-      return LIBRARY_ROUTE;
+      return DEFAULT_ROUTE;
   }
 }
 
 /** The inverse of `parseRoute` — what to write to `location.hash`. */
 export function routeToHash(route: Route): string {
   switch (route.name) {
+    case 'dashboard':
+      return '#/dashboard';
+    case 'discover':
+      return route.page && route.page > 1 ? `#/discover?page=${route.page}` : '#/discover';
     case 'library':
-      return '#/library';
+      return route.tab ? `#/library?tab=${route.tab}` : '#/library';
     case 'settings':
-      return '#/settings';
+      return route.openFilters ? '#/settings?filters=1' : '#/settings';
     case 'gallery':
       return `#/gallery/${route.galleryId}`;
     case 'reader': {
@@ -153,11 +188,37 @@ export function routeToHash(route: Route): string {
 }
 
 /**
+ * Identity key of a route *surface* (not the exact route): used to key the
+ * page-level ErrorBoundary so it remounts when the surface changes but NOT
+ * on in-surface changes like reader page turns or browse pagination —
+ * remounting on those refetches content and resets scroll (the webtoon
+ * scroll wig-out). Reader surfaces split by gallery + online/offline.
+ */
+export function surfaceKey(route: Route): string {
+  switch (route.name) {
+    case 'reader':
+      return `reader:${route.galleryId}:${route.offline ? 'offline' : 'online'}`;
+    case 'gallery':
+      return `gallery:${route.galleryId}`;
+    case 'browse':
+      return `browse:${route.view.kind}`;
+    default:
+      return route.name;
+  }
+}
+
+/**
  * Which sidebar entry is active for a route. Gallery and reader views belong
  * to the browse surface, since that is where galleries are found.
  */
-export function navSectionFor(route: Route): 'library' | 'browse' | 'settings' {
+export function navSectionFor(
+  route: Route
+): 'dashboard' | 'discover' | 'library' | 'browse' | 'settings' {
   switch (route.name) {
+    case 'dashboard':
+      return 'dashboard';
+    case 'discover':
+      return 'discover';
     case 'library':
       return 'library';
     case 'settings':

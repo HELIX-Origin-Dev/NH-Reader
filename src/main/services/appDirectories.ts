@@ -19,7 +19,13 @@ export const APP_NAME = 'NH Reader';
  *
  * @param rootOverride Replace the platform-derived base entirely. Tests use
  *   this to point at a temp directory instead of the user's real profile.
+ *
+ * When no explicit override is given, `NH_DATA_ROOT` (set by the CDP test
+ * launcher) relocates the whole layout under a throwaway root — Electron's
+ * `--user-data-dir` alone does NOT isolate these adapter-derived dirs, and
+ * test lanes must never read or write the real profile (settings, library,
+ * auth vault). Production launches never set it.
  */
 export function getAppDirectories(rootOverride?: string): AppDirectories {
-  return getPlatform().directories(rootOverride);
+  return getPlatform().directories(rootOverride ?? process.env.NH_DATA_ROOT);
 }

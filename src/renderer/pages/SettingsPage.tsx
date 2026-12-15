@@ -1,42 +1,39 @@
-import { useCallback, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { SUPPORTED_LOCALES } from '@shared/types';
 import type {
+  AdShieldStats,
   AppInfo,
   AppSettings,
-  FilterSettings,
-  LanguageFilter,
+  AuthState,
   ReaderMode,
   ReaderFit,
   ReadingDirection,
 } from '@shared/types';
-import { cycleTagChip, tagChipState } from '@shared/filterEngine';
+import { effectiveBlacklistIds } from '@shared/filterEngine';
+import { DownloadQueueDrawer } from '../components/DownloadQueueDrawer';
+import { BlacklistWindow } from './BlacklistWindow';
+import { FiltersWindow } from './FiltersWindow';
 import { useI18n } from '../i18n/I18nProvider';
-import type { MessageKey } from '../i18n';
+import { localeLabel, type MessageKey } from '../i18n';
+import { syncAccount } from '../app/accountSync';
+import { CommaListField, NumberField, Panel, Row } from './formAtoms';
 import styles from './settings.module.scss';
 
 /**
- * Settings — filters (with the tri-state tag chips and profiles), reader,
- * downloads and privacy/PIN.
+ * Settings — account, reader, downloads, privacy/PIN, plus the entry
+ * panels for the filters/blacklist/queue child windows.
  *
  * Every control writes through the settings bridge and reports the full new
- * state upward; there is no local mirror of persisted values. Tag rules use
- * the org-standard chip cycle (filter → block → off) — the chip list shows
- * the *active rules*; tags themselves are cycled where they are encountered
- * (gallery detail, browse pages).
+ * state upward; there is no local mirror of persisted values.
  */
 interface SettingsPageProps {
   info: AppInfo | null;
   settings: AppSettings | null;
   onSettings: (next: AppSettings) => void;
   onQuit: () => void;
+  /** Deep link `#/settings?filters=1` — open the filters child window on arrival. */
+  openFiltersWindow?: boolean;
 }
-
-const LANG_KEYS: Record<LanguageFilter, MessageKey> = {
-  all: 'settings.filters.langAll',
-  english: 'settings.filters.langEnglish',
-  japanese: 'settings.filters.langJapanese',
-  chinese: 'settings.filters.langChinese',
-};
 
 const MODE_KEYS: Record<ReaderMode, MessageKey> = {
   single: 'settings.reader.modeSingle',
@@ -56,7 +53,13 @@ const BACKGROUND_KEYS = {
   black: 'settings.reader.bgBlack',
 } as const;
 
-export function SettingsPage({ info, settings, onSettings, onQuit }: SettingsPageProps) {
+export function SettingsPage({
+  info,
+  settings,
+  onSettings,
+  onQuit,
+  openFiltersWindow = false,
+}: SettingsPageProps) {
   const { t } = useI18n();
 
   const patch = useCallback(
@@ -67,6 +70,32 @@ export function SettingsPage({ info, settings, onSettings, onQuit }: SettingsPag
     [settings, onSettings]
   );
 
+  const [queueOpen, setQueueOpen] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+
+  // Deep link (#/settings?filters=1, e.g. Discover's Manage-filters
+  // banner): open the filters child window on arrival.
+  useEffect(() => {
+    if (openFiltersWindow) setFiltersOpen(true);
+  }, [openFiltersWindow]);
+
+  // Live AdShield stats for the Privacy toggle status (the persisted
+  // on/off itself lives in settings and is applied by main).
+  const [adshield, setAdshield] = useState<AdShieldStats | null>(null);
+  useEffect(() => {
+    const desktop = window.desktop;
+    if (!desktop) return;
+    let cancelled = false;
+    void desktop.adshield.getStats().then((stats) => {
+      if (!cancelled) setAdshield(stats);
+    });
+    const off = desktop.on.adshieldUpdated(setAdshield);
+    return () => {
+      cancelled = true;
+      off();
+    };
+  }, []);
+
   if (!settings) {
     return (
       <section className={styles.page}>
@@ -75,12 +104,18 @@ export function SettingsPage({ info, settings, onSettings, onQuit }: SettingsPag
     );
   }
 
-  const { filters, reader } = settings;
+  const { reader } = settings;
+
+  // Debug-logging toggle operates on this mode's own log-level key
+  // only, so dev and production settings never override each other.
+  const packaged = info?.isPackaged ?? false;
+  const modeLogLevel = packaged ? settings.prodLogLevel : settings.devLogLevel;
 
   return (
     <section className={styles.page}>
       <h1 className={styles.pageTitle}>{t('settings.title')}</h1>
 
+      <div className={styles.cardGrid}>
       {/* ── Language & about ─────────────────────────────────────────── */}
       <Panel title={t('settings.language')}>
         <Row label={t('settings.language')}>
@@ -91,9 +126,23 @@ export function SettingsPage({ info, settings, onSettings, onQuit }: SettingsPag
           >
             {SUPPORTED_LOCALES.map((locale) => (
               <option key={locale} value={locale}>
-                {locale}
+                {localeLabel(locale)}
               </option>
             ))}
+          </select>
+        </Row>
+        <Row label={t('settings.appearance.title')}>
+          <select
+            className={styles.select}
+            data-testid="theme-select"
+            value={settings.colorScheme}
+            onChange={(event) =>
+              patch({ colorScheme: event.target.value as AppSettings['colorScheme'] })
+            }
+          >
+            <option value="dark">{t('settings.appearance.dark')}</option>
+            <option value="light">{t('settings.appearance.light')}</option>
+            <option value="system">{t('settings.appearance.system')}</option>
           </select>
         </Row>
         <Row label={t('settings.version')}>
@@ -107,104 +156,8 @@ export function SettingsPage({ info, settings, onSettings, onQuit }: SettingsPag
         </button>
       </Panel>
 
-      {/* ── Filters ─────────────────────────────────────────────────── */}
-      <Panel title={t('settings.filters.title')}>
-        <Row label={t('settings.filters.active')}>
-          <div>
-            <TagRuleChips
-              filters={filters}
-              onCycle={(next) => patch({ filters: next })}
-            />
-            <p className={styles.hint}>{t('settings.filters.hint')}</p>
-          </div>
-        </Row>
-
-        <Row label="">
-          <label className={styles.checkLabel}>
-            <input
-              type="checkbox"
-              checked={filters.hardHideBlacklisted}
-              onChange={(event) =>
-                patch({ filters: { ...filters, hardHideBlacklisted: event.target.checked } })
-              }
-            />
-            {t('settings.filters.hardHide')}
-          </label>
-          <label className={styles.checkLabel}>
-            <input
-              type="checkbox"
-              checked={filters.syncWithAccountBlacklist}
-              onChange={(event) =>
-                patch({
-                  filters: { ...filters, syncWithAccountBlacklist: event.target.checked },
-                })
-              }
-            />
-            {t('settings.filters.syncBlacklist')}
-          </label>
-        </Row>
-
-        <Row label={t('settings.filters.requiredLanguage')}>
-          <select
-            className={styles.select}
-            value={filters.requiredLanguage}
-            onChange={(event) =>
-              patch({
-                filters: { ...filters, requiredLanguage: event.target.value as LanguageFilter },
-              })
-            }
-          >
-            {(Object.keys(LANG_KEYS) as LanguageFilter[]).map((value) => (
-              <option key={value} value={value}>
-                {t(LANG_KEYS[value])}
-              </option>
-            ))}
-          </select>
-        </Row>
-
-        <Row label={t('settings.filters.excludedLanguages')}>
-          <div className={styles.checkGroup}>
-            {(['english', 'japanese', 'chinese'] as const).map((language) => (
-              <label key={language} className={styles.checkLabel}>
-                <input
-                  type="checkbox"
-                  checked={filters.excludedLanguages.includes(language)}
-                  onChange={(event) => {
-                    const excludedLanguages = event.target.checked
-                      ? [...filters.excludedLanguages, language]
-                      : filters.excludedLanguages.filter((l) => l !== language);
-                    patch({ filters: { ...filters, excludedLanguages } });
-                  }}
-                />
-                {t(LANG_KEYS[language])}
-              </label>
-            ))}
-          </div>
-        </Row>
-
-        <Row label={t('settings.filters.minPages')}>
-          <NumberField
-            value={filters.minPages}
-            min={0}
-            onCommit={(minPages) => patch({ filters: { ...filters, minPages } })}
-          />
-        </Row>
-        <Row label={t('settings.filters.maxPages')}>
-          <NumberField
-            value={filters.maxPages}
-            min={0}
-            onCommit={(maxPages) => patch({ filters: { ...filters, maxPages } })}
-          />
-        </Row>
-        <Row label={t('settings.filters.keywords')}>
-          <CommaListField
-            values={filters.mutedKeywords}
-            onCommit={(mutedKeywords) => patch({ filters: { ...filters, mutedKeywords } })}
-          />
-        </Row>
-
-        <FilterProfiles settings={settings} onSettings={onSettings} />
-      </Panel>
+      {/* ── Account ─────────────────────────────────────────────────── */}
+      <AuthPanel settings={settings} onSettings={onSettings} />
 
       {/* ── Reader ──────────────────────────────────────────────────── */}
       <Panel title={t('settings.reader.title')}>
@@ -357,14 +310,43 @@ export function SettingsPage({ info, settings, onSettings, onQuit }: SettingsPag
             }
           />
         </Row>
+        <Row label="">
+          <button
+            type="button"
+            className={styles.secondaryButton}
+            data-testid="settings-queue-open"
+            onClick={() => setQueueOpen(true)}
+          >
+            {t('queue.title')}…
+          </button>
+        </Row>
       </Panel>
 
       {/* ── Privacy ─────────────────────────────────────────────────── */}
       <Panel title={t('settings.privacy.title')}>
+        <Row label={t('settings.privacy.adshield')}>
+          <label className={styles.checkLabel}>
+            <input
+              type="checkbox"
+              data-testid="adshield-toggle"
+              checked={settings.adshieldEnabled}
+              onChange={(event) => patch({ adshieldEnabled: event.target.checked })}
+            />
+            {t('settings.privacy.adshield')}
+          </label>
+          <span className={styles.plain} data-testid="adshield-status">
+            {!settings.adshieldEnabled
+              ? t('settings.privacy.adshieldDisabled')
+              : adshield?.working
+                ? t('settings.privacy.adshieldWorking')
+                : t('settings.privacy.adshieldNotWorking')}
+          </span>
+        </Row>
         <Row label="">
           <label className={styles.checkLabel}>
             <input
               type="checkbox"
+              data-testid="sfw-blur-toggle"
               checked={settings.sfwBlur}
               onChange={(event) => patch({ sfwBlur: event.target.checked })}
             />
@@ -377,52 +359,88 @@ export function SettingsPage({ info, settings, onSettings, onQuit }: SettingsPag
             onCommit={(values) => patch({ bossKey: values[0] ?? '' })}
           />
         </Row>
+        <Row label="">
+          <label className={styles.checkLabel}>
+            <input
+              type="checkbox"
+              data-testid="deep-links-toggle"
+              checked={settings.registerDeepLinks}
+              onChange={(event) => patch({ registerDeepLinks: event.target.checked })}
+            />
+            {t('settings.privacy.deepLinks')}
+          </label>
+        </Row>
+        <Row label="">
+          <label className={styles.checkLabel}>
+            <input
+              type="checkbox"
+              data-testid="log-toggle"
+              checked={modeLogLevel === 'debug'}
+              onChange={(event) =>
+                // On bypasses this mode's default with debug logging; off
+                // restores this mode's default (dev: info, production:
+                // null). Only this mode's key is written.
+                patch(
+                  event.target.checked
+                    ? packaged
+                      ? { prodLogLevel: 'debug' }
+                      : { devLogLevel: 'debug' }
+                    : packaged
+                      ? { prodLogLevel: null }
+                      : { devLogLevel: 'info' }
+                )
+              }
+            />
+            {t('settings.privacy.debugLogging')}
+          </label>
+        </Row>
         <PinPanel />
       </Panel>
+
+      {/* ── Filters (managed here; opens in its own child window) ───── */}
+      <Panel title={t('settings.filters.title')}>
+        <p className={styles.hint}>{t('settings.filters.entryHint')}</p>
+        <button
+          type="button"
+          className={styles.secondaryButton}
+          data-testid="settings-filters-open"
+          onClick={() => setFiltersOpen(true)}
+        >
+          {t('settings.filters.manage')}
+        </button>
+      </Panel>
+
+      {/* ── Blacklist (managed here; opens in its own child window) ──── */}
+      <BlacklistSettingPanel settings={settings} onSettings={onSettings} />
+      </div>
+
+      <DownloadQueueDrawer
+        open={queueOpen}
+        onClose={() => setQueueOpen(false)}
+        settings={settings}
+        onSettings={onSettings}
+      />
+
+      {filtersOpen ? (
+        <FiltersWindow
+          settings={settings}
+          onSettings={onSettings}
+          onClose={() => setFiltersOpen(false)}
+        />
+      ) : null}
     </section>
   );
 }
 
-// ── Tag rule chips (org-standard cycle) ───────────────────────────────────
+// ── Blacklist ─────────────────────────────────────────────────────────────
 
-function TagRuleChips({
-  filters,
-  onCycle,
-}: {
-  filters: FilterSettings;
-  onCycle: (next: FilterSettings) => void;
-}) {
-  const { t } = useI18n();
-  const rules = [...filters.requiredTags, ...filters.excludedTags];
-
-  if (rules.length === 0) {
-    return <p className={styles.hint}>{t('settings.filters.empty')}</p>;
-  }
-
-  return (
-    <div className={styles.chipRow}>
-      {rules.map((tag) => {
-        const state = tagChipState(filters, tag.id);
-        return (
-          <button
-            key={`${tag.id}`}
-            type="button"
-            className={`${styles.chip} ${state === 'filter' ? styles.chipFilter : styles.chipBlock}`}
-            title={t('settings.filters.hint')}
-            onClick={() => onCycle(cycleTagChip(filters, tag))}
-          >
-            {tag.name}
-            <small>{state === 'filter' ? t('settings.filters.stateFilter') : t('settings.filters.stateBlock')}</small>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-// ── Filter profiles ───────────────────────────────────────────────────────
-
-function FilterProfiles({
+/**
+ * Blacklist management lives in Settings (the Filters page is tags/
+ * filters only). This panel is just the entry point — count + Manage
+ * button — the actual toggling happens in the blacklist child window
+ * so neither page is cluttered by the tag lists.
+ */
+function BlacklistSettingPanel({
   settings,
   onSettings,
 }: {
@@ -430,101 +448,268 @@ function FilterProfiles({
   onSettings: (next: AppSettings) => void;
 }) {
   const { t } = useI18n();
-  const [name, setName] = useState('');
-  const [renamingId, setRenamingId] = useState<string | null>(null);
-  const [renameDraft, setRenameDraft] = useState('');
+  const [accountIds, setAccountIds] = useState<number[]>([]);
+  const [open, setOpen] = useState(false);
 
-  const save = () => {
-    const clean = name.trim();
-    if (!clean) return;
-    setName('');
-    void window.desktop?.settings.saveFilterProfile(clean).then(onSettings);
-  };
+  useEffect(() => {
+    const desktop = window.desktop;
+    if (!desktop) return;
+    let cancelled = false;
+    void desktop.auth.getState().then((state) => {
+      if (!cancelled) setAccountIds(state.accountBlacklistIds);
+    });
+    const off = desktop.on.authChanged((state) => setAccountIds(state.accountBlacklistIds));
+    return () => {
+      cancelled = true;
+      off();
+    };
+  }, []);
 
-  const commitRename = (profileId: string) => {
-    const clean = renameDraft.trim();
-    setRenamingId(null);
-    if (clean) {
-      void window.desktop?.settings.renameFilterProfile(profileId, clean).then(onSettings);
-    }
-  };
+  const count = effectiveBlacklistIds(settings.filters, accountIds).length;
 
   return (
-    <div className={styles.profiles}>
-      <h3 className={styles.subheading}>{t('settings.filters.profiles')}</h3>
-      <div className={styles.profileCreate}>
-        <input
-          className={styles.input}
-          value={name}
-          placeholder={t('settings.filters.namePlaceholder')}
-          onChange={(event) => setName(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') save();
-          }}
+    <Panel title={t('settings.blacklist.title')}>
+      <p className={styles.hint} data-testid="blacklist-count">
+        {t('settings.blacklist.count', { count })}
+      </p>
+      <p className={styles.hint}>{t('settings.blacklist.entryHint')}</p>
+      <button
+        type="button"
+        className={styles.secondaryButton}
+        data-testid="blacklist-open"
+        onClick={() => setOpen(true)}
+      >
+        {t('settings.blacklist.manage')}
+      </button>
+      {open ? (
+        <BlacklistWindow
+          filters={settings.filters}
+          accountBlacklistIds={accountIds}
+          onToggle={(filters) =>
+            void window.desktop?.settings.update({ filters }).then(onSettings)
+          }
+          onClose={() => setOpen(false)}
         />
+      ) : null}
+    </Panel>
+  );
+}
+
+// ── Account (nhentai API key) ─────────────────────────────────────────────
+
+/**
+ * Sign-in with an nhentai account API key. The key is verified against the
+ * API by the main process before it is stored (encrypted via safeStorage);
+ * a failed verification leaves any previous sign-in untouched. State arrives
+ * via `auth.getState()` plus live `authChanged` pushes (login/logout happen
+ * here, but Cloudflare verification and blacklist sync also change it).
+ */
+function AuthPanel({
+  settings,
+  onSettings,
+}: {
+  settings: AppSettings;
+  onSettings: (next: AppSettings) => void;
+}) {
+  const { t } = useI18n();
+  const [state, setState] = useState<AuthState | null>(null);
+  const [apiKey, setApiKey] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [errorKey, setErrorKey] = useState<MessageKey | null>(null);
+  const [syncStatus, setSyncStatus] = useState<string | null>(null);
+  const [cfMessageKey, setCfMessageKey] = useState<MessageKey | null>(null);
+
+  useEffect(() => {
+    const desktop = window.desktop;
+    if (!desktop) return;
+    let cancelled = false;
+    void desktop.auth.getState().then((next) => {
+      if (!cancelled) setState(next);
+    });
+    const off = desktop.on.authChanged(setState);
+    return () => {
+      cancelled = true;
+      off();
+    };
+  }, []);
+
+  const refresh = useCallback(async () => {
+    const desktop = window.desktop;
+    if (!desktop) return;
+    setState(await desktop.auth.getState());
+  }, []);
+
+  const login = useCallback(async () => {
+    const desktop = window.desktop;
+    const clean = apiKey.trim();
+    if (!desktop || !clean || busy) return;
+    setBusy(true);
+    setErrorKey(null);
+    try {
+      setState(await desktop.auth.loginWithApiKey(clean));
+      setApiKey('');
+    } catch {
+      setErrorKey('settings.auth.loginFailed');
+      await refresh();
+    } finally {
+      setBusy(false);
+    }
+  }, [apiKey, busy, refresh]);
+
+  const logout = useCallback(async () => {
+    const desktop = window.desktop;
+    if (!desktop || busy) return;
+    setBusy(true);
+    setErrorKey(null);
+    try {
+      setState(await desktop.auth.logout());
+      setApiKey('');
+    } catch {
+      setErrorKey('settings.auth.actionFailed');
+    } finally {
+      setBusy(false);
+    }
+  }, [busy]);
+
+  // Global two-way sync (filters + favourites). Local changes stay local
+  // until this runs — no account API traffic during ordinary app use.
+  const syncAccountNow = useCallback(async () => {
+    const desktop = window.desktop;
+    if (!desktop || busy) return;
+    setBusy(true);
+    setErrorKey(null);
+    setSyncStatus(null);
+    try {
+      const result = await syncAccount(desktop, settings.filters);
+      onSettings(await desktop.settings.update({ filters: result.filters }));
+      setSyncStatus(t('account.syncDone', { count: result.accountTagCount }));
+      await refresh();
+    } catch {
+      setErrorKey('settings.auth.actionFailed');
+    } finally {
+      setBusy(false);
+    }
+  }, [busy, refresh, settings.filters, onSettings, t]);
+
+  const verifyCloudflare = useCallback(async () => {
+    const desktop = window.desktop;
+    if (!desktop || busy) return;
+    setBusy(true);
+    setErrorKey(null);
+    setCfMessageKey(null);
+    try {
+      await desktop.auth.openCloudflareVerify();
+      const after = await desktop.auth.getState();
+      setState(after);
+      if (!after.cloudflareRequired) setCfMessageKey('settings.auth.cloudflareOk');
+    } catch {
+      setErrorKey('settings.auth.actionFailed');
+    } finally {
+      setBusy(false);
+    }
+  }, [busy]);
+
+  const signedIn = Boolean(state?.isAuthenticated && state.user);
+
+  return (
+    <Panel title={t('settings.auth.title')}>
+      <Row label={t('settings.auth.title')}>
+        <span className={styles.plain}>
+          {signedIn && state?.user
+            ? t('settings.auth.signedInAs', { user: state.user.username })
+            : t('settings.auth.signedOut')}
+        </span>
+      </Row>
+
+      {signedIn ? (
+        <>
+          <Row label="">
+            <span className={styles.plain}>
+              {t('settings.auth.blacklistCount', { count: state?.accountBlacklistIds.length ?? 0 })}
+            </span>
+            <button
+              type="button"
+              data-testid="account-sync"
+              className={styles.secondaryButton}
+              disabled={busy}
+              onClick={() => void syncAccountNow()}
+            >
+              {t('account.syncNow')}
+            </button>
+            {syncStatus ? (
+              <span data-testid="account-sync-status" className={styles.plain}>
+                {syncStatus}
+              </span>
+            ) : null}
+            <button
+              type="button"
+              className={styles.secondaryButton}
+              disabled={busy}
+              onClick={() => void logout()}
+            >
+              {t('settings.auth.logout')}
+            </button>
+          </Row>
+        </>
+      ) : (
+        <>
+          <Row label={t('settings.auth.apiKey')}>
+            <input
+              className={styles.input}
+              type="password"
+              value={apiKey}
+              placeholder={t('settings.auth.apiKeyPlaceholder')}
+              autoComplete="off"
+              onChange={(event) => setApiKey(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') void login();
+              }}
+            />
+          </Row>
+          <Row label="">
+            <button
+              type="button"
+              className={styles.secondaryButton}
+              disabled={busy || !apiKey.trim()}
+              onClick={() => void login()}
+            >
+              {busy ? t('settings.auth.loggingIn') : t('settings.auth.login')}
+            </button>
+            <button
+              type="button"
+              className={styles.secondaryButton}
+              onClick={() => void window.desktop?.auth.openApiKeysPage()}
+            >
+              {t('settings.auth.getKey')}
+            </button>
+          </Row>
+        </>
+      )}
+
+      {/* Always available: pre-verify before the site demands it. */}
+      <Row label="">
+        {state?.cloudflareRequired ? (
+          <span className={styles.plain}>{t('settings.auth.cloudflareRequired')}</span>
+        ) : null}
         <button
           type="button"
           className={styles.secondaryButton}
-          disabled={!name.trim()}
-          onClick={save}
+          data-testid="settings-cloudflare-verify"
+          disabled={busy}
+          onClick={() => void verifyCloudflare()}
         >
-          {t('settings.filters.save')}
+          {t('settings.auth.verifyCloudflare')}
         </button>
-      </div>
+        {cfMessageKey ? (
+          <span className={styles.plain} data-testid="settings-cloudflare-status">
+            {t(cfMessageKey)}
+          </span>
+        ) : null}
+      </Row>
 
-      {settings.filterProfiles.length > 0 ? (
-        <ul className={styles.profileList}>
-          {settings.filterProfiles.map((profile) => (
-            <li key={profile.id} className={styles.profileRow}>
-              {renamingId === profile.id ? (
-                <input
-                  className={styles.input}
-                  value={renameDraft}
-                  autoFocus
-                  onChange={(event) => setRenameDraft(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter') commitRename(profile.id);
-                    if (event.key === 'Escape') setRenamingId(null);
-                  }}
-                  onBlur={() => commitRename(profile.id)}
-                />
-              ) : (
-                <span className={styles.profileName}>{profile.name}</span>
-              )}
-              <button
-                type="button"
-                className={styles.secondaryButton}
-                onClick={() =>
-                  void window.desktop?.settings.applyFilterProfile(profile.id).then(onSettings)
-                }
-              >
-                {t('settings.filters.apply')}
-              </button>
-              <button
-                type="button"
-                className={styles.secondaryButton}
-                onClick={() => {
-                  // Electron has no window.prompt — rename is inline.
-                  setRenamingId(profile.id);
-                  setRenameDraft(profile.name);
-                }}
-              >
-                {t('settings.filters.rename')}
-              </button>
-              <button
-                type="button"
-                className={styles.secondaryButton}
-                onClick={() =>
-                  void window.desktop?.settings.deleteFilterProfile(profile.id).then(onSettings)
-                }
-              >
-                {t('settings.filters.delete')}
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-    </div>
+      {errorKey ? <p className={styles.pinBad}>{t(errorKey)}</p> : null}
+      <p className={styles.hint}>{t('settings.auth.hint')}</p>
+    </Panel>
   );
 }
 
@@ -574,91 +759,6 @@ function PinPanel() {
         <span className={message.ok ? styles.pinOk : styles.pinBad}>{t(message.key)}</span>
       ) : null}
     </div>
-  );
-}
-
-// ── Layout atoms ──────────────────────────────────────────────────────────
-
-function Panel({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className={styles.panel}>
-      <h2 className={styles.panelHeading}>{title}</h2>
-      <div className={styles.panelBody}>{children}</div>
-    </section>
-  );
-}
-
-function Row({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className={styles.row}>
-      <span className={styles.rowLabel}>{label}</span>
-      <div className={styles.rowControl}>{children}</div>
-    </div>
-  );
-}
-
-/** Numeric field that commits on blur/Enter — no update-per-keystroke churn. */
-function NumberField({
-  value,
-  min,
-  onCommit,
-}: {
-  value: number;
-  min: number;
-  onCommit: (value: number) => void;
-}) {
-  const [draft, setDraft] = useState(String(value));
-
-  const commit = () => {
-    const parsed = Number.parseInt(draft, 10);
-    const next = Number.isFinite(parsed) ? Math.max(min, parsed) : value;
-    setDraft(String(next));
-    if (next !== value) onCommit(next);
-  };
-
-  return (
-    <input
-      className={styles.input}
-      type="number"
-      min={min}
-      value={draft}
-      onChange={(event) => setDraft(event.target.value)}
-      onBlur={commit}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter') commit();
-      }}
-    />
-  );
-}
-
-/** Comma-separated string list, committed on blur/Enter. */
-function CommaListField({
-  values,
-  onCommit,
-}: {
-  values: string[];
-  onCommit: (values: string[]) => void;
-}) {
-  const [draft, setDraft] = useState(values.join(', '));
-
-  const commit = () => {
-    const next = draft
-      .split(',')
-      .map((item) => item.trim())
-      .filter(Boolean);
-    if (next.join('\u0000') !== values.join('\u0000')) onCommit(next);
-  };
-
-  return (
-    <input
-      className={styles.input}
-      value={draft}
-      onChange={(event) => setDraft(event.target.value)}
-      onBlur={commit}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter') commit();
-      }}
-    />
   );
 }
 

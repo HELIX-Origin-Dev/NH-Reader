@@ -14,7 +14,7 @@
  */
 import os from 'node:os';
 import path from 'node:path';
-import type { AppDirectories, PlatformAdapter } from './types';
+import type { AppDirectories, PlatformAdapter, WindowChrome } from './types';
 import {
   FILENAME_HEADROOM_BYTES,
   MAX_FILENAME_BYTES,
@@ -37,6 +37,7 @@ export class LinuxAdapter implements PlatformAdapter {
     const xdgConfig = process.env.XDG_CONFIG_HOME ?? path.join(os.homedir(), '.config');
     const xdgData = process.env.XDG_DATA_HOME ?? path.join(os.homedir(), '.local', 'share');
     const xdgCache = process.env.XDG_CACHE_HOME ?? path.join(os.homedir(), '.cache');
+    const xdgState = process.env.XDG_STATE_HOME ?? path.join(os.homedir(), '.local', 'state');
 
     const configDir = rootOverride
       ? path.join(rootOverride, 'config')
@@ -53,6 +54,10 @@ export class LinuxAdapter implements PlatformAdapter {
       dataDir,
       downloadsDir: path.join(dataDir, 'Downloads'),
       cacheDir,
+      // XDG state is where logs belong on Linux.
+      logsDir: rootOverride
+        ? path.join(rootOverride, 'logs')
+        : path.join(xdgState, ORG_NAME, APP_NAME),
       settingsFile: path.join(configDir, 'settings.json'),
       libraryFile: path.join(configDir, 'library.json'),
       vaultFile: path.join(configDir, 'auth.vault.json'),
@@ -80,5 +85,22 @@ export class LinuxAdapter implements PlatformAdapter {
       '/opt',
       '/snap/bin',
     ];
+  }
+
+  windowChrome(env: NodeJS.ProcessEnv = process.env): WindowChrome {
+    // Linux desktops disagree about decorations, so this is decided here,
+    // per environment:
+    //  - KDE/Plasma: server decorations (`frame: true`, native buttons).
+    //    Plasma users configure button layout/side in system settings;
+    //    respecting their window manager beats overriding it.
+    //  - Everything else (GNOME — whose Wayland compositor ignores server
+    //    decorations anyway — and other WMs): frameless with the
+    //    renderer's own compact controls flush right.
+    const desktop =
+      `${env.XDG_CURRENT_DESKTOP ?? ''}:${env.XDG_SESSION_DESKTOP ?? ''}:${env.DESKTOP_SESSION ?? ''}`.toLowerCase();
+    if (desktop.includes('kde') || desktop.includes('plasma')) {
+      return { frame: true, controls: 'native' };
+    }
+    return { frame: false, titleBarStyle: 'hidden', controls: 'custom' };
   }
 }

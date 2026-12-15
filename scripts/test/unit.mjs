@@ -14,7 +14,7 @@
  *   node scripts/test/unit.mjs core                  # match "core"
  *   node scripts/test/unit.mjs --watch               # forwarded to vitest
  */
-import { run, log, fail, announceMode, formatDuration, positionalArgs, DRY_RUN } from '../_common.mjs';
+import { run, log, fail, announceMode, formatDuration, positionalArgs } from '../_common.mjs';
 
 const SCOPE = 'test:unit';
 

@@ -26,6 +26,7 @@ import type {
 import type { LocalStore } from './store';
 import { NH_API_KEYS_URL, type AuthService } from './authService';
 import { CloudflareChallengeError, type NhentaiClient } from './nhentaiClient';
+import { getPlatform } from '../platform';
 import type { DownloadService } from './downloadService';
 import type { AdShieldService } from './adblocker';
 
@@ -69,6 +70,10 @@ function registerAppInfoHandlers(): void {
     // Deliberately the raw `process.platform` string: this *reports* the
     // platform to the renderer; it makes no behavioural decision.
     platform: process.platform,
+    // The adapter's chrome decision, reported so the renderer draws window
+    // controls only when the platform says `custom`.
+    windowControls: getPlatform().windowChrome().controls,
+    isPackaged: app.isPackaged,
   }));
 
   ipcMain.handle(IpcChannel.app.quit, () => {
@@ -311,9 +316,13 @@ function registerAuthHandlers(auth: AuthService, client: NhentaiClient): void {
 
   // `loginWithApiKey` takes the profile fetcher as a parameter (auth must not
   // depend on the API client), so the handler closes the loop here.
-  ipcMain.handle(IpcChannel.auth.loginApiKey, (_event, p: { apiKey?: string }) =>
-    auth.loginWithApiKey(String(p?.apiKey ?? ''), () => client.getCurrentUser())
-  );
+  ipcMain.handle(IpcChannel.auth.loginApiKey, async (_event, p: { apiKey?: string }) => {
+    const state = await auth.loginWithApiKey(String(p?.apiKey ?? ''), () => client.getCurrentUser());
+    // Pull the account blacklist in the background so filtering reflects it
+    // immediately after sign-in; failures leave the local rules untouched.
+    if (state.isAuthenticated) void client.getAccountBlacklistIds();
+    return state;
+  });
 
   ipcMain.handle(IpcChannel.auth.openApiKeysPage, async () => {
     await shell.openExternal(NH_API_KEYS_URL);

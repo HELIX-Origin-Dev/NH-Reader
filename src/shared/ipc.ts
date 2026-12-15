@@ -129,6 +129,7 @@ export const IpcEvent = {
   bossKey: 'evt:bossKey',
   settingsChanged: 'evt:settings:changed',
   libraryChanged: 'evt:library:changed',
+  deepLink: 'evt:deep-link',
 } as const;
 
 /** Maps each event channel to the payload it broadcasts. */
@@ -140,6 +141,7 @@ export interface IpcEventMap {
   [IpcEvent.bossKey]: void;
   [IpcEvent.settingsChanged]: AppSettings;
   [IpcEvent.libraryChanged]: LibraryState;
+  [IpcEvent.deepLink]: string;
 }
 
 export type EventChannel = keyof IpcEventMap;
@@ -261,6 +263,7 @@ export interface DesktopBridge {
     bossKey: (cb: () => void) => () => void;
     settingsChanged: (cb: (settings: AppSettings) => void) => () => void;
     libraryChanged: (cb: (library: LibraryState) => void) => () => void;
+    deepLink: (cb: (url: string) => void) => () => void;
   };
 }
 

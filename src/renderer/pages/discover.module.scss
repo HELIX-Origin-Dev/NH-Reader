@@ -1,0 +1,30 @@
+// Discover banners + section headers (grid/pagination reuse browse.module).
+@use 'tokens' as t;
+
+.sectionHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: t.$space-3;
+  margin-bottom: t.$space-3;
+}
+
+.heading {
+  margin: 0;
+  font-size: t.$font-size-lg;
+  font-weight: t.$font-weight-semibold;
+}
+
+.bannerWarn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: t.$space-3;
+  padding: t.$space-3 t.$space-4;
+  border-radius: t.$radius-md;
+  font-size: t.$font-size-sm;
+  margin-bottom: t.$space-4;
+  border: 1px solid t.$color-warning;
+  color: t.$color-warning;
+  background: color-mix(in srgb, t.$color-warning 8%, transparent);
+}

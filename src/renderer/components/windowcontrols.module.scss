@@ -1,0 +1,42 @@
+// Custom window controls — compact inset-bevel keys, flush with the
+// window edge on their OS's side (see app/windowControls.ts).
+@use 'tokens' as t;
+
+.group {
+  display: flex;
+  align-items: center;
+  gap: t.$space-1;
+  flex-shrink: 0;
+  -webkit-app-region: no-drag;
+}
+
+.button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 24px;
+  border-radius: t.$radius-sm;
+  border: 1px solid t.$color-border;
+  background-color: t.$color-surface;
+  box-shadow: t.$shadow-inset-bevel;
+  font-size: t.$font-size-xs;
+  line-height: 1;
+  color: t.$color-text-subtle;
+  cursor: pointer;
+  transition: background-color t.$duration-fast t.$ease-standard, color t.$duration-fast t.$ease-standard, box-shadow t.$duration-fast t.$ease-standard;
+
+  &:hover {
+    background-color: t.$color-surface-hover;
+    color: t.$color-text;
+  }
+
+  &:active {
+    background-color: t.$color-surface-active;
+    box-shadow: t.$shadow-inset-pressed;
+  }
+}
+
+.close:hover {
+  background-color: t.$color-accent;
+  color: t.$color-text;
+}
