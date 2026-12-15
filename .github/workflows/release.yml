@@ -29,9 +29,6 @@ jobs:
           - label: Windows
             os: windows-latest
             cmd: node scripts/build/all.mjs --target=win
-          - label: macOS
-            os: macos-latest
-            cmd: node scripts/build/all.mjs --target=mac
           - label: Linux
             os: ubuntu-latest
             cmd: node scripts/build/all.mjs --target=linux
