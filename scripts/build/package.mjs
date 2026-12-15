@@ -396,6 +396,8 @@ async function main() {
       fs.mkdirSync(resourcesDir, { recursive: true });
       const templateResources = path.join(electronDist, 'Electron.app', 'Contents', 'Resources');
       fs.cpSync(templateResources, resourcesDir, { recursive: true });
+      const templateFrameworks = path.join(electronDist, 'Electron.app', 'Contents', 'Frameworks');
+      fs.cpSync(templateFrameworks, path.join(contents, 'Frameworks'), { recursive: true });
       fs.copyFileSync(
         path.join(electronDist, 'Electron.app', 'Contents', 'MacOS', 'Electron'),
         binaryPath

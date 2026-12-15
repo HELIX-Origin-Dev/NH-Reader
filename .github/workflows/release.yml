@@ -95,6 +95,11 @@ jobs:
         shell: pwsh
         run: choco install osslsigncode -y --no-progress
 
+      - name: Install NSIS (Windows installer engine)
+        if: matrix.label == 'Windows'
+        shell: pwsh
+        run: choco install nsis -y --no-progress
+
       - name: Build & Package
         shell: pwsh
         env:

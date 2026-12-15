@@ -237,11 +237,11 @@ async function main() {
     [electronDist, 'run npm install'],
     [path.join(installerSrc, 'main.cjs'), 'installer source missing (src/installer)'],
   ]) {
-    if (!exists(p)) fail(SCOPE, `missing: ${path.relative(ROOT_DIR, p)} — ${hint}`);
+    if (!exists(p)) throw new Error(`missing: ${path.relative(ROOT_DIR, p)} — ${hint}`);
   }
-  if (!makensis) fail(SCOPE, 'makensis.exe not found — set MAKENSIS or install NSIS 3.x under D:\\Tools');
+  if (!makensis) throw new Error('makensis.exe not found — set MAKENSIS or install NSIS 3.x under D:\\Tools');
   if (wantSign && !exists(CERT_PATH)) {
-    fail(SCOPE, `code-signing certificate not found: ${CERT_PATH}`);
+    throw new Error(`code-signing certificate not found: ${CERT_PATH}`);
   }
 
   // Ordering guard: the installer embeds the packaged app layout, so
@@ -350,7 +350,7 @@ async function main() {
     'C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe',
     'C:\\Windows\\Microsoft.NET\\Framework\\v4.0.30319\\csc.exe',
   ].find((p) => fs.existsSync(p));
-  if (!csc) fail(SCOPE, 'csc.exe not found (expected .NET Framework compiler on Windows)');
+  if (!csc) throw new Error('csc.exe not found (expected .NET Framework compiler on Windows)');
   log.step(SCOPE, `zip payload -> ${path.relative(ROOT_DIR, zipPath)}`);
   if (!DRY_RUN) {
     fs.mkdirSync(singleStaging, { recursive: true });
