@@ -28,8 +28,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Hardening:** Deny-all web permissions, navigation policy, AdShield-aware external link opening, boss-key window hide/show synced with the lock overlay, and crash/load diagnostics in the main process.
 - **Branding:** App title is “NH Reader” and the User-Agent derives from app name/version.
 
+- **macOS & Linux distributables:** DMG (app bundle + Applications symlink) on macOS; `.deb` (payload under `/opt/nh-reader`, desktop entry, hicolor icons) and a portable tarball on Linux — built on the target OS by the same pipeline, no cross-packaging.
+- **Documentation site:** Obsidian-theme portal at nh-reader.helix-origin.club (user guide + developer build/packaging docs), deployed via GitHub Pages.
+
 ### Removed
 - **Interim Inno Setup installer:** Superseded by the custom Setup + NSIS engine above before any public release shipped on it; no user-facing Inno installs exist to migrate.
+- **In-repo test suite:** The per-repo Vitest suite and its lanes were removed; verification is typecheck + lint + a clean build.
 - **Hidden-by-filters banner/counts** in feeds (replaced by the title-bar blacklist pill) and the old Filters route/dock destinations.
 
 ## [0.3.0] - 2026-12-12
