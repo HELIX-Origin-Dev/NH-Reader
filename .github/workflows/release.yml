@@ -55,14 +55,16 @@ jobs:
           GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
           TAG_NAME: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
         run: |
-          # Poll for the dispatched tag CI run: match by SHA + tag
-          # branch, wait for completion, and only reuse when the run
+          # Poll for the dispatched tag CI run: match by tag branch
+          # (not SHA — a manually dispatched release runs from main,
+          # whose SHA differs from the tag's), ignoring cancelled
+          # runs, wait for completion, and only reuse when the run
           # actually uploaded packaged artifacts. A same-SHA branch
           # validation run has no artifacts and must never be
           # mistaken for the packaging run.
           FOUND=false; RUN_ID=""
           for i in $(seq 1 90); do
-            MATCH=$(gh run list -R "${{ github.repository }}" --workflow ci.yml --limit 30 --json databaseId,headSha,headBranch,status,conclusion --jq "[.[] | select(.headSha == \"${{ github.sha }}\" and .headBranch == \"$TAG_NAME\")][0] // empty")
+            MATCH=$(gh run list -R "${{ github.repository }}" --workflow ci.yml --limit 30 --json databaseId,headSha,headBranch,status,conclusion --jq "[.[] | select(.headBranch == \"$TAG_NAME\" and .conclusion != \"cancelled\")][0] // empty")
             if [ -n "$MATCH" ]; then
               RUN_ID=$(echo "$MATCH" | jq -r '.databaseId')
               STATUS=$(echo "$MATCH" | jq -r '.status')
