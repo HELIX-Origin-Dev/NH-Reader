@@ -151,7 +151,7 @@ jobs:
           if-no-files-found: ignore
 
   publish:
-    name: Create Draft GitHub Release
+    name: Publish GitHub Release
     needs: package
     runs-on: ubuntu-latest
     steps:
@@ -252,7 +252,7 @@ jobs:
           } > .release-notes.md
           cat .release-notes.md
 
-      - name: Draft GitHub Release
+      - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
         run: |
@@ -260,6 +260,6 @@ jobs:
           mapfile -d '' files < <(find artifacts -type f ! -name 'SHA256SUMS.txt' -print0 | sort -z)
           gh release create "$TAG" "${files[@]}" artifacts/SHA256SUMS.txt \
             --repo "${{ github.repository }}" \
-            --draft \
             --title "NH Reader $TAG" \
+            --latest \
             --notes-file .release-notes.md
