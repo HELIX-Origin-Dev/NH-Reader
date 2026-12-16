@@ -71,10 +71,15 @@ jobs:
               CONCL=$(echo "$MATCH" | jq -r '.conclusion // empty')
               echo "tag CI run $RUN_ID status=$STATUS conclusion=$CONCL (poll $i)"
               if [ "$STATUS" = "completed" ]; then
-                if [ "$CONCL" = "success" ]; then
-                  HAS_ART=$(gh api "repos/${{ github.repository }}/actions/runs/$RUN_ID/artifacts" --jq '[.artifacts[].name | select(startswith("packaged-"))] | length')
-                  if [ "$HAS_ART" -gt 0 ]; then FOUND=true; fi
-                fi
+                # Reuse when Windows + Linux packaged artifacts exist,
+                # even if the run concluded failure: a macOS leg that
+                # never acquired a runner (capacity) must not block
+                # publishing — the release ships without a DMG and
+                # notes say so (see publish job). Genuine Windows/
+                # Linux failures leave artifacts missing -> fallback.
+                HAS_WIN=$(gh api "repos/${{ github.repository }}/actions/runs/$RUN_ID/artifacts" --jq '[.artifacts[].name | select(. == "packaged-windows-latest")] | length')
+                HAS_LINUX=$(gh api "repos/${{ github.repository }}/actions/runs/$RUN_ID/artifacts" --jq '[.artifacts[].name | select(. == "packaged-ubuntu-latest")] | length')
+                if [ "${HAS_WIN:-0}" -gt 0 ] && [ "${HAS_LINUX:-0}" -gt 0 ]; then FOUND=true; echo "packaged artifacts present (win=$HAS_WIN linux=$HAS_LINUX; macOS may be missing on runner-capacity failure)"; fi
                 break
               fi
             fi
@@ -87,6 +92,11 @@ jobs:
     needs: probe
     if: needs.probe.outputs.found != 'true'
     runs-on: ${{ matrix.os }}
+    # macOS runner-capacity failures (job never acquires a runner)
+    # must not block publishing the other platforms: the release
+    # ships without a DMG and the notes say macOS needs a manual
+    # build until a macOS runner succeeds for a release.
+    continue-on-error: ${{ matrix.label == 'macOS' }}
     strategy:
       fail-fast: false
       # Windows exe installer (NSIS) + macOS DMG + Linux deb/AppImage/
@@ -372,6 +382,19 @@ jobs:
             echo "Thanks to everyone who contributed."
           } > .release-notes.md
           cat .release-notes.md
+
+      - name: Note missing macOS build (runner capacity skip)
+        run: |
+          if ! find artifacts -name '*.dmg' -print -quit | grep -q .; then
+            {
+              echo ""
+              echo "## 🍎 macOS build not included in this release"
+              echo ""
+              echo "No macOS runner completed this release (runner capacity), so no .dmg is attached. Build DMG locally from source — \`node scripts/build/all.mjs --target=mac\` — until a macOS runner succeeds for a release (the .dmg can be attached afterwards). Windows and Linux artifacts are unaffected."
+              echo ""
+            } >> .release-notes.md
+            echo "macOS artifact missing — appended runner-capacity note to release notes."
+          fi
 
       - name: Publish GitHub Release
         env:
