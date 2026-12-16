@@ -19,10 +19,12 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Packaging happens once, in CI on push (lab electron profile uploads
-  # per-OS artifacts). The release reuses the successful CI run's
+  # Packaging happens once, in CI on the tag push (ci.yml selects the
+  # lab electron-package profile for v* refs and uploads per-OS
+  # artifacts). The release reuses the successful tag-CI run's
   # artifacts for this exact commit when present — no second macOS
   # runner queue at release time — and only builds when CI has none.
+  # Branch-push CI never builds or packages (validation only).
   probe:
     name: Find CI packaging artifacts
     runs-on: ubuntu-latest
@@ -35,7 +37,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
         run: |
-          RUN_ID=$(gh run list -R "${{ github.repository }}" --workflow ci.yml --branch main --limit 30 --json databaseId,headSha,conclusion --jq "[.[] | select(.headSha == \"${{ github.sha }}\" and .conclusion == \"success\")][0].databaseId // empty")
+          RUN_ID=$(gh run list -R "${{ github.repository }}" --workflow ci.yml --limit 30 --json databaseId,headSha,conclusion --jq "[.[] | select(.headSha == \"${{ github.sha }}\" and .conclusion == \"success\")][0].databaseId // empty")
           if [ -n "$RUN_ID" ]; then echo "found=true" >> "$GITHUB_OUTPUT"; echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"; echo "CI packaging artifacts from run $RUN_ID — release will reuse them."; else echo "found=false" >> "$GITHUB_OUTPUT"; echo "No successful CI run for ${{ github.sha }} — falling back to building in this workflow."; fi
 
   package:
@@ -47,9 +49,8 @@ jobs:
       fail-fast: false
       # Windows exe installer (NSIS) + macOS DMG + Linux deb/AppImage/
       # tarball, each built on its native runner (the packager refuses
-      # cross-packaging). Restored after local + Linux-VM packaging
-      # verification; this workflow is the packaging proof (CI does not
-      # package).
+      # cross-packaging). Fallback only: normally the tag-push CI run
+      # already packaged this commit and publish reuses its artifacts.
       matrix:
         include:
           - label: Windows
@@ -71,7 +72,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: 26
+          node-version: lts/*
           cache: npm
 
       # Installed-dependencies cache: exact lockfile-keyed hit skips
@@ -81,7 +82,7 @@ jobs:
       # dist/path.txt, native prebuilds) with a newer manifest.
       - name: Cache installed dependencies
         id: node_modules_cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: node_modules
           key: ${{ runner.os }}-node-modules-${{ hashFiles('package-lock.json') }}
@@ -94,7 +95,7 @@ jobs:
       # cache misses.
       - name: Cache Electron binary download
         if: steps.node_modules_cache.outputs.cache-hit != 'true'
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: .electron-cache
           key: ${{ runner.os }}-electron-${{ hashFiles('package-lock.json') }}
