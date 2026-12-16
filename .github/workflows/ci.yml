@@ -60,7 +60,7 @@ jobs:
     if: ${{ github.ref_type != 'tag' }}
     uses: HELIX-Origin-Dev/helix-test-lab/.github/workflows/test-matrix.yml@main
     with:
-      repository: HELIX-Origin-Dev/nh-reader
+      repository: ${{ github.repository }}
       ref: ${{ github.sha }}
       profile: electron
     secrets: inherit
@@ -72,7 +72,7 @@ jobs:
     if: ${{ github.ref_type == 'tag' }}
     uses: HELIX-Origin-Dev/helix-test-lab/.github/workflows/test-matrix.yml@main
     with:
-      repository: HELIX-Origin-Dev/nh-reader
+      repository: ${{ github.repository }}
       ref: ${{ github.sha }}
       profile: electron-package
       upload_artifacts: true
