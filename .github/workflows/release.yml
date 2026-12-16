@@ -215,7 +215,7 @@ jobs:
             echo "| Released | \`${DATE:-unknown}\` |"
             echo "| Previous version | \`${PREV_TAG:-—}\` |"
             echo "| Bump | \`$BUMP\` |"
-            echo "| Reason | SemVer — see CHANGELOG.md \\`$VERSION\\` section |"
+            echo "| Reason | SemVer — see the CHANGELOG.md $VERSION section |"
             if [ -n "$PREV_TAG" ]; then echo "| Comparison | \`$PREV_TAG...$TAG\` |"; fi
             echo ""
             echo "## ✨ Highlights"
