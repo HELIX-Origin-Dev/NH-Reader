@@ -102,7 +102,10 @@ jobs:
           if [ "$FOUND" = "true" ]; then echo "found=true" >> "$GITHUB_OUTPUT"; echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"; echo "CI packaging artifacts from run $RUN_ID — release will reuse them."; else echo "found=false" >> "$GITHUB_OUTPUT"; echo "No completed tag CI run with packaged artifacts for ${{ github.sha }} — falling back to building in this workflow."; fi
 
   package:
-    name: Package (${{ matrix.label }})
+    # Static name (no matrix expression): this job is skipped whenever
+    # the probe reuses CI artifacts, and a skipped matrix job renders
+    # with the raw ${{ matrix.label }} text in the Actions UI.
+    name: Package (fallback)
     needs: probe
     if: needs.probe.outputs.found != 'true'
     runs-on: ${{ matrix.os }}
