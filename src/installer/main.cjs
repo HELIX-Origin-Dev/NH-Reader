@@ -66,6 +66,18 @@ async function detectExistingInstall() {
       };
     }
   }
+  // Residue fallback: a previous install whose registry entry is gone
+  // still counts as detected when the app exe sits in the default
+  // location — update/repair/uninstall stay offered.
+  const defaultDir = path.join(process.env.LOCALAPPDATA || os.homedir(), 'Programs', 'NH Reader');
+  if (fs.existsSync(path.join(defaultDir, 'NH Reader.exe'))) {
+    return {
+      version: null,
+      installLocation: defaultDir,
+      uninstallString: path.join(defaultDir, 'Uninstall NH Reader.exe'),
+      keyName: null,
+    };
+  }
   return null;
 }
 
@@ -97,23 +109,27 @@ function parseArgs(argv) {
     (a) => a === '/s' || a === '/silent' || a === '/verysilent' || a === '/suppressmsgboxes',
   );
   let dir = null;
+  let log = null;
   for (const a of args) {
     if (a.toLowerCase().startsWith('/dir=')) dir = a.slice(5).replace(/^"|"$/g, '');
     if (a.toLowerCase().startsWith('/installdir=')) dir = a.slice(12).replace(/^"|"$/g, '');
+    if (a.toLowerCase().startsWith('/log=')) log = a.slice(5).replace(/^"|"$/g, '');
   }
-  return { raw: args, silent, dir };
+  return { raw: args, silent, dir, log };
 }
 
 // Map commonly used foreign silent flags onto the NSIS engine params.
+// NOTE: /INSTALLDIR= and /LOG= deliberately do NOT travel on the engine
+// command line — paths routinely contain spaces, which NSIS GetOptions
+// cannot parse from a quoted token (the value is silently dropped and
+// the default dir wins). They travel via HELIX_INSTALLDIR /
+// HELIX_INSTALL_LOG environment variables instead (see engine.nsi).
 function translateSilentArgs(args) {
   const out = ['/S'];
   for (const a of args) {
     const lower = a.toLowerCase();
-    if (lower.startsWith('/dir=')) out.push(`/INSTALLDIR=${a.slice(5)}`);
-    else if (lower.startsWith('/installdir=')) out.push(a);
-    else if (lower === '/tasks=desktopicon') out.push('/DESKTOP=1');
+    if (lower === '/tasks=desktopicon') out.push('/DESKTOP=1');
     else if (lower === '/tasks=' || lower === '/tasks=""') out.push('/DESKTOP=0');
-    else if (lower.startsWith('/log=')) out.push(a);
     else if (lower.startsWith('/uninstallkey=')) out.push(a);
   }
   return out;
@@ -123,9 +139,14 @@ async function runSilentPassthrough(args) {
   const engine = findEngineSetup();
   if (!engine) app.exit(1);
   else {
-    app.disableHardwareAcceleration();
+    // NOTE: disableHardwareAcceleration() must run before app-ready —
+    // handled at module scope below when silent args are present.
+    const { dir, log } = parseArgs(process.argv);
+    const env = { ...process.env };
+    if (dir) env.HELIX_INSTALLDIR = dir;
+    if (log) env.HELIX_INSTALL_LOG = log;
     const code = await new Promise((resolve) => {
-      const proc = spawn(engine, translateSilentArgs(args), { stdio: 'inherit', windowsHide: true });
+      const proc = spawn(engine, translateSilentArgs(args), { stdio: 'inherit', windowsHide: true, env });
       proc.on('close', (c) => resolve(typeof c === 'number' ? c : 1));
       proc.on('error', () => resolve(1));
     });
@@ -215,14 +236,16 @@ function startInstall({ dir, desktopIcon }) {
     return;
   }
   logPath = path.join(os.tmpdir(), `nh-reader-setup-${Date.now()}.log`);
+  // Dir/log travel via env (space-proof) — see translateSilentArgs note.
   const args = [
     '/S',
-    `/INSTALLDIR=${dir}`,
     `/DESKTOP=${desktopIcon ? 1 : 0}`,
-    `/LOG=${logPath}`,
     ...(detectedCache?.keyName ? [`/UNINSTALLKEY=${detectedCache.keyName}`] : []),
   ];
-  installProc = spawn(engine, args, { windowsHide: true });
+  installProc = spawn(engine, args, {
+    windowsHide: true,
+    env: { ...process.env, HELIX_INSTALLDIR: dir, HELIX_INSTALL_LOG: logPath },
+  });
   logTimer = setInterval(() => {
     win?.webContents.send('install-progress', { status: tailLog() });
   }, 300);
@@ -277,6 +300,9 @@ function createWindow() {
     minHeight: 520,
     show: false,
     autoHideMenuBar: true,
+    // Frameless: the renderer draws custom caption controls (min/max/
+    // close, padded off the right edge) in the top bar.
+    frame: false,
     title: 'NH Reader Setup',
     icon: path.join(__dirname, 'renderer', 'assets', 'logo-dark.png'),
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#090b12' : '#eef1f7',
@@ -335,9 +361,22 @@ ipcMain.on('launch-app', (_e, dir) => {
   spawn(path.join(dir, 'NH Reader.exe'), [], { detached: true, stdio: 'ignore' }).unref();
 });
 ipcMain.on('finish', (_e, code) => app.exit(typeof code === 'number' ? code : 0));
+ipcMain.on('window-minimize', () => win?.minimize());
+ipcMain.on('window-maximize', () => {
+  if (!win) return;
+  if (win.isMaximized()) win.unmaximize();
+  else win.maximize();
+});
+ipcMain.on('window-close', () => win?.close());
 nativeTheme.on('updated', () => {
   win?.webContents.send('theme', { dark: nativeTheme.shouldUseDarkColors });
 });
+
+// Silent passthrough must skip hardware acceleration, and that API is
+// only legal before app-ready — decide from argv at module scope.
+if (parseArgs(process.argv).silent) {
+  app.disableHardwareAcceleration();
+}
 
 // Dev/tour only: expose CDP when explicitly requested via env (never by default).
 if (process.env.NH_INSTALLER_CDP_PORT) {

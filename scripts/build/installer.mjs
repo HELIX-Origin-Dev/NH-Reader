@@ -120,23 +120,18 @@ function newestMtimeAmong(roots) {
   return newest;
 }
 
+// Signing material is repo-scoped: a per-repo gitignored copy of the
+// org signing folder lives at <repo>/signing/. Repo scripts must never
+// reference the org root (it is local-only and may move).
 const CERT_PATH = process.env.HELIX_CODESIGN_PFX
   ? path.resolve(process.env.HELIX_CODESIGN_PFX)
-  : path.join(
-      ROOT_DIR,
-      '..',
-      '..',
-      'certificates',
-      'certs',
-      'helix-origin-codesign.pfx',
-    );
+  : path.join(ROOT_DIR, 'signing', 'certs', 'helix-origin-codesign.pfx');
 
-function readOrgEnvValue(name) {
-  const orgRoot = path.join(ROOT_DIR, '..', '..');
+function readRepoEnvValue(name) {
   for (const envPath of [
-    path.join(orgRoot, 'certificates', '.env.secrets'),
-    path.join(orgRoot, '.env.secrets'),
-    path.join(orgRoot, '.env'),
+    path.join(ROOT_DIR, 'signing', '.env.secrets'),
+    path.join(ROOT_DIR, '.env.secrets'),
+    path.join(ROOT_DIR, '.env'),
   ]) {
     if (!fs.existsSync(envPath)) continue;
     for (const line of fs.readFileSync(envPath, 'utf8').split(/\r?\n/)) {
@@ -150,7 +145,7 @@ function readOrgEnvValue(name) {
 function resolveSignPassword() {
   if (process.env.HELIX_CODESIGN_PASSWORD) return process.env.HELIX_CODESIGN_PASSWORD;
   for (const key of ['WINDOWS_CERTIFICATE_PASSWORD', 'WINDOWS_CODESIGN_PFX_PASSWORD']) {
-    const v = readOrgEnvValue(key);
+    const v = readRepoEnvValue(key);
     if (v) return v;
   }
   try {

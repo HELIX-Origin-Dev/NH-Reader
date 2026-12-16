@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 /**
- * Lint `src/`, `tests/` and `scripts/` with the flat ESLint config.
+ * Lint `src/` and `scripts/` with the flat ESLint config. (The retired
+ * per-repo test suites took `tests/` and the vitest configs with them;
+ * targets list only what exists.)
  * Warnings fail the lane (`--max-warnings=0`) so the suite stays honest
  * rather than accumulating tolerated findings.
  *
@@ -15,7 +17,7 @@ async function main() {
   announceMode(SCOPE);
   log.section(SCOPE, 'Lint');
   const targets = process.argv.slice(2).filter((a) => a !== '--dry-run');
-  const paths = targets.length ? targets : ['src', 'tests', 'scripts', 'eslint.config.mjs', 'vitest.config.mts', 'vitest.cdp.config.mts', 'vitest.scripts.config.mts'];
+  const paths = targets.length ? targets : ['src', 'scripts', 'eslint.config.mjs'];
   for (const p of paths) log.step(SCOPE, p);
 
   const started = Date.now();

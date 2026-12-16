@@ -1,8 +1,8 @@
 /**
  * Shared kernel for the modular `scripts/` tooling.
  *
- * These scripts wrap the native toolchain (tsc, vite, electron, electron-builder,
- * vitest) rather than replacing it. They exist to add what the raw commands lack:
+ * These scripts wrap the native toolchain (tsc, vite, electron, eslint)
+ * rather than replacing it. They exist to add what the raw commands lack:
  * consistent logging, timing, dry-run safety, fine-grained phase control, and
  * zero shell interpolation on Windows.
  *
@@ -132,8 +132,6 @@ const DIRECT_JS_BINS = {
   tsc: 'typescript/bin/tsc',
   vite: 'vite/bin/vite.js',
   electron: 'electron/cli.js',
-  'electron-builder': 'electron-builder/cli.js',
-  vitest: 'vitest/vitest.mjs',
   eslint: 'eslint/bin/eslint.js',
 };
 

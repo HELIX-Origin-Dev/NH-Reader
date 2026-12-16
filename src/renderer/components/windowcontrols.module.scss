@@ -7,6 +7,8 @@
   align-items: center;
   gap: t.$space-1;
   flex-shrink: 0;
+  // Keep the keys off the window edge (they read as glued to it flush).
+  padding-inline-end: t.$space-2;
   -webkit-app-region: no-drag;
 }
 

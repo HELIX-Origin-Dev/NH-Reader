@@ -183,6 +183,9 @@ function showError(title, text, logPath) {
 }
 
 function wireEvents() {
+  $('#capMin')?.addEventListener('click', () => window.installerApi.windowMinimize());
+  $('#capMax')?.addEventListener('click', () => window.installerApi.windowMaximize());
+  $('#capClose')?.addEventListener('click', () => window.installerApi.windowClose());
   nextBtn.addEventListener('click', nextPage);
   backBtn.addEventListener('click', backPage);
   cancelBtn.addEventListener('click', () => {
@@ -256,17 +259,23 @@ async function init() {
   $('#versionText').textContent = `Version ${S.version}`;
   $('#licenseBox').textContent = S.licenseText;
   $('#dirInput').value = S.defaultDir;
+  // Standard installer copy: identical wording in every HELIX installer,
+  // only the app name and versions substitute.
+  const APP_NAME = 'NH Reader';
   if (!S.detected) {
+    // Proper welcome copy — the conversational path sentence belongs to
+    // the destination page, not here.
     $('#welcomeText').textContent =
-      `Setup will install NH Reader ${S.version} into ${S.defaultDir} on your computer.`;
+      `Setup will install ${APP_NAME} ${S.version} on your computer.`;
   }
   if (S.detected) {
+    const detectedVersion = S.detected.version || 'unknown version';
     $('#detectedNotice').hidden = false;
     $('#detectedText').textContent =
-      `NH Reader ${S.detected.version} is already installed. ` +
+      `${APP_NAME} ${detectedVersion} is already installed. ` +
       'The next page lets you update, repair, or uninstall it.';
     $('#maintenanceText').textContent =
-      `An existing installation of NH Reader ${S.detected.version} was detected. Choose what Setup should do:`;
+      `An existing installation of ${APP_NAME} ${detectedVersion} was detected. Choose what Setup should do:`;
   }
   wireEvents();
   showPage('welcome');

@@ -33,6 +33,9 @@ Var UninstallKey
 Var RegIndex
 Var RegKeyName
 Var RegDisplayName
+Var EnvDir
+Var EnvLog
+Var EnvDry
 
 Function LogLine
   ; Caller sets $0 to the message first.
@@ -44,6 +47,20 @@ Function .onInit
   ${GetParameters} $R0
   ${GetOptions} $R0 "/LOG=" $LogPath
   ${GetOptions} $R0 "/INSTALLDIR=" $CustomDir
+  ; Install dir / log transport: the shell passes these via environment
+  ; variables, NOT /INSTALLDIR= on the command line — NSIS GetOptions
+  ; cannot parse quoted values containing spaces (the common case:
+  ; "Programs\NH Reader"), so a command-line value is silently dropped
+  ; and the default dir wins. Env vars are space-proof. Command-line
+  ; forms stay as a fallback for direct engine invocation.
+  ReadEnvStr $EnvDir "HELIX_INSTALLDIR"
+  ${If} $EnvDir != ""
+    StrCpy $CustomDir $EnvDir
+  ${EndIf}
+  ReadEnvStr $EnvLog "HELIX_INSTALL_LOG"
+  ${If} $EnvLog != ""
+    StrCpy $LogPath $EnvLog
+  ${EndIf}
   ${If} $CustomDir != ""
     StrCpy $INSTDIR $CustomDir
   ${EndIf}
@@ -58,6 +75,20 @@ Function .onInit
   FileOpen $LogHandle $LogPath "w"
   StrCpy $0 "Starting NH Reader installation (version ${VERSION}) to $INSTDIR"
   Call LogLine
+  ; Dry-run (HELIX_INSTALL_DRYRUN=1): resolution above is the proof —
+  ; log the would-be target and quit before ANY file, shortcut, or
+  ; registry mutation. Verification must use this mode, never a real
+  ; install to a scratch dir.
+  ReadEnvStr $EnvDry "HELIX_INSTALL_DRYRUN"
+  ${If} $EnvDry == "1"
+    StrCpy $0 "DRY RUN: would install to $INSTDIR (no changes made)"
+    Call LogLine
+    FileClose $LogHandle
+    ; A bare Quit from .onInit exits 2 in silent mode, which automation
+    ; reads as failure — a successful dry-run must exit 0.
+    SetErrorLevel 0
+    Quit
+  ${EndIf}
 FunctionEnd
 
 Section "Main" SEC_MAIN
