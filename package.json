@@ -1,7 +1,7 @@
 {
   "name": "nh-reader",
   "productName": "NH Reader",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "description": "Clean desktop doujin reader, hard-filtering catalog browser, account sync, and offline CBZ library for nhentai.net",
   "homepage": "https://nh-reader.helix-origin.club/",
@@ -20,7 +20,8 @@
     "build": "node scripts/build/all.mjs --no-package",
     "start": "node scripts/dev/electron.mjs --prod",
     "package": "node scripts/build/all.mjs",
-    "clean": "node scripts/clean/dist.mjs"
+    "clean": "node scripts/clean/dist.mjs",
+    "check:cdp": "node scripts/check/cdp-smoke.mjs"
   },
   "dependencies": {
     "@ghostery/adblocker-electron": "^2.20.3",

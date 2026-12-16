@@ -6,6 +6,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-16
+
+### Added
+
+- **Linux AppImage:** releases (and CI packaging) now also produce `nh-reader-<version>-x86_64.AppImage` with AppStream metainfo for software-center listings, alongside the `.deb` and tarball.
+- **Pre-packaged macOS/Linux releases restored:** the release workflow publishes all three OSes again (Windows installer, macOS DMG, Linux deb/AppImage/tarball), reusing the packaging artifacts CI produced for the release commit instead of packaging twice — no second macOS runner queue at release time.
+
+### Changed
+
+- **Installer:** version text moved from the top bar to the bottom-left of the bottom bar; custom install directory now travels via environment variables so paths with spaces are honored (previously the default location silently won); engine dry-run mode (`HELIX_INSTALL_DRYRUN=1`) exits 0 and mutates nothing; standardized wizard copy mirrors the other HELIX installers.
+- **Signing is repo-scoped:** installer builds resolve the code-signing certificate from the repo-local gitignored `signing/` copy (CI uses the org secret) — repo scripts never reference the org root.
+- **macOS bundle signing:** ad-hoc re-signing done inside-out per component (the fuses deep re-sign fails on current macOS codesign); DMGs are ad-hoc signed, not notarized.
+
+### Fixed
+
+- **Linux packaging dependency closure:** lockfile `libc` variants (glibc/musl) are now filtered like `os`/`cpu`, so staging no longer tries to copy the musl-only node-av variant on glibc hosts.
+- **CI gate:** branch-push CI is validation-only (global/typecheck/lint, path-scoped to scanned files) and packaging runs on tag pushes via the lab's electron-package profile — releases reuse those artifacts by SHA instead of packaging twice; only-if-file step conditions evaluate at run time so producer/consumer step pairs actually run, and the release probe matches tag-push runs (no branch filter).
+
 ## [0.4.0] - 2026-12-15
 
 ### Added
