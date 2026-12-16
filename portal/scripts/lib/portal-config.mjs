@@ -115,7 +115,9 @@ export function applySiteConfig(rootDir) {
       str('docsTitle', 'docs_title');
       str('docsUrl', 'docs_url');
       str('icon', 'icon');
+      str('iconLight', 'icon_light');
       str('previewImage', 'preview_image');
+      str('previewImageLight', 'preview_image_light');
       str('category', 'category');
       if (typeof meta.featured === 'boolean') out.featured = meta.featured;
       if (Array.isArray(meta.platforms)) out.platforms = meta.platforms.map(String);

@@ -38,12 +38,18 @@ build (and, for packaging changes, a full `npm run package`).
 
 ```mermaid
 flowchart LR
-    Tag["Push tag v*"] --> Release["release.yml<br/>build + sign per-OS installers<br/>+ SHA256SUMS.txt"]
-    Push["Push to main (portal/**)"] --> Pages["pages.yml<br/>build portal/_site<br/>+ CNAME + /health"]
+    Push["Push to main (src/scripts/configs)"] --> CI["ci.yml → lab gate<br/>validation only:<br/>global + typecheck + lint"]
+    Tag["Push tag v*"] --> TagCI["ci.yml → lab gate<br/>electron-package:<br/>full gate + build/package<br/>+ signed installer, upload artifacts"]
+    TagCI --> Probe{"CI artifacts<br/>for this SHA?"}
+    Probe --> Release["release.yml<br/>reuse CI artifacts<br/>+ SHA256SUMS.txt"]
+    Probe -->|no| Build["release.yml fallback<br/>build + sign per-OS"]
+    Build --> Release
+    Portal["Push (portal/**)"] --> Pages["pages.yml<br/>build portal/_site<br/>+ CNAME + /health"]
     Pages --> Deploy["Deploy to<br/>nh-reader.helix-origin.club"]
 ```
 
-- **`.github/workflows/release.yml`:** Builds & signs Windows (`.exe`), macOS (`.dmg`), and Linux (`.deb`/tarball) releases with `SHA256SUMS.txt`.
+- **`.github/workflows/ci.yml`:** Thin caller into the lab test gate. Branch/PR pushes run `profile: electron` (validation only: install → global suite → typecheck → lint on Windows/macOS/Linux), path-scoped to `src/**`, `scripts/**`, and root config files — docs/portal-only pushes skip app CI entirely. Tag pushes (`v*`) run `profile: electron-package` instead: the full gate plus build, packaging, and the signed Windows installer, uploading per-OS artifacts. Building/packaging never happens on branch pushes.
+- **`.github/workflows/release.yml`:** Probes for a successful CI run at the release commit and reuses its artifacts (no second macOS queue at release time); falls back to building per-OS when none exist. Publishes Windows `.exe` (signed), macOS `.dmg` (ad-hoc signed, not notarized), and Linux `.deb`/AppImage/tarball with `SHA256SUMS.txt` and changelog-rendered notes.
 - **`.github/workflows/pages.yml`:** Builds this Obsidian portal site (`portal/`) with `portal/CNAME` and a generated `/health`, deployed to `nh-reader.helix-origin.club`.
 - **`.github/workflows/cleanup-runs.yml`:** Prunes failed and cancelled Actions runs weekly or on demand.
 - **`.github/workflows/codeql.yml`:** Static analysis for JavaScript/TypeScript.

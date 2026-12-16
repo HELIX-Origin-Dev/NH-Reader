@@ -160,6 +160,20 @@
   object-fit: cover;
   display: block;
 }
+/* Themed image variants: exactly one of .themed-dark / .themed-light is
+   visible, keyed off <html data-theme> so manual toggles switch too
+   (a prefers-color-scheme <picture> would only follow the OS). */
+.themed-light {
+  display: none !important;
+}
+
+[data-theme="light"] .themed-dark {
+  display: none !important;
+}
+
+[data-theme="light"] .themed-light {
+  display: block !important;
+}
 
 /* Filter Toolbar */
 .toolbar {

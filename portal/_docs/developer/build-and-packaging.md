@@ -38,12 +38,12 @@ The wizard UI lives in `src/installer/` (Electron main/preload/renderer, XP-flui
 
 From the same pipeline on their native hosts (cross-packaging is refused):
 
-- **macOS:** the `.app` bundle (icon, bundle id, `nhreader` URL scheme) plus a `.dmg` (`build/app/NH-Reader-<version>-macos-<arch>.dmg`) with the app and an Applications symlink, created with `hdiutil`.
-- **Linux:** a `.deb` (`nh-reader_<version>_<arch>.deb`, payload under `/opt/nh-reader`, desktop entry + hicolor icons, `/usr/bin/nh-reader` symlink via maintainer scripts) and a portable tarball (`nh-reader-<version>-linux-<arch>.tar.gz`).
+- **macOS:** the `.app` bundle (icon, bundle id, `nhreader` URL scheme) plus a `.dmg` (`build/app/NH-Reader-<version>-macos-<arch>.dmg`) with the app and an Applications symlink, created with `hdiutil`. The bundle is ad-hoc signed inside-out per component (nested frameworks/helpers first, then the outer bundle preserving entitlements) — the fuses deep re-sign fails on current macOS codesign. Ad-hoc is required for Apple Silicon to launch at all; it is not notarized, so Gatekeeper warns on first launch.
+- **Linux:** a `.deb` (`nh-reader_<version>_<arch>.deb`, payload under `/opt/nh-reader`, desktop entry + hicolor icons, `/usr/bin/nh-reader` symlink via maintainer scripts), a portable tarball (`nh-reader-<version>-linux-<arch>.tar.gz`), and an AppImage (`nh-reader-<version>-x86_64.AppImage`: payload under `usr/`, `AppRun` launcher, desktop entry, AppStream metainfo in `usr/share/metainfo/` for software centers, produced with `appimagetool` resolved via `APPIMAGETOOL`/cache/download).
 
 ## Signing
 
-`--sign` signs the NSIS engine (before embedding) and the final single-file exe with the existing HELIX Origin code-signing certificate via osslsigncode (DigiCert timestamp; password resolved from org env files, passed via `-readpass` file only, never logged). The NSIS-generated uninstaller is currently unsigned — signing it needs the NSIS signing-stub workflow (tracked in `ROADMAP.md`).
+`--sign` signs the NSIS engine (before embedding) and the final single-file exe with the existing HELIX Origin code-signing certificate via osslsigncode (DigiCert timestamp; password via `-readpass` file only, never logged). The certificate is **repo-scoped**: builds resolve it from the repo-local gitignored `signing/certs/` copy (or `HELIX_CODESIGN_PFX` env) — repo scripts never reference the org root, which is local-only and may move. CI uses the org GitHub secret instead (same cert, so SmartScreen reputation accumulates on the published artifact). The NSIS-generated uninstaller is currently unsigned — signing it needs the NSIS signing-stub workflow (tracked in `ROADMAP.md`).
 
 ## Checks
 
@@ -52,4 +52,7 @@ node scripts/check/typecheck.mjs    # both TypeScript projects
 node scripts/check/lint.mjs         # ESLint over src/ and scripts/
 node scripts/build/all.mjs          # full build + package + installer
 node scripts/build/all.mjs --dry-run  # print the full nested plan, change nothing
+npm run check:cdp                   # boot smoke over CDP (local, needs a display)
 ```
+
+Installer verification uses the engine dry-run (`HELIX_INSTALL_DRYRUN=1`): it resolves and logs the target, exits 0, and changes nothing on disk. Temp-target real installs are **not** verification (zero-mutation rule).

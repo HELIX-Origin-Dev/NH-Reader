@@ -10,6 +10,29 @@ function el(tag, className, text) {
 }
 
 /**
+ * Themed image: renders the dark variant plus (when provided) the light
+ * variant; CSS shows exactly one based on <html data-theme> (see
+ * _sass/content.scss .themed-dark/.themed-light), so manual toggles and
+ * OS-auto both switch correctly — a <picture> media query would only
+ * follow the OS. Returns a fragment; layout classes land on each img.
+ */
+function themedImages({ dark, light, alt, className, width, height, lazy }) {
+  const frag = document.createDocumentFragment();
+  const mk = (src, extraClass) => {
+    const img = el('img', className ? `${className} ${extraClass}`.trim() : extraClass);
+    img.src = src;
+    img.alt = alt;
+    if (width) img.width = width;
+    if (height) img.height = height;
+    if (lazy) img.loading = 'lazy';
+    return img;
+  };
+  frag.appendChild(mk(dark, 'themed-dark'));
+  if (light && light !== dark) frag.appendChild(mk(light, 'themed-light'));
+  return frag;
+}
+
+/**
  * Sanitizes generator-produced discussion HTML before it reaches an
  * innerHTML sink. data/discussions.json carries GitHub's GraphQL
  * bodyHTML badge-stripped but otherwise unsanitized, so DOMPurify is
@@ -316,25 +339,32 @@ export function renderFeaturedSpotlight(repos, onOpenRelease) {
 
     if (item.previewImage) {
       const preview = el('div', 'spotlight-preview');
-      const shot = el('img');
-      shot.src = item.previewImage;
-      shot.alt = `${item.displayName} preview`;
-      shot.width = 1280;
-      shot.height = 640;
-      shot.loading = 'lazy';
-      preview.appendChild(shot);
+      preview.appendChild(
+        themedImages({
+          dark: item.previewImage,
+          light: item.previewImageLight,
+          alt: `${item.displayName} preview`,
+          width: 1280,
+          height: 640,
+          lazy: true,
+        })
+      );
       card.appendChild(preview);
     }
 
     const body = el('div', 'spotlight-body');
     const head = el('div', 'spotlight-head');
     if (item.icon) {
-      const img = el('img', 'repo-icon');
-      img.src = item.icon;
-      img.alt = `${item.displayName} icon`;
-      img.width = 256;
-      img.height = 256;
-      head.appendChild(img);
+      head.appendChild(
+        themedImages({
+          dark: item.icon,
+          light: item.iconLight,
+          alt: `${item.displayName} icon`,
+          className: 'repo-icon',
+          width: 256,
+          height: 256,
+        })
+      );
     }
     const titleCol = el('div');
     titleCol.appendChild(el('div', 'repo-category', `Flagship • ${item.category}`));
@@ -405,13 +435,17 @@ export function renderRepoGrid(repos, onOpenRelease) {
     const top = el('div', 'repo-card-top');
     const ident = el('div', 'repo-ident');
     if (repo.icon) {
-      const img = el('img', 'repo-icon');
-      img.src = repo.icon;
-      img.alt = `${repo.displayName} icon`;
-      img.width = 256;
-      img.height = 256;
-      img.loading = 'lazy';
-      ident.appendChild(img);
+      ident.appendChild(
+        themedImages({
+          dark: repo.icon,
+          light: repo.iconLight,
+          alt: `${repo.displayName} icon`,
+          className: 'repo-icon',
+          width: 256,
+          height: 256,
+          lazy: true,
+        })
+      );
     }
     const nameWrap = el('div');
     nameWrap.appendChild(el('h3', 'repo-name', repo.displayName));
