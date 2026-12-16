@@ -28,6 +28,7 @@ jobs:
   probe:
     name: Find CI packaging artifacts
     runs-on: ubuntu-latest
+    timeout-minutes: 120
     outputs:
       found: ${{ steps.find.outputs.found }}
       run_id: ${{ steps.find.outputs.run_id }}
@@ -36,9 +37,34 @@ jobs:
         id: find
         env:
           GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+          TAG_NAME: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
         run: |
-          RUN_ID=$(gh run list -R "${{ github.repository }}" --workflow ci.yml --limit 30 --json databaseId,headSha,conclusion --jq "[.[] | select(.headSha == \"${{ github.sha }}\" and .conclusion == \"success\")][0].databaseId // empty")
-          if [ -n "$RUN_ID" ]; then echo "found=true" >> "$GITHUB_OUTPUT"; echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"; echo "CI packaging artifacts from run $RUN_ID — release will reuse them."; else echo "found=false" >> "$GITHUB_OUTPUT"; echo "No successful CI run for ${{ github.sha }} — falling back to building in this workflow."; fi
+          # The tag push starts ci.yml (electron-package, uploads
+          # packaged-* artifacts) and this release workflow at the
+          # same moment, so poll for that run instead of racing it:
+          # match by SHA + tag branch, wait for completion, and only
+          # reuse when the run actually uploaded packaged artifacts.
+          # A same-SHA branch validation run has no artifacts and
+          # must never be mistaken for the packaging run.
+          FOUND=false; RUN_ID=""
+          for i in $(seq 1 90); do
+            MATCH=$(gh run list -R "${{ github.repository }}" --workflow ci.yml --limit 30 --json databaseId,headSha,headBranch,status,conclusion --jq "[.[] | select(.headSha == \"${{ github.sha }}\" and .headBranch == \"$TAG_NAME\")][0] // empty")
+            if [ -n "$MATCH" ]; then
+              RUN_ID=$(echo "$MATCH" | jq -r '.databaseId')
+              STATUS=$(echo "$MATCH" | jq -r '.status')
+              CONCL=$(echo "$MATCH" | jq -r '.conclusion // empty')
+              echo "tag CI run $RUN_ID status=$STATUS conclusion=$CONCL (poll $i)"
+              if [ "$STATUS" = "completed" ]; then
+                if [ "$CONCL" = "success" ]; then
+                  HAS_ART=$(gh api "repos/${{ github.repository }}/actions/runs/$RUN_ID/artifacts" --jq '[.artifacts[].name | select(startswith("packaged-"))] | length')
+                  if [ "$HAS_ART" -gt 0 ]; then FOUND=true; fi
+                fi
+                break
+              fi
+            fi
+            sleep 60
+          done
+          if [ "$FOUND" = "true" ]; then echo "found=true" >> "$GITHUB_OUTPUT"; echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"; echo "CI packaging artifacts from run $RUN_ID — release will reuse them."; else echo "found=false" >> "$GITHUB_OUTPUT"; echo "No completed tag CI run with packaged artifacts for ${{ github.sha }} — falling back to building in this workflow."; fi
 
   package:
     name: Package (${{ matrix.label }})
