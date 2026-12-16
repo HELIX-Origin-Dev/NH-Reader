@@ -173,10 +173,29 @@ function collectProdDeps(manifest, lock) {
     }
   };
 
+  // Optional platform packages appear in the lockfile for every
+  // platform but only install on a matching host — skip entries whose
+  // os/cpu/libc constraints exclude us (npm installs only the host
+  // libc's variant; staging the other fails lstat on installed trees).
+  const hostLibc = (() => {
+    try {
+      return process.report?.getReport()?.header?.glibcVersionRuntime ? 'glibc' : 'musl';
+    } catch {
+      return 'glibc';
+    }
+  })();
+  const hostCompatible = (pkg) => {
+    if (Array.isArray(pkg.os) && !pkg.os.includes(process.platform)) return false;
+    if (Array.isArray(pkg.cpu) && !pkg.cpu.includes(process.arch)) return false;
+    if (Array.isArray(pkg.libc) && pkg.libc.length > 0 && !pkg.libc.includes(hostLibc)) return false;
+    return true;
+  };
+
   while (queue.length) {
     const { name, from } = queue.shift();
     const resolved = resolve(name, from);
     if (!resolved || picked.has(resolved)) continue;
+    if (!hostCompatible(packages[resolved])) continue;
     picked.add(resolved);
     for (const dep of Object.keys(packages[resolved].dependencies ?? {})) {
       queue.push({ name: dep, from: resolved });
@@ -194,6 +213,37 @@ function copyTree(srcRel, destAbs, { excludeMaps = false } = {}) {
     recursive: true,
     filter: (src) => !excludeMaps || !src.endsWith('.map'),
   });
+}
+
+/**
+ * Ad-hoc re-sign the assembled .app bundle inside-out (nested code
+ * items deepest-first, then the outer bundle preserving entitlements).
+ * @electron/fuses' built-in deep re-sign fails on current macOS with
+ * "unsealed contents present in the root directory of an embedded
+ * framework" (ReactiveObjC.framework) — per-component signing seals
+ * each framework/helper first, which codesign accepts.
+ */
+function signMacAppAdHoc(appPath) {
+  log.step(SCOPE, 'ad-hoc codesigning macOS bundle (inside-out)');
+  const items = [];
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const p = path.join(dir, entry.name);
+      if (!entry.isDirectory()) continue;
+      if (entry.name.endsWith('.framework') || entry.name.endsWith('.app')) items.push(p);
+      walk(p);
+    }
+  };
+  walk(appPath);
+  items.sort((a, b) => b.split(path.sep).length - a.split(path.sep).length);
+  for (const item of items) {
+    execFileSync('codesign', ['--force', '--sign', '-', '--timestamp=none', item], { stdio: 'inherit' });
+  }
+  execFileSync(
+    'codesign',
+    ['--force', '--sign', '-', '--timestamp=none', '--preserve-metadata=entitlements,requirements,flags', appPath],
+    { stdio: 'inherit' }
+  );
 }
 
 function buildMacDmg({ outDir, productName, appVersion }) {
@@ -310,6 +360,110 @@ function buildLinuxDeb({ outDir, productName, appVersion }) {
     execFileSync('dpkg-deb', ['--build', '--root-owner-group', staging, debPath], {
       stdio: 'inherit',
     });
+  } finally {
+    removePath(staging);
+  }
+}
+
+const APPIMAGETOOL_CACHE = fromRoot('build', 'tools', 'appimagetool-x86_64.AppImage');
+
+async function resolveAppimagetool() {
+  // Explicit override wins (CI can pre-seed/cache the tool).
+  if (process.env.APPIMAGETOOL && exists(process.env.APPIMAGETOOL)) {
+    return path.resolve(process.env.APPIMAGETOOL);
+  }
+  if (exists(APPIMAGETOOL_CACHE)) return APPIMAGETOOL_CACHE;
+  const urls = [];
+  try {
+    const res = await fetch('https://api.github.com/repos/AppImage/AppImageKit/releases/latest', {
+      headers: { 'User-Agent': 'HELIX-Origin-package-appimage' },
+    });
+    if (res.ok) {
+      const release = await res.json();
+      const asset = (release.assets ?? []).find((a) => /^appimagetool-.*x86_64\.AppImage$/.test(a.name ?? ''));
+      if (asset?.browser_download_url) urls.push(asset.browser_download_url);
+    }
+  } catch {
+    // fall through to the continuous asset below
+  }
+  urls.push('https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-x86_64.AppImage');
+  for (const url of urls) {
+    try {
+      const res = await fetch(url);
+      if (!res.ok) continue;
+      fs.mkdirSync(path.dirname(APPIMAGETOOL_CACHE), { recursive: true });
+      fs.writeFileSync(APPIMAGETOOL_CACHE, Buffer.from(await res.arrayBuffer()));
+      fs.chmodSync(APPIMAGETOOL_CACHE, 0o755);
+      log.step(SCOPE, `appimagetool downloaded -> ${path.relative(ROOT_DIR, APPIMAGETOOL_CACHE)}`);
+      return APPIMAGETOOL_CACHE;
+    } catch {
+      // try the next URL
+    }
+  }
+  return null;
+}
+
+async function buildLinuxAppImage({ outDir, productName, appVersion }) {
+  const outPath = fromRoot('build', 'app', `nh-reader-${appVersion}-x86_64.AppImage`);
+  log.step(SCOPE, `appimage -> ${path.relative(ROOT_DIR, outPath)}`);
+  if (DRY_RUN) return;
+  if (process.platform !== 'linux') {
+    log.warn(SCOPE, 'skipping AppImage creation (appimagetool requires a Linux host)');
+    return;
+  }
+  if (HOST_ARCH !== 'x64') {
+    log.warn(SCOPE, `skipping AppImage creation (appimagetool x86_64 only, host arch=${HOST_ARCH})`);
+    return;
+  }
+  const tool = await resolveAppimagetool();
+  if (!tool) {
+    log.warn(SCOPE, 'skipping AppImage creation (appimagetool unavailable — set APPIMAGETOOL or check network)');
+    return;
+  }
+  const staging = fromRoot('build', 'app', '.appimage-staging');
+  removePath(staging);
+  try {
+    const appDir = path.join(staging, 'AppDir');
+    fs.mkdirSync(path.join(appDir, 'usr'), { recursive: true });
+    fs.cpSync(outDir, path.join(appDir, 'usr'), { recursive: true });
+    fs.writeFileSync(
+      path.join(appDir, 'AppRun'),
+      '#!/bin/sh\nexec "$APPDIR/usr/nh-reader" "$@"\n'
+    );
+    fs.chmodSync(path.join(appDir, 'AppRun'), 0o755);
+    fs.writeFileSync(
+      path.join(appDir, 'nh-reader.desktop'),
+      [
+        '[Desktop Entry]',
+        'Type=Application',
+        `Name=${productName}`,
+        'Comment=Clean desktop doujin reader for nhentai.net',
+        'Exec=nh-reader %U',
+        'Icon=nh-reader',
+        'StartupWMClass=nh-reader',
+        'Categories=Network;Office;',
+        'MimeType=x-scheme-handler/nhreader;',
+        'Terminal=false',
+        '',
+      ].join('\n')
+    );
+    const iconSrc = [
+      fromRoot('build', 'icons', 'linux', 'png', '256x256.png'),
+      fromRoot('build', 'icons', 'linux', 'png', '512x512.png'),
+      fromRoot('build', 'icons', 'linux', 'hicolor', '256x256', 'apps', 'nh-reader.png'),
+      fromRoot('build', 'icons', 'linux', 'hicolor', '512x512', 'apps', 'nh-reader.png'),
+    ].find((p) => exists(p));
+    if (!iconSrc) {
+      log.warn(SCOPE, 'skipping AppImage creation (no Linux icon found under build/icons/)');
+      return;
+    }
+    fs.copyFileSync(iconSrc, path.join(appDir, 'nh-reader.png'));
+    removePath(outPath);
+    execFileSync(tool, [appDir, outPath], {
+      stdio: 'inherit',
+      env: { ...process.env, APPIMAGE_EXTRACT_AND_RUN: '1', ARCH: 'x86_64' },
+    });
+    fs.chmodSync(outPath, 0o755);
   } finally {
     removePath(staging);
   }
@@ -491,7 +645,9 @@ async function main() {
   if (!DRY_RUN && !skipFuses) {
     await flipFuses(binaryPath, {
       version: FuseVersion.V1,
-      resetAdHocDarwinSignature: platform === 'mac',
+      // We ad-hoc sign ourselves afterwards (signMacAppAdHoc): the
+      // fuses deep re-sign fails on current macOS codesign.
+      resetAdHocDarwinSignature: false,
       [FuseV1Options.RunAsNode]: false,
       [FuseV1Options.EnableCookieEncryption]: true,
       [FuseV1Options.EnableNodeOptionsEnvironmentVariable]: false,
@@ -508,10 +664,12 @@ async function main() {
     });
   }
 
+  if (platform === 'mac' && !DRY_RUN) signMacAppAdHoc(path.join(outDir, `${productName}.app`));
   if (platform === 'mac') buildMacDmg({ outDir, productName, appVersion });
   if (platform === 'linux') {
     buildLinuxTarball({ outDir, appVersion });
     buildLinuxDeb({ outDir, productName, appVersion });
+    await buildLinuxAppImage({ outDir, productName, appVersion });
   }
 
   log.ok(SCOPE, `packaged app written to ${outDirRel}/`);
