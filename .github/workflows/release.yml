@@ -71,15 +71,25 @@ jobs:
               CONCL=$(echo "$MATCH" | jq -r '.conclusion // empty')
               echo "tag CI run $RUN_ID status=$STATUS conclusion=$CONCL (poll $i)"
               if [ "$STATUS" = "completed" ]; then
-                # Reuse when Windows + Linux packaged artifacts exist,
-                # even if the run concluded failure: a macOS leg that
-                # never acquired a runner (capacity) must not block
-                # publishing — the release ships without a DMG and
-                # notes say so (see publish job). Genuine Windows/
-                # Linux failures leave artifacts missing -> fallback.
+                # Reuse when Windows + Linux packaged artifacts exist
+                # AND the macOS leg either succeeded or never started
+                # (zero steps = runner never acquired in time — a
+                # capacity skip, not a failure). A macOS job that ran
+                # steps and failed is a genuine failure: do not reuse
+                # partial artifacts; fall back (and ultimately trip).
                 HAS_WIN=$(gh api "repos/${{ github.repository }}/actions/runs/$RUN_ID/artifacts" --jq '[.artifacts[].name | select(. == "packaged-windows-latest")] | length')
                 HAS_LINUX=$(gh api "repos/${{ github.repository }}/actions/runs/$RUN_ID/artifacts" --jq '[.artifacts[].name | select(. == "packaged-ubuntu-latest")] | length')
-                if [ "${HAS_WIN:-0}" -gt 0 ] && [ "${HAS_LINUX:-0}" -gt 0 ]; then FOUND=true; echo "packaged artifacts present (win=$HAS_WIN linux=$HAS_LINUX; macOS may be missing on runner-capacity failure)"; fi
+                MAC_INFO=$(gh api "repos/${{ github.repository }}/actions/runs/$RUN_ID/jobs?per_page=100" --jq '[.jobs[] | select(.name | ascii_downcase | contains("macos"))][0] | "\(.conclusion // "none") \([.steps // [] | length])"' 2>/dev/null || echo "")
+                MAC_CONCL=$(echo "$MAC_INFO" | awk '{print $1}')
+                MAC_STEPS=$(echo "$MAC_INFO" | awk '{print $2}')
+                echo "mac leg: conclusion=$MAC_CONCL steps=$MAC_STEPS (win=$HAS_WIN linux=$HAS_LINUX)"
+                if [ "${HAS_WIN:-0}" -gt 0 ] && [ "${HAS_LINUX:-0}" -gt 0 ]; then
+                  if [ "$MAC_CONCL" = "success" ] || [ "${MAC_STEPS:-0}" -eq 0 ]; then
+                    FOUND=true; echo "reusing packaged artifacts (macOS $MAC_CONCL with $MAC_STEPS steps — runner-capacity skip if not success)"
+                  else
+                    echo "macOS leg genuinely failed (ran $MAC_STEPS steps) — not reusing partial artifacts"
+                  fi
+                fi
                 break
               fi
             fi
@@ -395,6 +405,32 @@ jobs:
             } >> .release-notes.md
             echo "macOS artifact missing — appended runner-capacity note to release notes."
           fi
+
+      # Exemption rule: a runner that never came online (mac leg with
+      # zero steps) skips publishing without macOS; a mac leg that
+      # ran and failed is a genuine failure and trips here.
+      - name: Fail publish on genuine macOS failure (runner-skip only exempt)
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+          PROBE_FOUND: ${{ needs.probe.outputs.found }}
+          PROBE_RUN_ID: ${{ needs.probe.outputs.run_id }}
+        run: |
+          set -uo pipefail
+          if find artifacts -name '*.dmg' -print -quit | grep -q .; then
+            echo "macOS DMG present — nothing to exempt."
+            exit 0
+          fi
+          if [ "$PROBE_FOUND" = "true" ]; then SRC_RUN="$PROBE_RUN_ID"; else SRC_RUN="${{ github.run_id }}"; fi
+          MAC_INFO=$(gh api "repos/${{ github.repository }}/actions/runs/$SRC_RUN/jobs?per_page=100" --jq '[.jobs[] | select(.name | ascii_downcase | contains("macos"))][0] | "\(.conclusion // "none") \([.steps // [] | length])"' 2>/dev/null || echo "")
+          MAC_CONCL=$(echo "$MAC_INFO" | awk '{print $1}')
+          MAC_STEPS=$(echo "$MAC_INFO" | awk '{print $2}')
+          echo "no DMG; mac leg in source run $SRC_RUN: conclusion=$MAC_CONCL steps=$MAC_STEPS"
+          if [ "${MAC_STEPS:-0}" -eq 0 ]; then
+            echo "Runner never acquired — capacity skip; publishing without macOS (manual-build note appended)."
+            exit 0
+          fi
+          echo "::error::macOS leg ran $MAC_STEPS steps and failed — genuine failure, blocking publish."
+          exit 1
 
       - name: Publish GitHub Release
         env:
