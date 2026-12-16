@@ -439,6 +439,44 @@ async function buildLinuxAppImage({ outDir, productName, appVersion }) {
       '#!/bin/sh\nexec "$APPDIR/usr/nh-reader" "$@"\n'
     );
     fs.chmodSync(path.join(appDir, 'AppRun'), 0o755);
+    // AppStream upstream metainfo (software-center metadata): appimagetool
+    // warns when absent; centers (GNOME Software/KDE Discover/AppImageHub)
+    // render name/summary/description/screenshots/releases from it.
+    const metainfoDir = path.join(appDir, 'usr', 'share', 'metainfo');
+    fs.mkdirSync(metainfoDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(appDir, 'usr', 'share', 'metainfo', 'com.helixorigin.nh-reader.metainfo.xml'),
+      [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<component type="desktop-application">',
+        '  <id>com.helixorigin.nh-reader</id>',
+        `  <name>${productName}</name>`,
+        '  <summary>Clean desktop doujin reader for nhentai.net</summary>',
+        '  <description>',
+        '    <p>NH Reader is a local-first desktop doujin reader: hard-filtering catalog browser, account sync, and an offline CBZ library, with single/double/webtoon reading modes.</p>',
+        '    <ul>',
+        '      <li>Two-layer hard filtering with account blacklist sync</li>',
+        '      <li>Downloads (CBZ or folder) that read back fully offline</li>',
+        '      <li>Local favourites, collections, and history with resume-at-page</li>',
+        '    </ul>',
+        '  </description>',
+        '  <metadata_license>CC0-1.0</metadata_license>',
+        '  <project_license>MIT</project_license>',
+        '  <developer id="com.helixorigin"><name>HELIX Origin</name></developer>',
+        '  <launchable type="desktop-id">nh-reader.desktop</launchable>',
+        '  <provides><binary>nh-reader</binary></provides>',
+        '  <categories><category>Network</category><category>Office</category></categories>',
+        '  <url type="homepage">https://nh-reader.helix-origin.club/</url>',
+        '  <url type="bugtracker">https://github.com/HELIX-Origin-Dev/nh-reader/issues</url>',
+        '  <screenshots>',
+        '    <screenshot type="default"><image>https://raw.githubusercontent.com/HELIX-Origin-Dev/nh-reader/main/.github/branding/social/github-social-preview-1280x640-dark.png</image></screenshot>',
+        '  </screenshots>',
+        `  <releases><release version="${appVersion}" date="${new Date().toISOString().slice(0, 10)}"><description><p>Current release.</p></description></release></releases>`,
+        '  <content_rating type="oars-1.1"><content_attribute id="sexual">intense</content_attribute></content_rating>',
+        '</component>',
+        '',
+      ].join('\n')
+    );
     fs.writeFileSync(
       path.join(appDir, 'nh-reader.desktop'),
       [
