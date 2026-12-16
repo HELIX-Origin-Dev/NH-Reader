@@ -164,14 +164,16 @@ jobs:
       - name: Generate SHA256SUMS.txt
         run: |
           cd artifacts
-          sha256sum * > SHA256SUMS.txt
+          find . -type f -exec sha256sum {} + > SHA256SUMS.txt
+          cat SHA256SUMS.txt
 
       - name: Draft GitHub Release
         env:
           GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
         run: |
           TAG="${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}"
-          gh release create "$TAG" artifacts/* \
+          mapfile -d '' files < <(find artifacts -type f ! -name 'SHA256SUMS.txt' -print0 | sort -z)
+          gh release create "$TAG" "${files[@]}" artifacts/SHA256SUMS.txt \
             --repo "${{ github.repository }}" \
             --draft \
             --title "NH Reader $TAG" \
