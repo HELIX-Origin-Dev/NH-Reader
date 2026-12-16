@@ -273,6 +273,11 @@ jobs:
             -e 's/^### Removed/### 🗑 Removed/' \
             -e 's/^### Breaking changes/### ⚠️ Breaking changes/' \
             "$SECTION" > .release-section-rendered.md
+          # Unwrap hard-wrapped list continuations (changelog source is
+          # wrapped for readability; notes must reflow with the window
+          # instead of locking to the source column width).
+          awk 'NR>1 && /^  \S/ && prev != "" && prev !~ /^#/ { printf " %s", substr($0, 3); next } { if (NR>1) print ""; printf "%s", $0 } { prev = $0 } END { print "" }' .release-section-rendered.md > .release-section-unwrapped.md
+          mv .release-section-unwrapped.md .release-section-rendered.md
           SUMMARY=$(awk '/^### /{exit} /^- /{exit} NF{print}' .release-section-rendered.md | head -3 | tr '\n' ' ' | sed 's/  */ /g; s/^ //; s/ $//')
           {
             echo "# 🎉 NH Reader $TAG"
