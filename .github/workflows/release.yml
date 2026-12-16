@@ -83,7 +83,7 @@ jobs:
                 ART_NAMES=$(gh api "repos/${{ github.repository }}/actions/runs/$RUN_ID/artifacts" --jq '.artifacts[].name' 2>/dev/null || echo "")
                 JOBS_JSON=$(gh api "repos/${{ github.repository }}/actions/runs/$RUN_ID/jobs?per_page=100" 2>/dev/null || echo "")
                 PRESENT=0; GENUINE_FAIL=0
-                for spec in "windows:packaged-windows-latest:windows" "linux:packaged-ubuntu-latest:ubuntu|linux" "macos:packaged-macos-latest:macos"; do
+                for spec in "windows:packaged-windows-latest:windows" "linux:packaged-ubuntu-latest:ubuntu|linux"; do
                   PLAT=$(echo "$spec" | cut -d: -f1); ART=$(echo "$spec" | cut -d: -f2); PAT=$(echo "$spec" | cut -d: -f3-)
                   HAS=$(echo "$ART_NAMES" | grep -c "^${ART}$" || true)
                   INFO=$(echo "$JOBS_JSON" | jq -r --arg pat "$PAT" '[.jobs[] | select(.name | ascii_downcase | test($pat))][0] | "\(.conclusion // "none") \([.steps // [] | length])"' 2>/dev/null || echo "")
@@ -113,18 +113,18 @@ jobs:
     continue-on-error: true
     strategy:
       fail-fast: false
-      # Windows exe installer (NSIS) + macOS DMG + Linux deb/AppImage/
-      # tarball, each built on its native runner (the packager refuses
-      # cross-packaging). Fallback only: normally the tag-push CI run
-      # already packaged this commit and publish reuses its artifacts.
+      # Windows exe installer (NSIS) + Linux deb/AppImage/tarball,
+      # each built on its native runner (the packager refuses
+      # cross-packaging). No macOS leg: prepackaged macOS builds
+      # were dropped (hosted macOS runners proved unreliable) —
+      # macOS is source-build only, on the user's own machine.
+      # Fallback only: normally the tag-push CI run already packaged
+      # this commit and publish reuses its artifacts.
       matrix:
         include:
           - label: Windows
             os: windows-latest
             cmd: node scripts/build/all.mjs --target=win
-          - label: macOS
-            os: macos-latest
-            cmd: node scripts/build/all.mjs --target=mac
           - label: Linux
             os: ubuntu-latest
             cmd: node scripts/build/all.mjs --target=linux
@@ -375,7 +375,7 @@ jobs:
             echo "| Audience | Action | Why |"
             echo "|---|---|---|"
             echo "| Existing Windows users | Install $TAG over your current version | Settings, library, and downloads are preserved unless you choose remove-all-files-and-data in the installer |"
-            echo "| macOS users | Download the .dmg for your Mac | Ad-hoc signed, not notarized — Gatekeeper may warn on first launch |"
+            echo "| macOS users | Build from source on your Mac (\`node scripts/build/all.mjs --target=mac\`) | No prepackaged DMG is published — macOS hosted runners proved unreliable |"
             echo "| Linux users | Download the .deb, .AppImage, or .tar.gz | Install with your package manager, run the AppImage anywhere, or extract the tarball |"
             echo ""
             echo "## ✅ Verification"
@@ -407,7 +407,6 @@ jobs:
             echo "The following platform runner(s) never came online during this release (capacity), so their artifacts are not attached. Build locally from source until a runner succeeds for a release — artifacts can be attached afterwards. Platforms that did build are unaffected:"
             echo ""
             find artifacts -name '*.exe' -print -quit | grep -q . || { echo "- Windows (.exe installer): \`node scripts/build/all.mjs --target=win\`"; MISSING=1; }
-            find artifacts -name '*.dmg' -print -quit | grep -q . || { echo "- macOS (.dmg): \`node scripts/build/all.mjs --target=mac\`"; MISSING=1; }
             find artifacts \( -name '*.deb' -o -name '*.AppImage' -o -name '*.tar.gz' \) -print -quit | grep -q . || { echo "- Linux (.deb/.AppImage/.tar.gz): \`node scripts/build/all.mjs --target=linux\`"; MISSING=1; }
             echo ""
           } > .missing-platforms.md
@@ -415,6 +414,14 @@ jobs:
             cat .missing-platforms.md >> .release-notes.md
             echo "missing-platform note appended to release notes."
           fi
+          # macOS is source-build only (no prepackaged DMG) — always noted.
+          {
+            echo ""
+            echo "## 🍎 macOS: build from source"
+            echo ""
+            echo "No prepackaged macOS build is published (macOS hosted runners proved unreliable). On a Mac, build the DMG locally from source: \`node scripts/build/all.mjs --target=mac\` (ad-hoc signed, not notarized — Gatekeeper may warn on first launch)."
+            echo ""
+          } >> .release-notes.md
 
       # Exemption rule (all runners): a leg whose runner never came
       # online (zero steps) skips publishing without that platform;
@@ -443,10 +450,8 @@ jobs:
             fi
           }
           WIN_PRESENT=$(find artifacts -name '*.exe' -print -quit | grep -q . && echo yes || echo no)
-          MAC_PRESENT=$(find artifacts -name '*.dmg' -print -quit | grep -q . && echo yes || echo no)
           LINUX_PRESENT=$(find artifacts \( -name '*.deb' -o -name '*.AppImage' -o -name '*.tar.gz' \) -print -quit | grep -q . && echo yes || echo no)
           check_platform "Windows" "windows" "$WIN_PRESENT"
-          check_platform "macOS" "macos" "$MAC_PRESENT"
           check_platform "Linux" "ubuntu|linux" "$LINUX_PRESENT"
           exit $FAIL
 
