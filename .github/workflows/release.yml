@@ -71,25 +71,29 @@ jobs:
               CONCL=$(echo "$MATCH" | jq -r '.conclusion // empty')
               echo "tag CI run $RUN_ID status=$STATUS conclusion=$CONCL (poll $i)"
               if [ "$STATUS" = "completed" ]; then
-                # Reuse when Windows + Linux packaged artifacts exist
-                # AND the macOS leg either succeeded or never started
-                # (zero steps = runner never acquired in time — a
-                # capacity skip, not a failure). A macOS job that ran
-                # steps and failed is a genuine failure: do not reuse
-                # partial artifacts; fall back (and ultimately trip).
-                HAS_WIN=$(gh api "repos/${{ github.repository }}/actions/runs/$RUN_ID/artifacts" --jq '[.artifacts[].name | select(. == "packaged-windows-latest")] | length')
-                HAS_LINUX=$(gh api "repos/${{ github.repository }}/actions/runs/$RUN_ID/artifacts" --jq '[.artifacts[].name | select(. == "packaged-ubuntu-latest")] | length')
-                MAC_INFO=$(gh api "repos/${{ github.repository }}/actions/runs/$RUN_ID/jobs?per_page=100" --jq '[.jobs[] | select(.name | ascii_downcase | contains("macos"))][0] | "\(.conclusion // "none") \([.steps // [] | length])"' 2>/dev/null || echo "")
-                MAC_CONCL=$(echo "$MAC_INFO" | awk '{print $1}')
-                MAC_STEPS=$(echo "$MAC_INFO" | awk '{print $2}')
-                echo "mac leg: conclusion=$MAC_CONCL steps=$MAC_STEPS (win=$HAS_WIN linux=$HAS_LINUX)"
-                if [ "${HAS_WIN:-0}" -gt 0 ] && [ "${HAS_LINUX:-0}" -gt 0 ]; then
-                  if [ "$MAC_CONCL" = "success" ] || [ "${MAC_STEPS:-0}" -eq 0 ]; then
-                    FOUND=true; echo "reusing packaged artifacts (macOS $MAC_CONCL with $MAC_STEPS steps — runner-capacity skip if not success)"
-                  else
-                    echo "macOS leg genuinely failed (ran $MAC_STEPS steps) — not reusing partial artifacts"
-                  fi
-                fi
+                # Partial-reuse rule (all runners): a platform whose
+                # packaged artifact exists is reused; a platform whose
+                # job never started (zero steps = runner never
+                # acquired in time while others succeeded) is a
+                # capacity skip — publish proceeds without it, notes
+                # say manual build until a rescheduled run succeeds.
+                # A job that ran steps and failed is a genuine
+                # failure: no partial reuse (fallback, where the
+                # publish guard re-trips genuine failures).
+                ART_NAMES=$(gh api "repos/${{ github.repository }}/actions/runs/$RUN_ID/artifacts" --jq '.artifacts[].name' 2>/dev/null || echo "")
+                JOBS_JSON=$(gh api "repos/${{ github.repository }}/actions/runs/$RUN_ID/jobs?per_page=100" 2>/dev/null || echo "")
+                PRESENT=0; GENUINE_FAIL=0
+                for spec in "windows:packaged-windows-latest:windows" "linux:packaged-ubuntu-latest:ubuntu|linux" "macos:packaged-macos-latest:macos"; do
+                  PLAT=$(echo "$spec" | cut -d: -f1); ART=$(echo "$spec" | cut -d: -f2); PAT=$(echo "$spec" | cut -d: -f3-)
+                  HAS=$(echo "$ART_NAMES" | grep -c "^${ART}$" || true)
+                  INFO=$(echo "$JOBS_JSON" | jq -r --arg pat "$PAT" '[.jobs[] | select(.name | ascii_downcase | test($pat))][0] | "\(.conclusion // "none") \([.steps // [] | length])"' 2>/dev/null || echo "")
+                  CONCL=$(echo "$INFO" | awk '{print $1}'); STEPS=$(echo "$INFO" | awk '{print $2}')
+                  echo "platform $PLAT: artifact=$HAS conclusion=$CONCL steps=$STEPS"
+                  if [ "${HAS:-0}" -gt 0 ]; then PRESENT=$((PRESENT+1));
+                  elif [ "${STEPS:-0}" -eq 0 ]; then echo "platform $PLAT: runner never acquired — capacity skip";
+                  else GENUINE_FAIL=1; echo "platform $PLAT: genuinely failed — blocking partial reuse"; fi
+                done
+                if [ "$GENUINE_FAIL" -eq 0 ] && [ "$PRESENT" -gt 0 ]; then FOUND=true; echo "reusing packaged artifacts for $PRESENT platform(s)"; fi
                 break
               fi
             fi
@@ -102,11 +106,11 @@ jobs:
     needs: probe
     if: needs.probe.outputs.found != 'true'
     runs-on: ${{ matrix.os }}
-    # macOS runner-capacity failures (job never acquires a runner)
-    # must not block publishing the other platforms: the release
-    # ships without a DMG and the notes say macOS needs a manual
-    # build until a macOS runner succeeds for a release.
-    continue-on-error: ${{ matrix.label == 'macOS' }}
+    # Runner-capacity failures (a job never acquires a runner) must
+    # not block publishing the platforms that did build: the publish
+    # guard distinguishes never-started legs (skip + manual-build
+    # note) from genuine failures (trip), for every platform.
+    continue-on-error: true
     strategy:
       fail-fast: false
       # Windows exe installer (NSIS) + macOS DMG + Linux deb/AppImage/
@@ -393,44 +397,58 @@ jobs:
           } > .release-notes.md
           cat .release-notes.md
 
-      - name: Note missing macOS build (runner capacity skip)
+      - name: Note missing platform builds (runner capacity skips)
         run: |
-          if ! find artifacts -name '*.dmg' -print -quit | grep -q .; then
-            {
-              echo ""
-              echo "## 🍎 macOS build not included in this release"
-              echo ""
-              echo "No macOS runner completed this release (runner capacity), so no .dmg is attached. Build DMG locally from source — \`node scripts/build/all.mjs --target=mac\` — until a macOS runner succeeds for a release (the .dmg can be attached afterwards). Windows and Linux artifacts are unaffected."
-              echo ""
-            } >> .release-notes.md
-            echo "macOS artifact missing — appended runner-capacity note to release notes."
+          MISSING=0
+          {
+            echo ""
+            echo "## ⚠️ Some platform builds not included in this release"
+            echo ""
+            echo "The following platform runner(s) never came online during this release (capacity), so their artifacts are not attached. Build locally from source until a runner succeeds for a release — artifacts can be attached afterwards. Platforms that did build are unaffected:"
+            echo ""
+            find artifacts -name '*.exe' -print -quit | grep -q . || { echo "- Windows (.exe installer): \`node scripts/build/all.mjs --target=win\`"; MISSING=1; }
+            find artifacts -name '*.dmg' -print -quit | grep -q . || { echo "- macOS (.dmg): \`node scripts/build/all.mjs --target=mac\`"; MISSING=1; }
+            find artifacts \( -name '*.deb' -o -name '*.AppImage' -o -name '*.tar.gz' \) -print -quit | grep -q . || { echo "- Linux (.deb/.AppImage/.tar.gz): \`node scripts/build/all.mjs --target=linux\`"; MISSING=1; }
+            echo ""
+          } > .missing-platforms.md
+          if [ "$MISSING" -eq 1 ]; then
+            cat .missing-platforms.md >> .release-notes.md
+            echo "missing-platform note appended to release notes."
           fi
 
-      # Exemption rule: a runner that never came online (mac leg with
-      # zero steps) skips publishing without macOS; a mac leg that
-      # ran and failed is a genuine failure and trips here.
-      - name: Fail publish on genuine macOS failure (runner-skip only exempt)
+      # Exemption rule (all runners): a leg whose runner never came
+      # online (zero steps) skips publishing without that platform;
+      # a leg that ran and failed is a genuine failure and trips here.
+      - name: Fail publish on genuine platform failures (runner-skip only exempt)
         env:
           GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
           PROBE_FOUND: ${{ needs.probe.outputs.found }}
           PROBE_RUN_ID: ${{ needs.probe.outputs.run_id }}
         run: |
           set -uo pipefail
-          if find artifacts -name '*.dmg' -print -quit | grep -q .; then
-            echo "macOS DMG present — nothing to exempt."
-            exit 0
-          fi
           if [ "$PROBE_FOUND" = "true" ]; then SRC_RUN="$PROBE_RUN_ID"; else SRC_RUN="${{ github.run_id }}"; fi
-          MAC_INFO=$(gh api "repos/${{ github.repository }}/actions/runs/$SRC_RUN/jobs?per_page=100" --jq '[.jobs[] | select(.name | ascii_downcase | contains("macos"))][0] | "\(.conclusion // "none") \([.steps // [] | length])"' 2>/dev/null || echo "")
-          MAC_CONCL=$(echo "$MAC_INFO" | awk '{print $1}')
-          MAC_STEPS=$(echo "$MAC_INFO" | awk '{print $2}')
-          echo "no DMG; mac leg in source run $SRC_RUN: conclusion=$MAC_CONCL steps=$MAC_STEPS"
-          if [ "${MAC_STEPS:-0}" -eq 0 ]; then
-            echo "Runner never acquired — capacity skip; publishing without macOS (manual-build note appended)."
-            exit 0
-          fi
-          echo "::error::macOS leg ran $MAC_STEPS steps and failed — genuine failure, blocking publish."
-          exit 1
+          JOBS_JSON=$(gh api "repos/${{ github.repository }}/actions/runs/$SRC_RUN/jobs?per_page=100" 2>/dev/null || echo "")
+          FAIL=0
+          check_platform() {
+            label="$1"; pat="$2"; present="$3"
+            if [ "$present" = "yes" ]; then echo "$label present — ok."; return; fi
+            INFO=$(echo "$JOBS_JSON" | jq -r --arg pat "$pat" '[.jobs[] | select(.name | ascii_downcase | test($pat))][0] | "\(.conclusion // "none") \([.steps // [] | length])"' 2>/dev/null || echo "")
+            CONCL=$(echo "$INFO" | awk '{print $1}'); STEPS=$(echo "$INFO" | awk '{print $2}')
+            echo "$label missing; source leg conclusion=$CONCL steps=$STEPS"
+            if [ "${STEPS:-0}" -eq 0 ]; then
+              echo "$label runner never acquired — capacity skip; publishing without it (manual-build note appended)."
+            else
+              echo "::error::$label leg ran $STEPS steps and failed — genuine failure, blocking publish."
+              FAIL=1
+            fi
+          }
+          WIN_PRESENT=$(find artifacts -name '*.exe' -print -quit | grep -q . && echo yes || echo no)
+          MAC_PRESENT=$(find artifacts -name '*.dmg' -print -quit | grep -q . && echo yes || echo no)
+          LINUX_PRESENT=$(find artifacts \( -name '*.deb' -o -name '*.AppImage' -o -name '*.tar.gz' \) -print -quit | grep -q . && echo yes || echo no)
+          check_platform "Windows" "windows" "$WIN_PRESENT"
+          check_platform "macOS" "macos" "$MAC_PRESENT"
+          check_platform "Linux" "ubuntu|linux" "$LINUX_PRESENT"
+          exit $FAIL
 
       - name: Publish GitHub Release
         env:
