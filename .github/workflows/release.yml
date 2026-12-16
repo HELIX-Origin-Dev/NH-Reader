@@ -303,7 +303,7 @@ jobs:
             echo "| Audience | Action | Why |"
             echo "|---|---|---|"
             echo "| Existing Windows users | Install $TAG over your current version | Settings, library, and downloads are preserved unless you choose remove-all-files-and-data in the installer |"
-            echo "| macOS users | Download the .dmg for your Mac | Unsigned build — Gatekeeper may warn on first launch |"
+            echo "| macOS users | Download the .dmg for your Mac | Ad-hoc signed, not notarized — Gatekeeper may warn on first launch |"
             echo "| Linux users | Download the .deb, .AppImage, or .tar.gz | Install with your package manager, run the AppImage anywhere, or extract the tarball |"
             echo ""
             echo "## ✅ Verification"
