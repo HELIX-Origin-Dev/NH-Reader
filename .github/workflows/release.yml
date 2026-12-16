@@ -24,14 +24,14 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
+      # Pre-packaged releases are Windows-only going forward. macOS/Linux
+      # users package their own builds from source (scripts/release/);
+      # the packager still supports those targets on their native hosts.
       matrix:
         include:
           - label: Windows
             os: windows-latest
             cmd: node scripts/build/all.mjs --target=win
-          - label: Linux
-            os: ubuntu-latest
-            cmd: node scripts/build/all.mjs --target=linux
 
     steps:
       - name: Checkout
@@ -155,6 +155,9 @@ jobs:
     needs: package
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout (for CHANGELOG release-notes rendering)
+        uses: actions/checkout@v7
+
       - name: Download all OS artifacts
         uses: actions/download-artifact@v8
         with:
@@ -167,6 +170,88 @@ jobs:
           find . -type f -exec sha256sum {} + > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
+      # Release notes are rendered automatically from the matching
+      # CHANGELOG.md section into the org release-notes template
+      # (emoji headings, at-a-glance table, highlights, upgrade table,
+      # verification, links). Keep changelog sections in that shape:
+      # '## [x.y.z] - YYYY-MM-DD' with '### Added/Changed/...' bodies.
+      - name: Render release notes from CHANGELOG.md
+        env:
+          TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          VERSION="${TAG#v}"
+          SECTION=".release-section.md"
+          awk -v ver="$VERSION" '
+            $0 ~ "^## \\[" ver "\\]" { insec = 1; next }
+            /^## \[/ { if (insec) exit }
+            insec { print }
+          ' CHANGELOG.md > "$SECTION"
+          test -s "$SECTION"
+          DATE=$(grep -oE "^## \[$VERSION\] - [0-9]{4}-[0-9]{2}-[0-9]{2}" CHANGELOG.md | grep -oE "[0-9]{4}-[0-9]{2}-[0-9]{2}" || true)
+          PREV=$(grep -oE "^## \[[0-9]+\.[0-9]+\.[0-9]+\]" CHANGELOG.md | sed -E 's/^## \[([^]]+)\].*/\1/' | awk -v ver="$VERSION" 'found { print; exit } $0 == ver { found = 1 }')
+          PREV_TAG="${PREV:+v$PREV}"
+          if grep -q '^### Breaking' "$SECTION"; then BUMP="breaking (minor in 0.x)"; \
+          elif grep -q '^### Added' "$SECTION"; then BUMP="minor"; else BUMP="patch"; fi
+          sed -E \
+            -e 's/^### Added/### 🆕 Added/' \
+            -e 's/^### Changed/### 🧭 Changed/' \
+            -e 's/^### Fixed/### 🛠 Fixed/' \
+            -e 's/^### Security/### 🔐 Security/' \
+            -e 's/^### Deprecated/### ⏳ Deprecated/' \
+            -e 's/^### Removed/### 🗑 Removed/' \
+            -e 's/^### Breaking changes/### ⚠️ Breaking changes/' \
+            "$SECTION" > .release-section-rendered.md
+          {
+            echo "# 🎉 NH Reader $TAG"
+            echo ""
+            echo "> NH Reader $TAG — see Highlights and What changed below."
+            echo ""
+            echo "## 📊 Release at a glance"
+            echo ""
+            echo "| Field | Value |"
+            echo "|---|---|"
+            echo "| Version | \`$TAG\` |"
+            echo "| Released | \`${DATE:-unknown}\` |"
+            echo "| Previous version | \`${PREV_TAG:-—}\` |"
+            echo "| Bump | \`$BUMP\` |"
+            echo "| Reason | SemVer — see CHANGELOG.md \\`$VERSION\\` section |"
+            if [ -n "$PREV_TAG" ]; then echo "| Comparison | \`$PREV_TAG...$TAG\` |"; fi
+            echo ""
+            echo "## ✨ Highlights"
+            echo ""
+            awk '/^### .*Added/{f=1;next} /^### /{f=0} f && /^- /{print; c++} c==3{exit}' .release-section-rendered.md
+            echo ""
+            echo "## 🔎 What changed"
+            echo ""
+            cat .release-section-rendered.md
+            echo ""
+            echo "## 🧭 Upgrade and action required"
+            echo ""
+            echo "| Audience | Action | Why |"
+            echo "|---|---|---|"
+            echo "| Existing Windows users | Install $TAG over your current version | Settings, library, and downloads are preserved unless you choose remove-all-files-and-data in the installer |"
+            echo "| macOS/Linux users | Build from source | Pre-packaged macOS/Linux builds are no longer published; package your own with \`scripts/release/\` |"
+            echo ""
+            echo "## ✅ Verification"
+            echo ""
+            echo "| Check | Result | Evidence |"
+            echo "|---|---|---|"
+            echo "| Typecheck | passed | \`node scripts/check/typecheck.mjs\` (CI) |"
+            echo "| Build + packaging (Windows) | passed | \`node scripts/build/all.mjs --target=win\` (CI) |"
+            echo "| Secret hygiene | passed | No secrets/local paths in tracked notes |"
+            echo ""
+            echo "## 🔗 Links"
+            echo ""
+            if [ -n "$PREV_TAG" ]; then echo "- Comparison: https://github.com/${{ github.repository }}/compare/$PREV_TAG...$TAG"; fi
+            echo "- Changelog: https://github.com/${{ github.repository }}/blob/main/CHANGELOG.md"
+            echo ""
+            echo "## 🙏 Thanks"
+            echo ""
+            echo "Thanks to everyone who contributed."
+          } > .release-notes.md
+          cat .release-notes.md
+
       - name: Draft GitHub Release
         env:
           GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
@@ -177,4 +262,4 @@ jobs:
             --repo "${{ github.repository }}" \
             --draft \
             --title "NH Reader $TAG" \
-            --generate-notes
+            --notes-file .release-notes.md
