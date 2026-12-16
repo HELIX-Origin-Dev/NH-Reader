@@ -71,7 +71,7 @@ jobs:
             echo "::warning::PAT_TOKEN secret is not configured in this repo; skipping hub announcement dispatch (the scheduled hub announcer still covers releases)."
             exit 0
           fi
-          REPO="nh-reader"
+          REPO="${GITHUB_REPOSITORY##*/}"
           HUB="HELIX-Origin-Dev/HELIX-Origin-Dev.github.io"
           case "$EVENT_NAME" in
             release)
