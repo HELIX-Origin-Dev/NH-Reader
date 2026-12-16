@@ -19,19 +19,48 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Packaging happens once, in CI on push (lab electron profile uploads
+  # per-OS artifacts). The release reuses the successful CI run's
+  # artifacts for this exact commit when present — no second macOS
+  # runner queue at release time — and only builds when CI has none.
+  probe:
+    name: Find CI packaging artifacts
+    runs-on: ubuntu-latest
+    outputs:
+      found: ${{ steps.find.outputs.found }}
+      run_id: ${{ steps.find.outputs.run_id }}
+    steps:
+      - name: Locate successful CI run for this commit
+        id: find
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+        run: |
+          RUN_ID=$(gh run list -R "${{ github.repository }}" --workflow ci.yml --branch main --limit 30 --json databaseId,headSha,conclusion --jq "[.[] | select(.headSha == \"${{ github.sha }}\" and .conclusion == \"success\")][0].databaseId // empty")
+          if [ -n "$RUN_ID" ]; then echo "found=true" >> "$GITHUB_OUTPUT"; echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"; echo "CI packaging artifacts from run $RUN_ID — release will reuse them."; else echo "found=false" >> "$GITHUB_OUTPUT"; echo "No successful CI run for ${{ github.sha }} — falling back to building in this workflow."; fi
+
   package:
     name: Package (${{ matrix.label }})
+    needs: probe
+    if: needs.probe.outputs.found != 'true'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
-      # Pre-packaged releases are Windows-only going forward. macOS/Linux
-      # users package their own builds from source (scripts/release/);
-      # the packager still supports those targets on their native hosts.
+      # Windows exe installer (NSIS) + macOS DMG + Linux deb/AppImage/
+      # tarball, each built on its native runner (the packager refuses
+      # cross-packaging). Restored after local + Linux-VM packaging
+      # verification; this workflow is the packaging proof (CI does not
+      # package).
       matrix:
         include:
           - label: Windows
             os: windows-latest
             cmd: node scripts/build/all.mjs --target=win
+          - label: macOS
+            os: macos-latest
+            cmd: node scripts/build/all.mjs --target=mac
+          - label: Linux
+            os: ubuntu-latest
+            cmd: node scripts/build/all.mjs --target=linux
 
     steps:
       - name: Checkout
@@ -45,10 +74,43 @@ jobs:
           node-version: 26
           cache: npm
 
+      # Installed-dependencies cache: exact lockfile-keyed hit skips
+      # `npm ci` + Electron install entirely (including postinstalls).
+      # Exact key only — NO restore-keys: a partial restore from an
+      # older lockfile could pair stale postinstall outputs (Electron
+      # dist/path.txt, native prebuilds) with a newer manifest.
+      - name: Cache installed dependencies
+        id: node_modules_cache
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: ${{ runner.os }}-node-modules-${{ hashFiles('package-lock.json') }}
+
+      # Prepackaged Electron binary cache: @electron/get reuses the
+      # downloaded zip from electron_config_cache (read by
+      # electron/install.js), so `npm ci` and `install-electron` skip
+      # the ~110 MB download on cache hits (keyed by the lockfile,
+      # which pins the Electron version). Fallback for node_modules
+      # cache misses.
+      - name: Cache Electron binary download
+        if: steps.node_modules_cache.outputs.cache-hit != 'true'
+        uses: actions/cache@v4
+        with:
+          path: .electron-cache
+          key: ${{ runner.os }}-electron-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-electron-
+
       - name: Install dependencies
+        if: steps.node_modules_cache.outputs.cache-hit != 'true'
+        env:
+          electron_config_cache: ${{ github.workspace }}/.electron-cache
         run: npm ci
 
       - name: Install Electron binary
+        if: steps.node_modules_cache.outputs.cache-hit != 'true'
+        env:
+          electron_config_cache: ${{ github.workspace }}/.electron-cache
         run: npx install-electron
 
       - name: Verify TypeScript & Build
@@ -148,21 +210,30 @@ jobs:
             build/app/*.dmg
             build/app/*.deb
             build/app/*.tar.gz
+            build/app/*.AppImage
           if-no-files-found: ignore
 
   publish:
     name: Publish GitHub Release
-    needs: package
+    needs: [probe, package]
+    if: always() && (needs.probe.outputs.found == 'true' || needs.package.result == 'success')
     runs-on: ubuntu-latest
     steps:
       - name: Checkout (for CHANGELOG release-notes rendering)
         uses: actions/checkout@v7
 
       - name: Download all OS artifacts
+        if: needs.probe.outputs.found != 'true'
         uses: actions/download-artifact@v8
         with:
           path: artifacts
           merge-multiple: true
+
+      - name: Download CI packaging artifacts for this commit
+        if: needs.probe.outputs.found == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+        run: gh run download "${{ needs.probe.outputs.run_id }}" -R "${{ github.repository }}" -D artifacts
 
       - name: Generate SHA256SUMS.txt
         run: |
@@ -202,10 +273,15 @@ jobs:
             -e 's/^### Removed/### 🗑 Removed/' \
             -e 's/^### Breaking changes/### ⚠️ Breaking changes/' \
             "$SECTION" > .release-section-rendered.md
+          SUMMARY=$(awk '/^### /{exit} /^- /{exit} NF{print}' .release-section-rendered.md | head -3 | tr '\n' ' ' | sed 's/  */ /g; s/^ //; s/ $//')
           {
             echo "# 🎉 NH Reader $TAG"
             echo ""
-            echo "> NH Reader $TAG — see Highlights and What changed below."
+            if [ -n "$SUMMARY" ]; then
+              echo "> $SUMMARY"
+            else
+              echo "> NH Reader $TAG — see What changed below."
+            fi
             echo ""
             echo "## 📊 Release at a glance"
             echo ""
@@ -218,10 +294,6 @@ jobs:
             echo "| Reason | SemVer — see the CHANGELOG.md $VERSION section |"
             if [ -n "$PREV_TAG" ]; then echo "| Comparison | \`$PREV_TAG...$TAG\` |"; fi
             echo ""
-            echo "## ✨ Highlights"
-            echo ""
-            awk '/^### .*Added/{f=1;next} /^### /{f=0} f && /^- /{print; c++} c==3{exit}' .release-section-rendered.md
-            echo ""
             echo "## 🔎 What changed"
             echo ""
             cat .release-section-rendered.md
@@ -231,7 +303,8 @@ jobs:
             echo "| Audience | Action | Why |"
             echo "|---|---|---|"
             echo "| Existing Windows users | Install $TAG over your current version | Settings, library, and downloads are preserved unless you choose remove-all-files-and-data in the installer |"
-            echo "| macOS/Linux users | Build from source | Pre-packaged macOS/Linux builds are no longer published; package your own with \`scripts/release/\` |"
+            echo "| macOS users | Download the .dmg for your Mac | Unsigned build — Gatekeeper may warn on first launch |"
+            echo "| Linux users | Download the .deb, .AppImage, or .tar.gz | Install with your package manager, run the AppImage anywhere, or extract the tarball |"
             echo ""
             echo "## ✅ Verification"
             echo ""

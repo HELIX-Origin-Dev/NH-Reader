@@ -1,0 +1,29 @@
+# CI — thin trigger into the org test gate (helix-test-lab).
+# Profile `electron` = the native lanes this repo actually has:
+# install, global suite, typecheck, lint, build (--no-package) — on
+# Windows/macOS/Linux. No per-repo test suite exists by design (the
+# retired vitest suites are not migrated); the CDP smoke lane
+# (scripts/check/cdp-smoke.mjs) is local-only (needs a display). This
+# gate also packages (payload + Windows installer) and uploads per-OS
+# artifacts; the release workflow reuses them by SHA instead of
+# packaging a second time.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cross-platform:
+    uses: HELIX-Origin-Dev/helix-test-lab/.github/workflows/test-matrix.yml@main
+    with:
+      repository: HELIX-Origin-Dev/nh-reader
+      ref: ${{ github.sha }}
+      profile: electron
+      upload_artifacts: true
+    secrets: inherit
