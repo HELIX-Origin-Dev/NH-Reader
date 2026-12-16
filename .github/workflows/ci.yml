@@ -1,9 +1,14 @@
 # CI — thin trigger into the org test gate (helix-test-lab).
 # Branch/PR pushes run profile `electron` (validation only:
 # install, global suite, typecheck, lint) on windows/macos/linux.
-# Tag pushes (v*) run profile `electron-package` (the full gate
-# plus build + package + signed Windows installer) and upload the
-# per-OS artifacts; release.yml reuses them by SHA. Building or
+# Packaging never happens on a push trigger: when a v* tag is
+# pushed, release.yml dispatches THIS workflow with the tag as its
+# ref (`gh workflow run ci.yml --ref <tag>`), and that dispatch
+# (ref_type: tag) runs profile `electron-package` — the full gate
+# plus build + package + signed Windows installer — uploading the
+# per-OS artifacts release.yml then reuses by SHA. Dispatching
+# instead of racing a coincident tag trigger keeps ordering
+# deterministic and independent of push path filters. Building or
 # packaging on branch pushes would be pure waste — most pushes
 # never ship.
 #
@@ -13,14 +18,12 @@
 # three-OS gate bill for files nothing reads. No per-repo test
 # suite exists by design; the CDP smoke lane
 # (scripts/check/cdp-smoke.mjs) is local-only (needs a display).
-# Manual dispatch runs branch validation on demand; the lab's
-# test-matrix ad-hoc dispatch can select electron-package directly.
+# Manual dispatch on a branch runs validation; on a tag it packages.
 name: ci
 
 on:
   push:
     branches: [main]
-    tags: ['v*']
     paths:
       - 'src/**'
       - 'scripts/**'
@@ -62,7 +65,8 @@ jobs:
       profile: electron
     secrets: inherit
 
-  # Tag pushes (v*): full gate + build/package/installer, artifacts
+  # Dispatched with a tag ref (by release.yml on tag push, or
+  # manually): full gate + build/package/installer, artifacts
   # uploaded for release.yml to reuse by SHA.
   package-on-tag:
     if: ${{ github.ref_type == 'tag' }}

@@ -13,18 +13,20 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  # Packaging happens once, in CI on the tag push (ci.yml selects the
-  # lab electron-package profile for v* refs and uploads per-OS
-  # artifacts). The release reuses the successful tag-CI run's
-  # artifacts for this exact commit when present — no second macOS
-  # runner queue at release time — and only builds when CI has none.
-  # Branch-push CI never builds or packages (validation only).
+  # Packaging happens once, in CI dispatched by this workflow: the
+  # probe passes the release tag to ci.yml as its dispatch ref, the
+  # tag-ref dispatch runs the lab electron-package profile and
+  # uploads per-OS artifacts, and the probe waits for that run.
+  # The release reuses its artifacts for this exact commit — no
+  # second macOS runner queue — and only builds when CI produced
+  # none. Branch-push CI never builds or packages (validation only).
   probe:
     name: Find CI packaging artifacts
     runs-on: ubuntu-latest
@@ -33,19 +35,31 @@ jobs:
       found: ${{ steps.find.outputs.found }}
       run_id: ${{ steps.find.outputs.run_id }}
     steps:
+      - name: Dispatch packaging CI for this tag
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+          TAG_NAME: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+        run: |
+          # Pass the tag to CI explicitly: dispatch ci.yml with the
+          # tag as its ref. That dispatch (ref_type: tag) runs the
+          # packaging job (electron-package profile, uploads
+          # packaged-* artifacts) — no reliance on a coincident tag
+          # push trigger or its path filters. Non-fatal on failure:
+          # the poll below still finds any existing tag CI run, and
+          # the package job builds as fallback.
+          if gh workflow run ci.yml -R "${{ github.repository }}" --ref "$TAG_NAME"; then echo "dispatched ci.yml packaging for $TAG_NAME"; else echo "::warning::could not dispatch ci.yml for $TAG_NAME — polling for an existing tag CI run, else fallback build"; fi
+
       - name: Locate successful CI run for this commit
         id: find
         env:
           GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
           TAG_NAME: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
         run: |
-          # The tag push starts ci.yml (electron-package, uploads
-          # packaged-* artifacts) and this release workflow at the
-          # same moment, so poll for that run instead of racing it:
-          # match by SHA + tag branch, wait for completion, and only
-          # reuse when the run actually uploaded packaged artifacts.
-          # A same-SHA branch validation run has no artifacts and
-          # must never be mistaken for the packaging run.
+          # Poll for the dispatched tag CI run: match by SHA + tag
+          # branch, wait for completion, and only reuse when the run
+          # actually uploaded packaged artifacts. A same-SHA branch
+          # validation run has no artifacts and must never be
+          # mistaken for the packaging run.
           FOUND=false; RUN_ID=""
           for i in $(seq 1 90); do
             MATCH=$(gh run list -R "${{ github.repository }}" --workflow ci.yml --limit 30 --json databaseId,headSha,headBranch,status,conclusion --jq "[.[] | select(.headSha == \"${{ github.sha }}\" and .headBranch == \"$TAG_NAME\")][0] // empty")
