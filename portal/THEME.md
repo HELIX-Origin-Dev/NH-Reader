@@ -30,7 +30,7 @@ The installer reads `theme.json` (in this directory) and:
   overwritten — re-running the installer is how you take theme updates);
 - scaffolds **starter content** only where you have none yet
   (`_config.yml`, `_pages/index.md`, `_pages/docs.md` entry-layout
-  example, `_data/nav.yml`, `assets/js/config.js`, example
+  example, `_data/nav.yml`, example
   `custom/` hook + stylesheet, logo/favicon) — existing content is
   never touched unless you pass `--force`.
 
@@ -45,7 +45,6 @@ Useful flags: `--dry-run` (print the plan, change nothing), `--force`
 | `_pages/` | Your pages (Markdown + front matter) | Your content; delete the scaffold page when ready |
 | `_<collection>/` | Collection item folders you declare in `_config.yml` | Your items (the HELIX `_guides/` is example content) |
 | `_data/nav.yml` | Extra/anchor nav links | Your anchor links (pages add themselves via `nav_label`) |
-| `assets/js/config.js` | Fallback runtime defaults only (real config lives in `_config.yml`) | Rarely edited — change `_config.yml` instead |
 | `assets/img/` | Branding + per-repo icons/previews | Your logo, favicon, images |
 | `CNAME` | Custom domain | Your domain, or delete for `*.github.io` |
 
@@ -135,6 +134,18 @@ overrides of layouts/includes only when you need structural changes
 that survive theme updates. (Note: the shipped layouts hardcode the
 CSP meta, `og:image`, favicon paths, and font links — shadow a
 layout to change those.)
+
+## Branding kit
+
+`scripts/branding/` in this repo is the HELIX branding generator (also
+mirrored at the org workspace's `scripts/branding/`): spec-driven
+generation of complete per-project kits — logos, banners, social
+cards, and (for packaged Electron apps) DMG backgrounds and platform
+icon bundles, always in dark+light variants. The hub's project cards
+consume kit outputs via each repo's `.github/hub.json` image sources,
+converted to WebP at hub-build time. See the
+[Branding Kit guide](/docs/obsidian/branding-kit/) for usage, spec
+shape, and the `"dmg"` / `"iconBundles"` opt-ins.
 
 ## Versioning
 

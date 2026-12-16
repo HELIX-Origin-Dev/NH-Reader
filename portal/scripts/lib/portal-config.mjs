@@ -1,13 +1,13 @@
 // Shared site-config loader for the Node generator scripts.
 // Applies portal/_config.yml values (features + discussions host
-// config + identity) over the PORTAL_CONFIG defaults in
-// assets/js/config.js — the same merge the browser applies from the
-// build-generated site-config module (assets/js/site-config.js).
+// config + identity) into PORTAL_CONFIG (assets/js/site-config.js,
+// which starts empty — there are no defaults) — the same merge the
+// browser applies from the build-generated site-config module.
 // Keep the two merges in sync when adding config sections.
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { PORTAL_CONFIG } from '../../assets/js/config.js';
+import { PORTAL_CONFIG } from '../../assets/js/site-config.js';
 
 const require = createRequire(import.meta.url);
 const yaml = require('../../assets/js/vendor/js-yaml.min.js');

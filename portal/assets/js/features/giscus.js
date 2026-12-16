@@ -1,4 +1,4 @@
-import { PORTAL_CONFIG } from '../config.js';
+import { PORTAL_CONFIG } from '../site-config.js';
 import { getActiveTheme, giscusThemeFor } from '../theme.js';
 
 // Giscus comment box: retained ONLY as the GitHub sign-in + comment

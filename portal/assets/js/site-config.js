@@ -1,14 +1,17 @@
 /**
- * Runtime site configuration (`_config.yml`, just-the-docs style).
+ * Runtime site configuration (_config.yml, just-the-docs style).
  *
- * The values are extracted from `_config.yml` AT BUILD TIME by
+ * There are NO hub-side defaults: PORTAL_CONFIG starts empty and is
+ * hydrated solely from _config.yml — extracted AT BUILD TIME by
  * scripts/build-pages.mjs into the generated sibling module
- * `site-config.generated.js` (deployed alongside this file), so the
- * browser never fetches or parses YAML on the critical path. If the
- * generated module is absent (e.g. serving the raw source tree
- * without a build), the config.js defaults apply unchanged.
+ * site-config.generated.js (browser) and applied directly by the
+ * Node generators (scripts/lib/portal-config.mjs, same merge).
+ * A section absent from _config.yml is absent from PORTAL_CONFIG;
+ * consumers guard for that. Per-repo catalog values likewise come
+ * only from each repo .github/hub.json (authoritative), never
+ * from hub-side fallback entries.
  */
-import { PORTAL_CONFIG } from './config.js';
+export const PORTAL_CONFIG = {};
 
 let loadPromise = null;
 
@@ -132,7 +135,8 @@ export async function loadSiteConfig() {
       applyConfig(generated.SITE_CONFIG_OVERRIDES);
     } catch {
       // No build-time generated overrides (unbuilt source tree):
-      // config.js defaults already describe this site.
+      // PORTAL_CONFIG stays empty — there are no hub-side defaults;
+      // build the site so _config.yml values are generated in.
     }
     return PORTAL_CONFIG;
   })();

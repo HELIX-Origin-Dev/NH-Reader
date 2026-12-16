@@ -37,7 +37,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PORTAL_CONFIG } from '../assets/js/config.js';
+import { PORTAL_CONFIG } from '../assets/js/site-config.js';
 import { applySiteConfig } from './lib/portal-config.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));

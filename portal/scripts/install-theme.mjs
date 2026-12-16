@@ -90,7 +90,6 @@ Next steps:
   1. Edit _config.yml — it is your single configuration source
      (title/domain/org, features, discussions host, catalog
      curation) — search for YOUR-ORG / example.com placeholders.
-     assets/js/config.js holds only fallback defaults.
   2. Replace _pages/ (and collection folders) with your content.
   3. Replace assets/img/logo.svg + favicon.ico with your branding.
   4. Add a CNAME file with your domain (or delete it for *.github.io).

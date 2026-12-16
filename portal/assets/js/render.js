@@ -1,6 +1,20 @@
-import { LANGUAGE_COLORS, PORTAL_CONFIG } from './config.js';
+import { PORTAL_CONFIG } from './site-config.js';
 import { getClientOs, pickReleaseAsset } from './api.js';
 import DOMPurify from './vendor/purify.es.min.mjs';
+
+const LANGUAGE_COLORS = {
+  TypeScript: '#3178c6',
+  JavaScript: '#f1e05a',
+  SCSS: '#c6538c',
+  CSS: '#563d7c',
+  HTML: '#e34c26',
+  Java: '#b07219',
+  Kotlin: '#A97BFF',
+  Rust: '#dea584',
+  Python: '#3572A5',
+  Shell: '#89e051',
+  PowerShell: '#012456',
+};
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -429,7 +443,39 @@ export function renderRepoGrid(repos, onOpenRelease) {
     return;
   }
 
+  // Projects are organized into category sections (each repo's
+  // catalog category): full-width headings with counts, categories
+  // containing featured projects first, then alphabetical. Card
+  // order within a category preserves the caller's filtered/sorted
+  // order, and empty categories simply vanish under search/filter.
+  const groups = new Map();
   for (const repo of repos) {
+    const key = repo.category || 'Projects';
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(repo);
+  }
+  const orderedGroups = [...groups.entries()].sort((a, b) => {
+    const aFeatured = a[1].some((r) => r.featured) ? 0 : 1;
+    const bFeatured = b[1].some((r) => r.featured) ? 0 : 1;
+    if (aFeatured !== bFeatured) return aFeatured - bFeatured;
+    return a[0].localeCompare(b[0]);
+  });
+
+  for (const [category, items] of orderedGroups) {
+    // Each category is its own auto-fit sub-grid so cards adaptively
+    // fill the row (a one-project section stretches intentionally
+    // instead of leaving a ragged partial row in a shared grid).
+    const group = el('div', 'repo-group');
+    if (orderedGroups.length > 1) {
+      const heading = el('div', 'repo-group-heading');
+      heading.appendChild(el('h3', 'repo-group-title', category));
+      heading.appendChild(el('span', 'repo-group-count', `${items.length} project${items.length === 1 ? '' : 's'}`));
+      group.appendChild(heading);
+    }
+    const groupGrid = el('div', 'repo-group-grid');
+    group.appendChild(groupGrid);
+    grid.appendChild(group);
+    for (const repo of items) {
     const card = el('article', 'repo-card');
 
     const top = el('div', 'repo-card-top');
@@ -496,7 +542,8 @@ export function renderRepoGrid(repos, onOpenRelease) {
     }
     card.appendChild(actions);
 
-    grid.appendChild(card);
+    groupGrid.appendChild(card);
+    }
   }
 }
 

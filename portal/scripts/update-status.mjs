@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PORTAL_CONFIG } from '../assets/js/config.js';
+import { PORTAL_CONFIG } from '../assets/js/site-config.js';
 import { applySiteConfig } from './lib/portal-config.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -12,7 +12,7 @@ const OUT_FILE = path.join(ROOT, 'data', 'status.json');
 
 const TOKEN = process.env.GH_TOKEN || process.env.PAT_TOKEN || process.env.GITHUB_TOKEN || '';
 const API_BASE = 'https://api.github.com';
-const EXCLUDED = new Set(PORTAL_CONFIG.excludedRepos.map((r) => r.toLowerCase()));
+let EXCLUDED = new Set((PORTAL_CONFIG.excludedRepos || []).map((r) => String(r).toLowerCase()));
 
 async function fetchWithRetry(url, options = {}, attempts = 3) {
   let lastErr;
@@ -117,13 +117,35 @@ async function main() {
     if (!batch || batch.length < 100) break;
   }
 
+  // Per-repo .github/hub.json is authoritative: it can exclude a
+  // repo or override its card meta, and a repo with NO hub.json
+  // does not appear in the hub at all. Overlay before filtering
+  // (best-effort, never fatal: if the config fetch itself is
+  // unavailable the unfiltered-by-membership list is used).
+  let hubPresentSlugs = null;
+  try {
+    const { fetchHubRepoConfigs, applyHubConfigs } = await import('./lib/hub-repo-config.mjs');
+    const hubConfigs = await fetchHubRepoConfigs({ org, token: TOKEN });
+    if (hubConfigs.size) {
+      applyHubConfigs(PORTAL_CONFIG, hubConfigs);
+      EXCLUDED = new Set((PORTAL_CONFIG.excludedRepos || []).map((r) => String(r).toLowerCase()));
+      hubPresentSlugs = new Set([...hubConfigs.keys()].map((s) => String(s).toLowerCase()));
+    }
+  } catch (err) {
+    console.warn(`hub config overlay skipped (${err.message})`);
+  }
+
   const active = (rawRepos || []).filter(
-    (r) => !EXCLUDED.has(String(r.name).toLowerCase()) && !r.archived && !r.disabled
+    (r) =>
+      !EXCLUDED.has(String(r.name).toLowerCase()) &&
+      (!hubPresentSlugs || hubPresentSlugs.has(String(r.name).toLowerCase())) &&
+      !r.archived &&
+      !r.disabled
   );
 
   const repos = [];
   for (const repo of active) {
-    const meta = PORTAL_CONFIG.repoMeta[repo.name] || {};
+    const meta = (PORTAL_CONFIG.repoMeta || {})[repo.name] || {};
     let workflows = [];
     let latestRelease = null;
 
