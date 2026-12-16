@@ -237,6 +237,14 @@ function signMacAppAdHoc(appPath) {
   walk(appPath);
   items.sort((a, b) => b.split(path.sep).length - a.split(path.sep).length);
   for (const item of items) {
+    // Drop the stale upstream seal first: re-signing a framework whose
+    // sealed resources no longer match its contents fails with
+    // "unsealed contents present in the root directory".
+    try {
+      execFileSync('codesign', ['--remove-signature', item], { stdio: 'ignore' });
+    } catch {
+      // not signed / nothing to remove — signing below still applies
+    }
     execFileSync('codesign', ['--force', '--sign', '-', '--timestamp=none', item], { stdio: 'inherit' });
   }
   execFileSync(
@@ -551,7 +559,9 @@ async function main() {
       const templateResources = path.join(electronDist, 'Electron.app', 'Contents', 'Resources');
       fs.cpSync(templateResources, resourcesDir, { recursive: true });
       const templateFrameworks = path.join(electronDist, 'Electron.app', 'Contents', 'Frameworks');
-      fs.cpSync(templateFrameworks, path.join(contents, 'Frameworks'), { recursive: true });
+      // `cp -a` preserves the framework symlink layout (Versions/Current
+      // etc.) exactly; dereferenced copies break codesign sealing.
+      execFileSync('/bin/cp', ['-a', templateFrameworks, path.join(contents, 'Frameworks')], { stdio: 'inherit' });
       fs.copyFileSync(
         path.join(electronDist, 'Electron.app', 'Contents', 'MacOS', 'Electron'),
         binaryPath
