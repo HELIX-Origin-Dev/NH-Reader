@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-17
+
 ### Fixed
 
 - **Cross-OS rule:** bundled 7-Zip binary selection in the archive service now asks the platform adapter (`getPlatform().id`) instead of branching on `process.platform`, per the org standard that OS-specific behavior lives in `src/main/platform/` (caught by the helix-test-lab global gate).
