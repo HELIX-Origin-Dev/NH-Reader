@@ -301,20 +301,23 @@ if (!app.requestSingleInstanceLock()) {
       (progress) => broadcastEvent(IpcEvent.downloadProgress, progress)
     );
 
-    // Restore the signed-in session from the vault: the (async) vault load
-    // must finish first, then the profile (and therefore
-    // `isAuthenticated`) needs a fetch. Background-only — browsing works
-    // anonymously meanwhile, and a failure simply leaves the app signed out.
-    await auth.init();
-    if (auth.getAuthorizationHeader()) {
-      void (async () => {
+    // Restore the signed-in session from the vault in the background:
+    // the (async) vault load must finish before the profile (and
+    // therefore `isAuthenticated`) fetch, but neither blocks the
+    // window — browsing works anonymously meanwhile, authChanged
+    // broadcasts the restored state when it lands, and a failure
+    // simply leaves the app signed out. (LZ startup pattern: only
+    // the store load stays on the critical path to first paint.)
+    void (async () => {
+      await auth.init();
+      if (auth.getAuthorizationHeader()) {
         const user = await client.getCurrentUser();
         if (user) {
           auth.setUserProfile(user);
           await client.getAccountBlacklistIds();
         }
-      })();
-    }
+      }
+    })();
 
     registerIpcHandlers({ store, auth, client, downloads, adShield });
 
