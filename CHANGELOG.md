@@ -18,6 +18,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Minimal titlebar (org standard §6):** the titlebar no longer carries a search form or status pills (SFW blur, queue, blacklist count, AdShield, account). Search (including pasted nhentai URLs and `#code` jumps) lives on the Browse destination; toggles and account live in Settings; the queue drawer opens from Library → Downloads. Only the transient Cloudflare warning surfaces in the titlebar now.
 - **Modern-XP visual alignment (org standard):** primary buttons adopt the installer's gradient + deep-border + inset-bevel treatment (new `$color-accent-deep` token); the Setup wizard gains the sidebar/content bevel separator, 44px topbar row, and standard 38×28px captions.
 - **Release asset filenames are version-free:** Linux tarball/AppImage/deb (and macOS DMG) no longer embed the version in their filenames — like the Setup exe, the version lives in the tag and release title (internal package metadata still carries it).
+- **All-arch releases:** packaging now produces arm64 assets alongside x64 on Windows and Linux (arm64 7-Zip pins where bundled; aarch64 AppImage tooling; `-arm64` Setup suffix on Windows).
 
 ## [0.5.0] - 2026-12-16
 
