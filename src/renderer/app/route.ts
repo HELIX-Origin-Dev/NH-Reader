@@ -19,21 +19,18 @@ export type BrowseView =
   | { kind: 'search'; query: string; sort: NhSortOrder; page: number }
   | { kind: 'tag'; tagId: number; sort: NhSortOrder; page: number };
 
-/** Library tabs addressable from the shell's sectioned navigation. */
-export type LibraryTab = 'favourites' | 'account' | 'history' | 'collections' | 'downloads';
+/** Library tabs addressable from the shell's sectioned navigation.
+ *  Downloads graduated to its own destination page (route below);
+ *  the legacy `?tab=downloads` hash still parses to it. */
+export type LibraryTab = 'favourites' | 'account' | 'history' | 'collections';
 
-const LIBRARY_TABS: readonly LibraryTab[] = [
-  'favourites',
-  'account',
-  'history',
-  'collections',
-  'downloads',
-];
+const LIBRARY_TABS: readonly LibraryTab[] = ['favourites', 'account', 'history', 'collections'];
 
 export type Route =
   | { name: 'dashboard' }
   | { name: 'discover'; page?: number }
   | { name: 'library'; tab?: LibraryTab }
+  | { name: 'downloads' }
   | { name: 'browse'; view: BrowseView }
   | { name: 'gallery'; galleryId: number }
   | { name: 'reader'; galleryId: number; page: number; offline: boolean }
@@ -86,9 +83,13 @@ export function parseRoute(hash: string): Route {
 
     case 'library': {
       const tabParam = query.get('tab');
+      if (tabParam === 'downloads') return { name: 'downloads' };
       const tab = LIBRARY_TABS.includes(tabParam as LibraryTab) ? (tabParam as LibraryTab) : undefined;
       return tab ? { name: 'library', tab } : LIBRARY_ROUTE;
     }
+
+    case 'downloads':
+      return { name: 'downloads' };
 
     case 'settings':
       // Filters live in a child window managed from Settings; the
@@ -155,6 +156,8 @@ export function routeToHash(route: Route): string {
       return route.page && route.page > 1 ? `#/discover?page=${route.page}` : '#/discover';
     case 'library':
       return route.tab ? `#/library?tab=${route.tab}` : '#/library';
+    case 'downloads':
+      return '#/downloads';
     case 'settings':
       return route.openFilters ? '#/settings?filters=1' : '#/settings';
     case 'gallery':
@@ -213,7 +216,7 @@ export function surfaceKey(route: Route): string {
  */
 export function navSectionFor(
   route: Route
-): 'dashboard' | 'discover' | 'library' | 'browse' | 'settings' {
+): 'dashboard' | 'discover' | 'library' | 'downloads' | 'browse' | 'settings' {
   switch (route.name) {
     case 'dashboard':
       return 'dashboard';
@@ -221,6 +224,8 @@ export function navSectionFor(
       return 'discover';
     case 'library':
       return 'library';
+    case 'downloads':
+      return 'downloads';
     case 'settings':
       return 'settings';
     default:

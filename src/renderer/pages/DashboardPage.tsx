@@ -228,7 +228,7 @@ export function DashboardPage({ settings }: DashboardPageProps) {
         <button
           type="button"
           className={styles.statCard}
-          onClick={() => navigate({ name: 'library', tab: 'downloads' })}
+          onClick={() => navigate({ name: 'downloads' })}
         >
           <span className={styles.statIcon} aria-hidden="true"><Download size={18} /></span>
           <span className={styles.statBody}>
@@ -313,7 +313,7 @@ export function DashboardPage({ settings }: DashboardPageProps) {
             <button
               type="button"
               className={styles.linkButton}
-              onClick={() => navigate({ name: 'library', tab: 'downloads' })}
+              onClick={() => navigate({ name: 'downloads' })}
             >
               {t('library.tab.downloads')} <ArrowRight size={14} aria-hidden="true" />
             </button>
@@ -327,7 +327,7 @@ export function DashboardPage({ settings }: DashboardPageProps) {
                     key={d.galleryId}
                     type="button"
                     className={styles.row}
-                    onClick={() => navigate({ name: 'library', tab: 'downloads' })}
+                    onClick={() => navigate({ name: 'downloads' })}
                   >
                     <span className={styles.thumbFallback} aria-hidden="true"><Download size={20} /></span>
                     <span className={styles.rowMeta}>

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { ArrowLeft, Compass, LayoutGrid, Library, Search, Settings } from 'lucide-react';
+import { ArrowLeft, Compass, Download, LayoutGrid, Library, Search, Settings } from 'lucide-react';
 import styles from './App.module.scss';
 import type { AppInfo, AppSettings, AuthState, LibraryState } from '@shared/types';
 import { isSupportedLocale } from '@shared/types';
@@ -19,6 +19,7 @@ import { DashboardPage } from './pages/DashboardPage';
 import { DiscoverPage } from './pages/DiscoverPage';
 import { GalleryPage } from './pages/GalleryPage';
 import { LibraryPage } from './pages/LibraryPage';
+import { DownloadsPage } from './pages/DownloadsPage';
 import { ReaderPage } from './pages/ReaderPage';
 import { SettingsPage } from './pages/SettingsPage';
 
@@ -307,9 +308,8 @@ function Shell({
     <>
       {route.name === 'dashboard' ? <DashboardPage settings={settings} /> : null}
       {route.name === 'discover' ? <DiscoverPage settings={settings} /> : null}
-      {route.name === 'library' ? (
-        <LibraryPage settings={settings} tab={route.tab} onOpenQueue={() => setQueueOpen(true)} />
-      ) : null}
+      {route.name === 'library' ? <LibraryPage settings={settings} tab={route.tab} /> : null}
+      {route.name === 'downloads' ? <DownloadsPage onOpenQueue={() => setQueueOpen(true)} /> : null}
       {route.name === 'browse' ? <BrowsePage view={route.view} settings={settings} /> : null}
       {route.name === 'gallery' ? <GalleryPage galleryId={route.galleryId} settings={settings} /> : null}
       {route.name === 'reader' ? (
@@ -386,16 +386,21 @@ function Shell({
       onClick: () => navigate({ name: 'browse', view: { kind: 'search', query: '', sort: 'date', page: 1 } }),
     },
     {
-      // One Library destination: favourites, account favourites,
-      // history, collections and downloaded doujins all live inside
-      // the Library page's tabs. Downloads *tracking* is the queue
-      // drawer (topbar pill / Settings), not a dock page.
+      // Library: favourites, account favourites, history, collections.
+      // Downloads graduated to its own destination (next item).
       key: 'library',
       icon: <Library size={20} aria-hidden="true" />,
       label: t('library.title'),
       badge: (library?.localFavorites.length ?? 0) + (library?.downloads.length ?? 0),
       active: route.name === 'library',
       onClick: () => navigate({ name: 'library' }),
+    },
+    {
+      key: 'downloads',
+      icon: <Download size={20} aria-hidden="true" />,
+      label: t('library.tab.downloads'),
+      active: activeNav === 'downloads',
+      onClick: () => navigate({ name: 'downloads' }),
     },
     {
       key: 'settings',

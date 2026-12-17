@@ -1,62 +1,40 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ArrowDown, ArrowLeft, ArrowUp } from 'lucide-react';
-import type {
-  AppSettings,
-  CustomCollection,
-  DownloadProgress,
-  DownloadStatus,
-  LibraryState,
-  NhGallerySummary,
-} from '@shared/types';
+import type { AppSettings, CustomCollection, LibraryState, NhGallerySummary } from '@shared/types';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n';
 import { navigate } from '../app/useRoute';
-import { formatBytes } from '../app/formatBytes';
 import styles from './library.module.scss';
 import { GalleryCard } from '../components/GalleryCard';
 import { MirrorImage } from '../components/MirrorImage';
 
 /**
- * Library — favourites, history, collections and downloads.
+ * Library — favourites, account favourites, history and collections.
+ * (Downloads graduated to their own destination page.)
  *
- * All data is real: `library.get()` loads the state, `on.libraryChanged`
- * keeps it live, and `on.downloadProgress` merges into the active-download
- * map so the Downloads tab shows honest per-page progress. Actions go over
- * the same bridge and arrive back through the change events.
+ * All data is real: `library.get()` loads the state and
+ * `on.libraryChanged` keeps it live. Actions go over the same
+ * bridge and arrive back through the change events.
  *
  * Thumbnails honour the SFW blur setting: previews are blurred until hovered
  * deliberately.
  */
-type Tab = 'favourites' | 'account' | 'history' | 'collections' | 'downloads';
+type Tab = 'favourites' | 'account' | 'history' | 'collections';
 
 const TAB_KEYS: Record<Tab, MessageKey> = {
   favourites: 'library.tab.favourites',
   account: 'library.tab.account',
   history: 'library.tab.history',
   collections: 'library.tab.collections',
-  downloads: 'library.tab.downloads',
-};
-
-const STATUS_KEYS: Record<DownloadStatus, MessageKey> = {
-  queued: 'library.downloads.status.queued',
-  downloading: 'library.downloads.status.downloading',
-  retrying: 'library.downloads.status.retrying',
-  packing: 'library.downloads.status.packing',
-  completed: 'library.downloads.status.completed',
-  error: 'library.downloads.status.error',
-  cancelled: 'library.downloads.status.cancelled',
 };
 
 export function LibraryPage({
   settings,
   tab: routeTab,
-  onOpenQueue,
 }: {
   settings: AppSettings | null;
   /** Deep link from the shell's sectioned navigation (`#/library?tab=…`). */
   tab?: Tab;
-  /** Opens the download-queue drawer (its home since the titlebar declutter). */
-  onOpenQueue?: () => void;
 }) {
   const { t } = useI18n();
   const blur = settings?.sfwBlur ?? false;
@@ -67,7 +45,6 @@ export function LibraryPage({
     if (routeTab) setTab(routeTab);
   }, [routeTab]);
   const [library, setLibrary] = useState<LibraryState | null>(null);
-  const [active, setActive] = useState<DownloadProgress[]>([]);
   const [newCollectionName, setNewCollectionName] = useState('');
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState('');
@@ -88,22 +65,12 @@ export function LibraryPage({
     void desktop.library.get().then((state) => {
       if (!cancelled) setLibrary(state);
     });
-    void desktop.downloads.getActive().then((list) => {
-      if (!cancelled) setActive(list);
-    });
 
     const offLibrary = desktop.on.libraryChanged((state) => setLibrary(state));
-    const offProgress = desktop.on.downloadProgress((progress) => {
-      setActive((prev) => {
-        const rest = prev.filter((p) => p.galleryId !== progress.galleryId);
-        return [...rest, progress];
-      });
-    });
 
     return () => {
       cancelled = true;
       offLibrary();
-      offProgress();
     };
   }, []);
 
@@ -147,12 +114,6 @@ export function LibraryPage({
       cancelled = true;
     };
   }, [tab, authenticated, accountPage]);
-
-  const activeById = useMemo(() => {
-    const map = new Map<number, DownloadProgress>();
-    for (const progress of active) map.set(progress.galleryId, progress);
-    return map;
-  }, [active]);
 
   const openGallery = useCallback((galleryId: number) => {
     navigate({ name: 'gallery', galleryId });
@@ -251,16 +212,11 @@ export function LibraryPage({
     );
   }, [t]);
 
-  const removeDownload = useCallback((galleryId: number) => {
-    void window.desktop?.downloads.remove(galleryId).then(setLibrary);
-  }, []);
-
   const emptyKeys: Record<Tab, MessageKey> = {
     favourites: 'library.favourites.empty',
     account: 'library.account.empty',
     history: 'library.history.empty',
     collections: 'library.collections.empty',
-    downloads: 'library.downloads.empty',
   };
 
   const thumbClass = blur ? `${styles.thumb} ${styles.thumbBlur}` : styles.thumb;
@@ -562,107 +518,6 @@ export function LibraryPage({
         </>
       ) : null}
 
-      {/* Downloads */}
-      {tab === 'downloads' ? (
-        <>
-          {onOpenQueue && (
-            <div className={styles.downloadsToolbar}>
-              <button type="button" className={styles.queueButton} onClick={onOpenQueue}>
-                {t('topbar.queue', { count: active.length })}
-              </button>
-            </div>
-          )}
-          {library?.downloads.length || active.length ? (
-          <ul className={styles.rows}>
-            {[
-              ...library!.downloads.map((record) => ({
-                galleryId: record.galleryId,
-                title: record.title,
-                detail: `${formatBytes(record.sizeBytes)} · ${record.format}`,
-                progress: activeById.get(record.galleryId),
-                finished: true,
-              })),
-              ...active
-                .filter((p) => !library?.downloads.some((d) => d.galleryId === p.galleryId))
-                .map((p) => ({
-                  galleryId: p.galleryId,
-                  title: p.title,
-                  detail: t('library.downloads.progress', {
-                    done: p.completedPages,
-                    total: p.totalPages,
-                  }),
-                  progress: p,
-                  finished: false,
-                })),
-            ].map((row) => (
-              <li key={row.galleryId} className={styles.row}>
-                <button
-                  type="button"
-                  className={styles.rowMain}
-                  onClick={() => openGallery(row.galleryId)}
-                >
-                  <span className={styles.rowTitle}>{row.title}</span>
-                  <span className={styles.rowMeta}>{row.detail}</span>
-                  <span className={styles.rowMeta}>
-                    {row.progress ? t(STATUS_KEYS[row.progress.status]) : ''}
-                  </span>
-                </button>
-                {row.finished ? (
-                  <>
-                    <button
-                      type="button"
-                      className={styles.rowAction}
-                      onClick={() =>
-                        navigate({
-                          name: 'reader',
-                          galleryId: row.galleryId,
-                          page: 1,
-                          offline: true,
-                        })
-                      }
-                    >
-                      {t('library.downloads.readOffline')}
-                    </button>
-                    <button
-                      type="button"
-                      className={styles.rowAction}
-                      onClick={() => void window.desktop?.downloads.openFolder(row.galleryId)}
-                    >
-                      {t('library.downloads.openFolder')}
-                    </button>
-                    <button
-                      type="button"
-                      className={styles.rowAction}
-                      onClick={() => removeDownload(row.galleryId)}
-                    >
-                      {t('library.downloads.remove')}
-                    </button>
-                  </>
-                ) : row.progress?.status === 'error' || row.progress?.status === 'cancelled' ? (
-                  <button
-                    type="button"
-                    className={styles.rowAction}
-                    onClick={() => void window.desktop?.downloads.retry(row.galleryId)}
-                  >
-                    {t('library.downloads.retry')}
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className={styles.rowAction}
-                    onClick={() => void window.desktop?.downloads.cancel(row.galleryId)}
-                  >
-                    {t('library.downloads.cancel')}
-                  </button>
-                )}
-              </li>
-            ))}
-            </ul>
-          ) : (
-            <p className={styles.empty}>{t(emptyKeys.downloads)}</p>
-          )}
-        </>
-      ) : null}
     </section>
   );
 }
