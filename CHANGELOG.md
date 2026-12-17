@@ -13,6 +13,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Cross-OS rule:** bundled 7-Zip binary selection in the archive service now asks the platform adapter (`getPlatform().id`) instead of branching on `process.platform`, per the org standard that OS-specific behavior lives in `src/main/platform/` (caught by the helix-test-lab global gate).
 - **Packager sign logline:** the `--sign` step no longer warns "code signing is not wired yet" — it now correctly reports that the app binary is unsigned by design and installer signing runs in the installer step (log-only; no behavior change).
 
+### Changed
+
+- **Release workflow is now notes-only:** it creates the release with template-rendered notes and pre-appended packaging slots; it no longer searches CI packaging artifacts or builds assets in the release flow.
+- **Standalone packaging workflow:** `packaging-build.yml` (daily check + manual dispatch with explicit tag) builds Windows/Linux/macOS assets in per-platform matrix legs with stagger slots, attaches them to the latest release, and fills only its own notes slots. Versions and shipped assets are unchanged by this rework.
+- **CI is validation-only:** branch/PR CI runs the lab quality gate; the lab test suite never packages or consumes macOS runners (its electron-package profile is retired).
+- **macOS x64 packaging fix:** ad-hoc codesigning now seals bare Mach-O helper binaries (e.g. Electron Framework's `app_shim_loader`, unsigned upstream on x64 builds) deepest-first before their frameworks — `codesign` previously rejected the framework with "code object is not signed at all". Packaging caches are also arch-scoped so x64/arm64 legs can never poison each other.
+
 ## [0.6.0] - 2026-12-17
 
 ### Fixed
