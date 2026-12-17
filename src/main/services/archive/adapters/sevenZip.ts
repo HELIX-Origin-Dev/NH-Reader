@@ -24,6 +24,10 @@ import type {
   CommandRunner,
 } from '../types';
 
+/** Pinned bundled 7-Zip version staged by scripts/build/package.mjs
+ *  (SEVENZIP_PIN) into resources/bin/. Keep the two in sync. */
+export const BUNDLED_SEVENZIP_VERSION = '26.06';
+
 /**
  * Parse `7z l -slt` output (format verified against 7-Zip 26.06).
  *
@@ -125,10 +129,10 @@ export function createSevenZipAloneAdapter(): ArchiverAdapter {
 }
 
 /**
- * Tier 2 — the app's own bundled 7-Zip components (`7z.dll` + codec/format
- * DLLs shipped in `build/resources/archiver/`). Guaranteed extraction on a
- * bare machine; the DLLs matter (see the `7za` note above). The binaries land
- * at packaging time — this adapter is the slot they plug into.
+ * Tier 1 (org standard) — the app's own bundled official 7-Zip set
+ * (7z.exe + 7z.dll staged into resources/bin/ at packaging). Guaranteed
+ * extraction on a bare machine; the DLLs matter (see the `7za` note
+ * above). This is the ONLY 7-Zip tier the default registry probes.
  */
 export function createBundledSevenZipAdapter(bundledDir: string): ArchiverAdapter {
   return {

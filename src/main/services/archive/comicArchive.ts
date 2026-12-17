@@ -1,6 +1,6 @@
 /**
- * ComicArchiveService — CBR/CB7 page access through the three-tier archiver
- * design (HANDOFF §3.5).
+ * ComicArchiveService — CBR/CB7 page access through the org-standard
+ * archiver tiers (HANDOFF §3.5): bundled 7-Zip, then the OS tar floor.
  *
  * CBZ is **not** handled here: the custom streaming ZIP reader owns it, and
  * delegating CBZ to an external tool would regress random access and the
@@ -15,7 +15,11 @@
  *    rejected before any tool sees them, listings are entry-count capped, and
  *    extraction is byte-capped against decompression bombs.
  */
+import fs from 'node:fs';
+import path from 'node:path';
+import { app } from 'electron';
 import { isSafeEntryName, mimeFromName, naturalCompare } from '../cbzReader';
+import { defaultAdapters } from './adapters';
 import { isSafeArchiveEntryPath } from './guards';
 import { probeArchivers } from './probe';
 import { createExecRunner } from './runner';
@@ -51,6 +55,19 @@ export interface ComicArchiveOptions {
   limits?: Partial<ArchiveLimits>;
 }
 
+/**
+ * The bundled 7-Zip dir staged by the packager into resources/bin/
+ * (packaged) or the payload layout (dev). Undefined when no bundled
+ * set is present — the probe then runs on the OS tar floor alone.
+ */
+function bundledBinDir(): string | undefined {
+  const binary = process.platform === 'win32' ? '7z.exe' : '7zz';
+  const candidates = app.isPackaged
+    ? [path.join(process.resourcesPath, 'bin')]
+    : [path.resolve(__dirname, '..', '..', '..', 'build', 'app', 'payload', 'resources', 'bin')];
+  return candidates.find((dir) => fs.existsSync(path.join(dir, binary)));
+}
+
 export class ComicArchiveService {
   private readonly runner: CommandRunner;
   private readonly limits: ArchiveLimits;
@@ -60,7 +77,9 @@ export class ComicArchiveService {
   constructor(options: ComicArchiveOptions = {}) {
     this.runner = options.runner ?? createExecRunner();
     this.limits = { ...DEFAULT_ARCHIVE_LIMITS, ...options.limits };
-    this.resolve = options.resolveArchivers ?? (() => probeArchivers(this.runner));
+    this.resolve =
+      options.resolveArchivers ??
+      (() => probeArchivers(this.runner, { adapters: defaultAdapters(bundledBinDir()) }));
   }
 
   /** Format of a comic archive by extension. CBR→RAR, CB7→7z. */

@@ -31,6 +31,7 @@
  * the installer embeds; `NH Reader.app` bundle on macOS).
  */
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import * as asar from '@electron/asar';
@@ -515,6 +516,125 @@ async function buildLinuxAppImage({ outDir, productName, appVersion }) {
   }
 }
 
+// ── Bundled 7-Zip baseline (archive tier 1) ────────────────────────────────
+// Official 7-Zip release set pinned by SHA-256, downloaded once into
+// build/tools-cache/ at packaging time and staged into resources/bin/
+// (win/linux) or Contents/Resources/bin/ (mac). The app never downloads
+// an archiver at runtime and never probes the user's system for one:
+// this bundled set is the extractor, OS tar is the floor (see
+// src/main/services/archive/). Keep the version in sync with
+// BUNDLED_SEVENZIP_VERSION in the archive adapters. Note: 26.06 is
+// published on GitHub (ip7z/7zip releases) — www.7-zip.org/a/ only
+// carries older versions and 404s for the Linux/macOS tarballs.
+const SEVENZIP_PIN = {
+  version: '26.06',
+  win: {
+    file: '7z2606-x64.exe',
+    url: 'https://www.7-zip.org/a/7z2606-x64.exe',
+    sha256: '9b697f65ecc2d9b0152f5ee96d72dde522a7827690349d9307935dacf40f42ec',
+    binary: '7z.exe',
+    extras: ['7z.dll'],
+  },
+  linux: {
+    file: '7z2606-linux-x64.tar.xz',
+    url: 'https://github.com/ip7z/7zip/releases/download/26.06/7z2606-linux-x64.tar.xz',
+    sha256: '2b539cf067b2ad48e1baa5093dbaa8818b73542e2a0ffde9dc5f2922ea62e',
+    binary: '7zz',
+    extras: [],
+  },
+  mac: {
+    file: '7z2606-mac.tar.xz',
+    url: 'https://github.com/ip7z/7zip/releases/download/26.06/7z2606-mac.tar.xz',
+    sha256: 'b6f17920b4240940461dac8ef4009891881ac44d2a5ead625ede2ec8472185dd',
+    binary: '7zz',
+    extras: [],
+  },
+};
+
+function sha256File(file) {
+  const hash = createHash('sha256');
+  hash.update(fs.readFileSync(file));
+  return hash.digest('hex');
+}
+
+function findFileRecursive(dir, name) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      const hit = findFileRecursive(p, name);
+      if (hit) return hit;
+    } else if (entry.name.toLowerCase() === name.toLowerCase()) return p;
+  }
+  return null;
+}
+
+async function stageBundledSevenZip(binDir, platform) {
+  const pin = SEVENZIP_PIN[platform];
+  if (!pin) return;
+  log.step(SCOPE, `bundled 7-Zip ${SEVENZIP_PIN.version} baseline -> ${path.relative(ROOT_DIR, binDir)}/`);
+  const cacheDir = fromRoot('build', 'tools-cache', `7zip-${SEVENZIP_PIN.version}`);
+  const archivePath = path.join(cacheDir, pin.file);
+  fs.mkdirSync(cacheDir, { recursive: true });
+
+  let verified = exists(archivePath) && sha256File(archivePath) === pin.sha256;
+  if (!verified) {
+    if (exists(archivePath)) fs.rmSync(archivePath);
+    const res = await fetch(pin.url, { headers: { 'User-Agent': 'HELIX-Origin-nh-reader-packager' } });
+    if (!res.ok) throw new Error(`bundled 7-Zip download failed: HTTP ${res.status} ${pin.url}`);
+    fs.writeFileSync(archivePath, Buffer.from(await res.arrayBuffer()));
+    const actual = sha256File(archivePath);
+    if (actual !== pin.sha256) {
+      throw new Error(`bundled 7-Zip SHA-256 mismatch for ${pin.file}: got ${actual}, pin ${pin.sha256}`);
+    }
+    verified = true;
+  }
+  if (!verified) throw new Error(`bundled 7-Zip verification failed for ${pin.file}`);
+
+  const extractDir = path.join(cacheDir, `extracted-${platform}`);
+  const binarySrc = path.join(extractDir, pin.binary);
+  if (!exists(binarySrc)) {
+    removePath(path.relative(ROOT_DIR, extractDir));
+    fs.mkdirSync(extractDir, { recursive: true });
+    if (platform === 'win') {
+      // Unpack the official installer with the dev-only 7za from
+      // 7zip-bin (build-time only; never shipped or spawned by the app).
+      const sevenZa = fromRoot('node_modules', '7zip-bin', 'win', 'x64', '7za.exe');
+      const tool = exists(sevenZa) ? sevenZa : '7z';
+      execFileSync(tool, ['x', '-y', `-o${extractDir}`, archivePath], { stdio: 'inherit' });
+    } else {
+      execFileSync('tar', ['-xJf', archivePath, '-C', extractDir], { stdio: 'inherit' });
+    }
+  }
+  const found = findFileRecursive(extractDir, pin.binary);
+  if (!found) throw new Error(`bundled 7-Zip: ${pin.binary} not found after extracting ${pin.file}`);
+
+  fs.mkdirSync(binDir, { recursive: true });
+  fs.copyFileSync(found, path.join(binDir, pin.binary));
+  for (const extra of pin.extras) {
+    const extraSrc = findFileRecursive(extractDir, extra);
+    if (!extraSrc) throw new Error(`bundled 7-Zip: ${extra} not found after extracting ${pin.file}`);
+    fs.copyFileSync(extraSrc, path.join(binDir, extra));
+  }
+  // License/provenance rides along so the redistribution terms travel
+  // with the binary.
+  for (const entry of fs.readdirSync(extractDir)) {
+    if (/license/i.test(entry) && fs.statSync(path.join(extractDir, entry)).isFile()) {
+      fs.copyFileSync(path.join(extractDir, entry), path.join(binDir, entry));
+    }
+  }
+  fs.writeFileSync(
+    path.join(binDir, 'PROVENANCE.txt'),
+    [
+      `7-Zip ${SEVENZIP_PIN.version} (official release set, bundled by NH Reader packager)`,
+      `Source: ${pin.url}`,
+      `SHA-256: ${pin.sha256}`,
+      'License: see License.txt in this directory (LGPL + BSD parts, 7-Zip license).',
+      '',
+    ].join('\n')
+  );
+  if (platform !== 'win') fs.chmodSync(path.join(binDir, pin.binary), 0o755);
+}
+
 async function main() {
   announceMode(SCOPE);
   log.section(SCOPE, 'Package (asar + Electron binary, no electron-builder)');
@@ -687,6 +807,7 @@ async function main() {
     }
     removePath(path.join('build', 'app', '.staging'));
   }
+  if (!DRY_RUN) await stageBundledSevenZip(path.join(resourcesDir, 'bin'), platform);
 
   const skipFuses = parseFlag('no-fuses') === true;
   log.step(SCOPE, skipFuses ? 'skipping Electron fuses (--no-fuses)' : 'flipping Electron fuses (hardened defaults)');

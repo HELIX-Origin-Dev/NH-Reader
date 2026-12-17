@@ -9,8 +9,8 @@
  * wrong-tool cases (GNU tar posing as bsdtar).
  *
  * Ranking — "capability first, then speed" (§3.5): tier
- * (installed → bundled → system), then format coverage (more is better),
- * then declaration order.
+ * (bundled → system; installed probing removed org-wide), then format
+ * coverage (more is better), then declaration order.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -30,7 +30,7 @@ export interface ProbeOptions {
   extraDirs?: readonly string[];
 }
 
-const TIER_RANK = { installed: 0, bundled: 1, system: 2 } as const;
+const TIER_RANK = { bundled: 0, system: 1, installed: 2 } as const;
 
 /**
  * Discover usable archivers, best first. Never throws for "nothing found" —
