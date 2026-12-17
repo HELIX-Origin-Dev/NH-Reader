@@ -33,11 +33,12 @@ import { SettingsPage } from './pages/SettingsPage';
 /**
  * Application shell.
  *
- * Layout (Mihon-inspired, adapted to desktop): a top bar carrying brand,
- * back, global search, status pills (Cloudflare, SFW blur, download queue,
- * AdShield, account) and the custom window controls; the routed content;
- * and a floating bottom dock with the primary destinations and count
- * badges. The reader route is full-bleed — no top bar, no dock.
+ * Layout (org-standard shell, ELECTRON-STANDARDS.md §6): a top bar
+ * carrying brand, back, global search, status pills (Cloudflare, SFW
+ * blur, download queue, AdShield, account) and the custom window
+ * controls; the routed content; and the full-width bottom bar with
+ * the primary destinations and count badges. The reader route is
+ * full-bleed — no top bar, no dock.
  *
  * Scroll positions are remembered per route hash and restored on return
  * (Back from a gallery lands back at the exact list spot). Feature

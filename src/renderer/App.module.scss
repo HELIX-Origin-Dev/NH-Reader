@@ -1,4 +1,4 @@
-// Application shell layout — top bar, content region, floating bottom dock.
+// Application shell layout — top bar, content region, bottom bar.
 @use 'tokens' as t;
 
 // ── Frame ──────────────────────────────────────────────────────────────────
@@ -16,11 +16,11 @@
   display: flex;
   align-items: center;
   gap: t.$space-3;
-  min-height: 3rem;
+  height: t.$titlebar-height;
   // Right padding is 0: the window-controls group sits flush with the
   // window edge there (Windows/Linux convention). The pill cluster keeps
   // its own right padding.
-  padding: t.$space-2 0 t.$space-2 t.$space-3;
+  padding: 0 0 0 t.$space-3;
   background-color: t.$color-bg-raised;
   border-bottom: 1px solid t.$color-border;
   flex-shrink: 0;
@@ -208,36 +208,32 @@
   }
 }
 
-// ── Floating bottom dock ───────────────────────────────────────────────────
-// Primary destinations as a centered pill bar (Mihon-style bottom nav,
-// adapted to desktop). In-flow at the shell bottom so content never hides
-// underneath it; count badges ride on the library destinations.
+// ── Bottom bar (org standard, ELECTRON-STANDARDS.md §6) ────────────────────
+// Full-width bar in flow at the shell bottom: icon-only buttons centered
+// (44×36px, 20px icons, names in tooltips/aria-labels), count badges on
+// destinations. 53px total height — identical across all apps.
 .dock {
   display: flex;
   align-items: center;
-  gap: t.$space-1;
-  align-self: center;
-  max-width: calc(100% - t.$space-6);
-  margin: 0 auto t.$space-3;
-  padding: t.$space-1 t.$space-2;
+  justify-content: center;
+  gap: t.$space-2;
+  padding: t.$space-2;
   background-color: t.$color-bg-raised;
-  border: 1px solid t.$color-border;
-  border-radius: t.$radius-full;
-  box-shadow: t.$shadow-md;
-  overflow-x: auto;
-  flex-shrink: 0;
+  border-top: 1px solid t.$color-border;
+  flex: none;
 }
 
 .dockItem {
   position: relative;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 0.1rem;
-  padding: t.$space-2 t.$space-3;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.25rem;
+  padding: 0;
   background: none;
   border: none;
-  border-radius: t.$radius-full;
+  border-radius: t.$radius-md;
   color: t.$color-text-muted;
   font: inherit;
   cursor: pointer;
@@ -260,14 +256,9 @@
 }
 
 .dockIcon {
+  display: flex;
   font-size: t.$font-size-md;
   line-height: 1;
-}
-
-.dockLabel {
-  font-size: t.$font-size-xs;
-  font-weight: t.$font-weight-medium;
-  white-space: nowrap;
 }
 
 .dockBadge {

@@ -11,6 +11,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Fixed
 
 - **Installer engine (NSIS plugins, org standard):** LockedList gate — an update or uninstall attempted while NH Reader is running now aborts before any file is touched, with the locking instance named in the install log (previously files could be half-overwritten). WinShell shortcut stamping is wired in and activates automatically when the app sets an explicit runtime AppUserModelId (none today — shortcuts stay unstamped rather than carrying a mismatched ID).
+- **Shell standardization (org standard §6):** the floating pill dock is replaced by the full-width bottom bar (53px, 44×36px icon-only buttons, 20px icons — identical to the other HELIX apps); titlebar is now the standard 44px (`$titlebar-height` token) and custom window-control buttons are the standard 38×28px.
 
 ## [0.5.0] - 2026-12-16
 
