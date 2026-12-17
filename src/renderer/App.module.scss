@@ -72,54 +72,13 @@
   white-space: nowrap;
 }
 
-.searchForm {
-  display: flex;
-  align-items: center;
-  gap: t.$space-2;
-  flex: 1;
-  max-width: 30rem;
-  min-width: 10rem;
-  padding: 0 t.$space-3;
-  background-color: t.$color-surface;
-  border: 1px solid t.$color-border;
-  border-radius: t.$radius-full;
-  -webkit-app-region: no-drag;
-
-  &:focus-within {
-    border-color: t.$color-accent;
-  }
-}
-
-.searchIcon {
-  color: t.$color-text-subtle;
-  font-size: t.$font-size-md;
-  line-height: 1;
-  flex-shrink: 0;
-}
-
-.searchInput {
-  flex: 1;
-  min-width: 0;
-  padding: t.$space-2 0;
-  background: none;
-  border: none;
-  outline: none;
-  color: t.$color-text;
-  font: inherit;
-  font-size: t.$font-size-sm;
-
-  &::placeholder {
-    color: t.$color-text-subtle;
-  }
-}
-
 .topRight {
   display: flex;
   align-items: center;
   gap: t.$space-2;
   flex-shrink: 0;
-  // Absorb leftover row space (the search field is max-width capped) so
-  // the window controls stay flush with the right window edge.
+  // Absorb leftover row space so the window controls stay flush with
+  // the right window edge.
   margin-left: auto;
   padding-right: t.$space-3;
   -webkit-app-region: no-drag;
@@ -146,23 +105,6 @@
     opacity: 0.5;
     cursor: default;
   }
-}
-
-.pillActive {
-  border-color: t.$color-accent;
-  color: t.$color-accent-text;
-}
-
-/* AdShield shield state: green when enabled + working, red when
-   enabled but not working; disabled keeps the plain pill look. */
-.pillGood {
-  border-color: var(--success, #22c55e);
-  color: var(--success, #22c55e);
-}
-
-.pillBad {
-  border-color: var(--danger, #f43f5e);
-  color: var(--danger, #f43f5e);
 }
 
 .pillWarn {

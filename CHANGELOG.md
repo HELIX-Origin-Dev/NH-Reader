@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-## [0.5.1] - Unreleased
+## [0.6.0] - Unreleased
 
 ### Fixed
 
@@ -15,6 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Archive tools bundled (org standard):** the packager now stages the pinned official 7-Zip 26.06 set (SHA-256-verified, `resources/bin/` + license/provenance) and CBR/CB7 extraction uses it exclusively, with the OS tar as floor — installed-archiver (system 7z/7za/WinRAR) probing removed, so extraction works identically on a bare machine. Nothing is downloaded at runtime.
 - **Faster startup:** the vault/session restore (and profile fetch) no longer blocks window creation — the window paints after the store load alone, browsing works anonymously meanwhile, and the signed-in state lands via the existing auth-changed broadcast.
 - **Dashboard discovery rails:** Popular (row of five) and Latest (ten) rails under the library panels, using the same bridge calls and client-side filtering as Discover/Browse (settings filters + account blacklist respected, live re-filter on auth change), each linking to its full browse surface.
+- **Minimal titlebar (org standard §6):** the titlebar no longer carries a search form or status pills (SFW blur, queue, blacklist count, AdShield, account). Search (including pasted nhentai URLs and `#code` jumps) lives on the Browse destination; toggles and account live in Settings; the queue drawer opens from Library → Downloads. Only the transient Cloudflare warning surfaces in the titlebar now.
 
 ## [0.5.0] - 2026-12-16
 

@@ -1,17 +1,9 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { ArrowLeft, Ban, Compass, Download, LayoutGrid, Library, Search, Settings, Shield } from 'lucide-react';
-import { effectiveBlacklistIds } from '@shared/filterEngine';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { ArrowLeft, Compass, LayoutGrid, Library, Search, Settings } from 'lucide-react';
 import styles from './App.module.scss';
-import type {
-  AdShieldStats,
-  AppInfo,
-  AppSettings,
-  AuthState,
-  DownloadProgress,
-  LibraryState,
-} from '@shared/types';
+import type { AppInfo, AppSettings, AuthState, LibraryState } from '@shared/types';
 import { isSupportedLocale } from '@shared/types';
-import { parseDeepLink } from '@shared/deepLink';
+import { navigateForDeepLink } from './app/deepLinkNav';
 import { navSectionFor, routeToHash, surfaceKey } from './app/route';
 import { windowControlLayout } from './app/windowControls';
 import { createScrollMemory, shouldSaveScroll, type ScrollMemory } from './app/scrollMemory';
@@ -33,17 +25,17 @@ import { SettingsPage } from './pages/SettingsPage';
 /**
  * Application shell.
  *
- * Layout (org-standard shell, ELECTRON-STANDARDS.md §6): a top bar
- * carrying brand, back, global search, status pills (Cloudflare, SFW
- * blur, download queue, AdShield, account) and the custom window
- * controls; the routed content; and the full-width bottom bar with
- * the primary destinations and count badges. The reader route is
- * full-bleed — no top bar, no dock.
+ * Layout (org-standard shell, ELECTRON-STANDARDS.md §6): a minimal
+ * top bar (brand, back, transient Cloudflare warning, custom window
+ * controls) — search, account, and feature toggles live on their
+ * owning pages, never as titlebar furniture; the routed content;
+ * and the full-width bottom bar with the primary destinations and
+ * count badges. The reader route is full-bleed — no top bar, no dock.
  *
  * Scroll positions are remembered per route hash and restored on return
  * (Back from a gallery lands back at the exact list spot). Feature
  * surfaces live in `pages/`; this file stays about layout and shell
- * state (library/auth/adshield/download badges for the chrome).
+ * state (library/auth badges for the chrome).
  */
 export default function App() {
   const [info, setInfo] = useState<AppInfo | null>(null);
@@ -98,8 +90,6 @@ export default function App() {
   );
 }
 
-const ACTIVE_DOWNLOAD_STATUSES = new Set(['queued', 'downloading', 'retrying', 'packing']);
-
 function Shell({
   info,
   settings,
@@ -147,11 +137,9 @@ function Shell({
   }, [settings, pinArmedAtLaunch]);
   const locked = Boolean(settings?.pinEnabled && pinArmedAtLaunch && !unlocked);
 
-  // ── Shell badge state (library / auth / adshield / queue) ────────────
+  // ── Shell badge state (library / auth) ───────────────────────────────
   const [library, setLibrary] = useState<LibraryState | null>(null);
   const [auth, setAuth] = useState<AuthState | null>(null);
-  const [adshield, setAdshield] = useState<AdShieldStats | null>(null);
-  const [downloads, setDownloads] = useState<Record<number, DownloadProgress>>({});
   const [queueOpen, setQueueOpen] = useState(false);
 
   useEffect(() => {
@@ -165,23 +153,9 @@ function Shell({
     void desktop.auth.getState().then((state) => {
       if (!cancelled) setAuth(state);
     });
-    void desktop.adshield.getStats().then((stats) => {
-      if (!cancelled) setAdshield(stats);
-    });
-    void desktop.downloads.getActive().then((list) => {
-      if (!cancelled) {
-        const map: Record<number, DownloadProgress> = {};
-        for (const item of list) map[item.galleryId] = item;
-        setDownloads(map);
-      }
-    });
 
     const offLibrary = desktop.on.libraryChanged(setLibrary);
     const offAuth = desktop.on.authChanged(setAuth);
-    const offAdshield = desktop.on.adshieldUpdated(setAdshield);
-    const offProgress = desktop.on.downloadProgress((progress) => {
-      setDownloads((prev) => ({ ...prev, [progress.galleryId]: progress }));
-    });
     const offCf = desktop.on.cloudflareRequired(() => {
       setAuth((prev) => (prev ? { ...prev, cloudflareRequired: true } : prev));
     });
@@ -190,8 +164,6 @@ function Shell({
       cancelled = true;
       offLibrary();
       offAuth();
-      offAdshield();
-      offProgress();
       offCf();
     };
   }, []);
@@ -318,85 +290,26 @@ function Shell({
     };
   }, [currentHash, route.name]);
 
-  // ── Global search + deep links ────────────────────────────────────────
-  const [searchInput, setSearchInput] = useState('');
-
-  const navigateForDeepLink = useCallback((url: string) => {
-    const target = parseDeepLink(url);
-    if (!target) return;
-    if (target.kind === 'gallery') {
-      navigate({ name: 'gallery', galleryId: target.galleryId });
-      return;
-    }
-    if (target.kind === 'search') {
-      navigate({ name: 'browse', view: { kind: 'search', query: target.query, sort: 'date', page: 1 } });
-      return;
-    }
-    // Tag slug: numeric slugs are ids already; otherwise resolve the
-    // slug through the cached autocomplete and fall back to search.
-    if (/^\d+$/.test(target.slug)) {
-      navigate({ name: 'browse', view: { kind: 'tag', tagId: Number(target.slug), sort: 'date', page: 1 } });
-      return;
-    }
-    const desktop = window.desktop;
-    if (!desktop) return;
-    void desktop.api
-      .autocompleteTags(target.slug, 'tag', 10)
-      .then((tags) => {
-        const hit = tags.find((tag) => tag.slug === target.slug) ?? tags[0];
-        if (hit) {
-          navigate({ name: 'browse', view: { kind: 'tag', tagId: hit.id, sort: 'date', page: 1 } });
-        } else {
-          navigate({ name: 'browse', view: { kind: 'search', query: target.slug, sort: 'date', page: 1 } });
-        }
-      })
-      .catch(() =>
-        navigate({ name: 'browse', view: { kind: 'search', query: target.slug, sort: 'date', page: 1 } })
-      );
-  }, []);
-
   // OS deep links (nhreader://, opt-in registration in Settings).
+  // Pasted URLs/#codes are handled by the Browse search field (the
+  // search destination), not a titlebar form — LZ pattern.
   useEffect(() => {
     const desktop = window.desktop;
     if (!desktop) return;
     return desktop.on.deepLink((url) => navigateForDeepLink(url));
-  }, [navigateForDeepLink]);
-
-  const handleSearch = (event: FormEvent) => {
-    event.preventDefault();
-    const raw = searchInput.trim();
-    if (!raw) return;
-    // Pasted nhentai.net / nhreader:// URLs open their target directly.
-    if (parseDeepLink(raw)) {
-      navigateForDeepLink(raw);
-      return;
-    }
-    const codeMatch = raw.match(/^#?(\d{3,7})$/);
-    if (codeMatch) {
-      navigate({ name: 'gallery', galleryId: Number(codeMatch[1]) });
-      return;
-    }
-    navigate({ name: 'browse', view: { kind: 'search', query: raw, sort: 'date', page: 1 } });
-  };
+  }, []);
 
   if (locked) {
     return <PinLock onUnlocked={() => setUnlocked(true)} />;
   }
 
-  const queueJobs = Object.values(downloads);
-  const activeQueueCount = queueJobs.filter((j) => ACTIVE_DOWNLOAD_STATUSES.has(j.status)).length;
-  const queueLabel = t('topbar.queue', { count: activeQueueCount > 0 ? activeQueueCount : queueJobs.length });
-  // Effective blacklist size for the title-bar pill (replaces the old
-  // hidden-by-filters banners, which cluttered the feeds).
-  const blacklistCount = settings
-    ? effectiveBlacklistIds(settings.filters, auth?.accountBlacklistIds ?? []).length
-    : 0;
-
   const pages = (
     <>
       {route.name === 'dashboard' ? <DashboardPage settings={settings} /> : null}
       {route.name === 'discover' ? <DiscoverPage settings={settings} /> : null}
-      {route.name === 'library' ? <LibraryPage settings={settings} tab={route.tab} /> : null}
+      {route.name === 'library' ? (
+        <LibraryPage settings={settings} tab={route.tab} onOpenQueue={() => setQueueOpen(true)} />
+      ) : null}
       {route.name === 'browse' ? <BrowsePage view={route.view} settings={settings} /> : null}
       {route.name === 'gallery' ? <GalleryPage galleryId={route.galleryId} settings={settings} /> : null}
       {route.name === 'reader' ? (
@@ -520,18 +433,9 @@ function Shell({
           </button>
         </div>
 
-        <form className={styles.searchForm} onSubmit={handleSearch}>
-          <Search size={16} aria-hidden="true" className={styles.searchIcon} />
-          <input
-            type="search"
-            data-testid="global-search"
-            className={styles.searchInput}
-            placeholder={t('topbar.searchPlaceholder')}
-            value={searchInput}
-            onChange={(event) => setSearchInput(event.target.value)}
-          />
-        </form>
-
+        {/* Minimal titlebar (org standard §6): only the transient
+            Cloudflare warning surfaces here; search lives on Browse,
+            account/toggles in Settings, queue in Library. */}
         <div className={styles.topRight}>
           {auth?.cloudflareRequired ? (
             <button
@@ -542,62 +446,6 @@ function Shell({
               {t('topbar.cloudflare')}
             </button>
           ) : null}
-          <button
-            type="button"
-            className={`${styles.pillButton} ${settings?.sfwBlur ? styles.pillActive : ''}`}
-            disabled={!settings}
-            onClick={() => {
-              if (settings) void window.desktop?.settings.update({ sfwBlur: !settings.sfwBlur });
-            }}
-          >
-            {settings?.sfwBlur ? t('topbar.blurOn') : t('topbar.blurOff')}
-          </button>
-          <button
-            type="button"
-            className={`${styles.pillButton} ${activeQueueCount > 0 ? styles.pillActive : ''}`}
-            data-testid="queue-pill"
-            title={queueLabel}
-            aria-expanded={queueOpen}
-            onClick={() => setQueueOpen((v) => !v)}
-          >
-            <Download size={14} aria-hidden="true" /> {queueLabel}
-          </button>
-          {blacklistCount > 0 ? (
-            <button
-              type="button"
-              className={styles.pillButton}
-              data-testid="blacklist-pill"
-              title={t('settings.auth.blacklistCount', { count: blacklistCount })}
-              aria-label={t('settings.auth.blacklistCount', { count: blacklistCount })}
-              onClick={() => navigate({ name: 'settings' })}
-            >
-              <Ban size={14} aria-hidden="true" /> {blacklistCount}
-            </button>
-          ) : null}
-          <button
-            type="button"
-            data-testid="adshield-pill"
-            data-state={
-              !adshield?.enabled ? 'disabled' : adshield.working ? 'working' : 'not-working'
-            }
-            className={`${styles.pillButton} ${
-              !adshield?.enabled ? '' : adshield.working ? styles.pillGood : styles.pillBad
-            }`}
-            title={t('topbar.adshield', { count: adshield?.blockedCount ?? 0 })}
-            aria-label={t('topbar.adshield', { count: adshield?.blockedCount ?? 0 })}
-            onClick={() => navigate({ name: 'settings' })}
-          >
-            <Shield size={14} aria-hidden="true" fill={adshield?.working ? 'currentColor' : 'none'} />
-            {(adshield?.blockedCount ?? 0) > 0 ? ` ${adshield?.blockedCount}` : ''}
-          </button>
-          <button
-            type="button"
-            className={styles.pillButton}
-            onClick={() => navigate({ name: 'settings' })}
-          >
-            {auth?.isAuthenticated && auth.user ? auth.user.username : t('settings.auth.login')}
-          </button>
-
         </div>
         <WindowControls platform={info?.platform} controls={info?.windowControls} />
       </header>

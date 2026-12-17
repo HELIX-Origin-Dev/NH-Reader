@@ -9,6 +9,8 @@ import type { MessageKey } from '../i18n';
 import { applyTagSuggestion, lastWordOf } from '../app/tagQuery';
 import { navigate } from '../app/useRoute';
 import type { BrowseView } from '../app/route';
+import { parseDeepLink } from '@shared/deepLink';
+import { navigateForDeepLink } from '../app/deepLinkNav';
 import styles from './browse.module.scss';
 import { TagChip } from './TagChip';
 import { GalleryCard } from '../components/GalleryCard';
@@ -203,9 +205,22 @@ export function BrowsePage({ view, settings }: BrowsePageProps) {
   }, [settings, blacklistIds]);
 
   const commitSearch = useCallback(() => {
+    const raw = queryDraft.trim();
+    if (!raw) return;
+    // Pasted nhentai.net / nhreader:// URLs open their target directly
+    // (the behavior the retired titlebar search owned).
+    if (parseDeepLink(raw)) {
+      navigateForDeepLink(raw);
+      return;
+    }
+    const codeMatch = raw.match(/^#?(\d{3,7})$/);
+    if (codeMatch) {
+      navigate({ name: 'gallery', galleryId: Number(codeMatch[1]) });
+      return;
+    }
     navigate({
       name: 'browse',
-      view: { kind: 'search', query: queryDraft.trim(), sort: 'date', page: 1 },
+      view: { kind: 'search', query: raw, sort: 'date', page: 1 },
     });
   }, [queryDraft]);
 

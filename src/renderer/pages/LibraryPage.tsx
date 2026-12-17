@@ -50,10 +50,13 @@ const STATUS_KEYS: Record<DownloadStatus, MessageKey> = {
 export function LibraryPage({
   settings,
   tab: routeTab,
+  onOpenQueue,
 }: {
   settings: AppSettings | null;
   /** Deep link from the shell's sectioned navigation (`#/library?tab=…`). */
   tab?: Tab;
+  /** Opens the download-queue drawer (its home since the titlebar declutter). */
+  onOpenQueue?: () => void;
 }) {
   const { t } = useI18n();
   const blur = settings?.sfwBlur ?? false;
@@ -561,7 +564,15 @@ export function LibraryPage({
 
       {/* Downloads */}
       {tab === 'downloads' ? (
-        library?.downloads.length || active.length ? (
+        <>
+          {onOpenQueue && (
+            <div className={styles.downloadsToolbar}>
+              <button type="button" className={styles.queueButton} onClick={onOpenQueue}>
+                {t('topbar.queue', { count: active.length })}
+              </button>
+            </div>
+          )}
+          {library?.downloads.length || active.length ? (
           <ul className={styles.rows}>
             {[
               ...library!.downloads.map((record) => ({
@@ -646,10 +657,11 @@ export function LibraryPage({
                 )}
               </li>
             ))}
-          </ul>
-        ) : (
-          <p className={styles.empty}>{t(emptyKeys.downloads)}</p>
-        )
+            </ul>
+          ) : (
+            <p className={styles.empty}>{t(emptyKeys.downloads)}</p>
+          )}
+        </>
       ) : null}
     </section>
   );
