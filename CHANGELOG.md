@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Fixed
 
 - **Cross-OS rule:** bundled 7-Zip binary selection in the archive service now asks the platform adapter (`getPlatform().id`) instead of branching on `process.platform`, per the org standard that OS-specific behavior lives in `src/main/platform/` (caught by the helix-test-lab global gate).
+- **Packager sign logline:** the `--sign` step no longer warns "code signing is not wired yet" — it now correctly reports that the app binary is unsigned by design and installer signing runs in the installer step (log-only; no behavior change).
 
 ## [0.6.0] - 2026-12-17
 
