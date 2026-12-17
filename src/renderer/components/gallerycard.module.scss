@@ -34,9 +34,10 @@
      object-fit cover never crops cover titles at the top/bottom. */
   aspect-ratio: 250 / 353;
   object-fit: cover;
-  border: 1px solid t.$color-border;
+  border: 1px solid t.$color-border-strong;
   border-radius: t.$radius-md;
-  background: t.$color-surface;
+  background: t.$gradient-gloss, t.$color-surface;
+  box-shadow: t.$shadow-inset-bevel;
   transition: filter t.$duration-base t.$ease-standard, border-color t.$duration-fast t.$ease-standard;
 }
 

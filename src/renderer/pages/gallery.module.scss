@@ -21,9 +21,10 @@
   width: 15rem;
   max-width: 38%;
   flex: none;
-  border: 1px solid var(--border-subtle, #23283c);
+  border: 1px solid var(--color-border-strong, #23283c);
   border-radius: 0.65rem;
-  background: var(--surface-raised, #141827);
+  background: var(--gradient-gloss), var(--surface-raised, #141827);
+  box-shadow: var(--shadow-inset-bevel);
   object-fit: cover;
 }
 
@@ -250,7 +251,8 @@
 .collectionInput {
   background: var(--surface, #0f1320);
   border: 1px solid var(--border-subtle, #23283c);
-  border-radius: 0.5rem;
+  border-radius: 0.25rem;
+  box-shadow: var(--shadow-inset-pressed);
   color: var(--text, #e6e9f2);
   font: inherit;
   padding: 0.45rem 0.85rem;

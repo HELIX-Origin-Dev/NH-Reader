@@ -16,10 +16,10 @@
   gap: t.$space-3;
   width: min(22rem, 90vw);
   padding: t.$space-8 t.$space-6;
-  background-color: t.$color-bg-raised;
+  background: t.$gradient-panel;
   border: 1px solid t.$color-border-strong;
   border-radius: t.$radius-lg;
-  box-shadow: t.$shadow-lg;
+  box-shadow: t.$shadow-inset-bevel, t.$shadow-lg;
   text-align: center;
 }
 

@@ -18,27 +18,40 @@
   width: 38px;
   height: 28px;
   border-radius: t.$radius-sm;
-  border: 1px solid t.$color-border;
-  background-color: t.$color-surface;
+  border: 1px solid t.$color-bar-edge-dark;
+  background: t.$gradient-btn;
   box-shadow: t.$shadow-inset-bevel;
   font-size: t.$font-size-xs;
   line-height: 1;
   color: t.$color-text-subtle;
   cursor: pointer;
-  transition: background-color t.$duration-fast t.$ease-standard, color t.$duration-fast t.$ease-standard, box-shadow t.$duration-fast t.$ease-standard;
+  transition: background t.$duration-fast t.$ease-standard, color t.$duration-fast t.$ease-standard, box-shadow t.$duration-fast t.$ease-standard;
 
   &:hover {
-    background-color: t.$color-surface-hover;
+    background: t.$gradient-btn-hover;
     color: t.$color-text;
   }
 
   &:active {
-    background-color: t.$color-surface-active;
+    background: t.$gradient-btn-pressed;
     box-shadow: t.$shadow-inset-pressed;
   }
 }
 
-.close:hover {
-  background-color: t.$color-accent;
-  color: t.$color-text;
+// Close is the Luna red candy button: accent gloss gradient at rest.
+.close {
+  background: t.$gradient-btn-primary;
+  border-color: t.$color-accent-deep;
+  color: t.$color-on-accent;
+
+  &:hover {
+    background: t.$gradient-btn-primary-hover;
+    border-color: t.$color-accent-hover;
+    color: t.$color-on-accent;
+  }
+
+  &:active {
+    background: t.$gradient-btn-primary;
+    box-shadow: t.$shadow-inset-pressed;
+  }
 }

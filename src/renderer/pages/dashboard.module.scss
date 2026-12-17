@@ -26,14 +26,15 @@
   font-size: t.$font-size-sm;
 }
 
-// Modern-XP primary (org visual standard — installer .btn-primary):
-// gradient, deep border, inset bevel + soft shadow, pressed sink.
+// Modern-XP primary (softened Luna anatomy): gloss band over a
+// three-stop body gradient, deep border, strong inset top
+// highlight; hover lightens, pressed darkens + sinks (no translate).
 .primaryButton {
   padding: t.$space-2 t.$space-4;
-  background: linear-gradient(180deg, t.$color-accent-hover, t.$color-accent);
+  background: t.$gradient-btn-primary;
   border: 1px solid t.$color-accent-deep;
-  border-radius: t.$radius-md;
-  box-shadow: t.$shadow-inset-bevel, t.$shadow-sm;
+  border-radius: t.$radius-sm;
+  box-shadow: t.$shadow-inset-bevel;
   color: t.$color-on-accent;
   font-size: t.$font-size-sm;
   font-weight: t.$font-weight-semibold;
@@ -42,12 +43,13 @@
   white-space: nowrap;
 
   &:hover {
-    background: linear-gradient(180deg, t.$color-accent-hover, t.$color-accent-hover);
+    background: t.$gradient-btn-primary-hover;
+    border-color: t.$color-accent-hover;
   }
 
   &:active {
+    background: t.$gradient-btn-primary;
     box-shadow: t.$shadow-inset-pressed;
-    transform: translateY(1px);
   }
 }
 
@@ -62,17 +64,17 @@
   align-items: center;
   gap: t.$space-3;
   padding: t.$space-4;
-  background-color: t.$color-bg-raised;
-  border: 1px solid t.$color-border;
+  background: t.$gradient-panel;
+  border: 1px solid t.$color-border-strong;
   border-radius: t.$radius-lg;
+  box-shadow: t.$shadow-inset-bevel;
   color: inherit;
   font: inherit;
   text-align: start;
   cursor: pointer;
 
   &:hover {
-    border-color: t.$color-border-strong;
-    background-color: t.$color-surface-hover;
+    border-color: t.$color-accent;
   }
 }
 
@@ -124,9 +126,10 @@
   display: flex;
   flex-direction: column;
   padding: t.$space-4;
-  background-color: t.$color-bg-raised;
-  border: 1px solid t.$color-border;
+  background: t.$gradient-panel;
+  border: 1px solid t.$color-border-strong;
   border-radius: t.$radius-lg;
+  box-shadow: t.$shadow-inset-bevel;
 }
 
 /* Fixed slot sizes (minimums): widgets don't shrink when unused —
@@ -305,8 +308,9 @@
   height: 4rem;
   object-fit: cover;
   border-radius: t.$radius-sm;
-  border: 1px solid t.$color-border;
-  background: t.$color-surface;
+  border: 1px solid t.$color-border-strong;
+  background: t.$gradient-gloss, t.$color-surface;
+  box-shadow: t.$shadow-inset-bevel;
   flex: none;
 }
 
@@ -324,8 +328,9 @@
   width: 3rem;
   height: 4rem;
   border-radius: t.$radius-sm;
-  border: 1px solid t.$color-border;
-  background: t.$color-surface;
+  border: 1px solid t.$color-border-strong;
+  background: t.$gradient-gloss, t.$color-surface;
+  box-shadow: t.$shadow-inset-bevel;
   color: t.$color-text-muted;
   font-size: t.$font-size-lg;
   flex: none;
@@ -354,8 +359,9 @@
 .progressTrack {
   display: block;
   height: 4px;
-  border-radius: t.$radius-full;
+  border-radius: t.$radius-sm;
   background: t.$color-surface-active;
+  box-shadow: t.$shadow-inset-pressed;
   overflow: hidden;
   margin-top: 0.2rem;
 }
@@ -363,5 +369,5 @@
 .progressBar {
   display: block;
   height: 100%;
-  background: t.$color-accent;
+  background: t.$gradient-gloss, t.$color-accent;
 }

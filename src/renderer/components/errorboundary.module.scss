@@ -5,9 +5,10 @@
   max-width: 34rem;
   margin: t.$space-8 auto;
   padding: t.$space-6;
-  background-color: t.$color-surface;
+  background: t.$gradient-panel;
   border: 1px solid t.$color-accent;
   border-radius: t.$radius-lg;
+  box-shadow: t.$shadow-inset-bevel;
 }
 
 .title {
@@ -32,15 +33,22 @@
 
 .reload {
   padding: t.$space-2 t.$space-5;
-  background-color: t.$color-accent;
-  border: 1px solid transparent;
-  border-radius: t.$radius-md;
-  color: t.$color-text;
+  background: t.$gradient-btn-primary;
+  border: 1px solid t.$color-accent-deep;
+  border-radius: t.$radius-sm;
+  box-shadow: t.$shadow-inset-bevel;
+  color: t.$color-on-accent;
   font-size: t.$font-size-sm;
   font-weight: t.$font-weight-semibold;
   cursor: pointer;
 
   &:hover {
-    background-color: t.$color-accent-hover;
+    background: t.$gradient-btn-primary-hover;
+    border-color: t.$color-accent-hover;
+  }
+
+  &:active {
+    background: t.$gradient-btn-primary;
+    box-shadow: t.$shadow-inset-pressed;
   }
 }

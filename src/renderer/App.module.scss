@@ -6,7 +6,7 @@
   display: flex;
   flex-direction: column;
   height: 100%;
-  background-color: t.$color-bg;
+  background: t.$color-bg;
 }
 
 // ── Top bar ────────────────────────────────────────────────────────────────
@@ -21,8 +21,9 @@
   // window edge there (Windows/Linux convention). The pill cluster keeps
   // its own right padding.
   padding: 0 0 0 t.$space-3;
-  background-color: t.$color-bg-raised;
-  border-bottom: 1px solid t.$color-border;
+  background: t.$gradient-bar-top;
+  box-shadow: inset 0 1px 0 t.$color-bar-edge-light, inset 0 -2px 0 t.$color-bar-edge-dark;
+  border-bottom: 1px solid t.$color-border-strong;
   flex-shrink: 0;
   -webkit-app-region: drag;
   user-select: none;
@@ -65,6 +66,7 @@
 }
 
 .brandName {
+  font-family: t.$font-display;
   font-size: t.$font-size-sm;
   font-weight: t.$font-weight-semibold;
   color: t.$color-text-muted;
@@ -86,19 +88,25 @@
 
 .pillButton {
   padding: t.$space-1 t.$space-3;
-  background-color: t.$color-surface;
-  border: 1px solid t.$color-border;
+  background: t.$gradient-btn;
+  border: 1px solid t.$color-bar-edge-dark;
   border-radius: t.$radius-full;
+  box-shadow: t.$shadow-inset-bevel;
   color: t.$color-text-muted;
   font-size: t.$font-size-xs;
   font-weight: t.$font-weight-medium;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color t.$duration-fast t.$ease-standard, color t.$duration-fast t.$ease-standard;
+  transition: background t.$duration-fast t.$ease-standard, color t.$duration-fast t.$ease-standard, box-shadow t.$duration-fast t.$ease-standard;
 
   &:hover:not(:disabled) {
-    background-color: t.$color-surface-hover;
+    background: t.$gradient-btn-hover;
     color: t.$color-text;
+  }
+
+  &:active:not(:disabled) {
+    background: t.$gradient-btn-pressed;
+    box-shadow: t.$shadow-inset-pressed;
   }
 
   &:disabled {
@@ -120,21 +128,21 @@
   width: 32px;
   height: 24px;
   border-radius: t.$radius-sm;
-  border: 1px solid t.$color-border;
-  background-color: t.$color-surface;
+  border: 1px solid t.$color-bar-edge-dark;
+  background: t.$gradient-btn;
   box-shadow: t.$shadow-inset-bevel;
   font-size: t.$font-size-xs;
   line-height: 1;
   color: t.$color-text-subtle;
-  transition: background-color t.$duration-fast t.$ease-standard, color t.$duration-fast t.$ease-standard, box-shadow t.$duration-fast t.$ease-standard;
+  transition: background t.$duration-fast t.$ease-standard, color t.$duration-fast t.$ease-standard, box-shadow t.$duration-fast t.$ease-standard;
 
   &:hover {
-    background-color: t.$color-surface-hover;
+    background: t.$gradient-btn-hover;
     color: t.$color-text;
   }
 
   &:active {
-    background-color: t.$color-surface-active;
+    background: t.$gradient-btn-pressed;
     box-shadow: t.$shadow-inset-pressed;
   }
 
@@ -144,9 +152,22 @@
     box-shadow: none;
   }
 
-  &.close:hover {
-    background-color: t.$color-accent;
-    color: t.$color-text;
+  // Close is the Luna red candy button: accent gloss gradient at rest.
+  &.close {
+    background: t.$gradient-btn-primary;
+    border-color: t.$color-accent-deep;
+    color: t.$color-on-accent;
+
+    &:hover {
+      background: t.$gradient-btn-primary-hover;
+      border-color: t.$color-accent-hover;
+      color: t.$color-on-accent;
+    }
+
+    &:active {
+      background: t.$gradient-btn-primary;
+      box-shadow: t.$shadow-inset-pressed;
+    }
   }
 }
 
@@ -160,8 +181,9 @@
   justify-content: center;
   gap: t.$space-2;
   padding: t.$space-2;
-  background-color: t.$color-bg-raised;
-  border-top: 1px solid t.$color-border;
+  background: t.$gradient-bar-bottom;
+  box-shadow: inset 0 2px 0 t.$color-bar-edge-dark, inset 0 1px 0 t.$color-bar-edge-light;
+  border-top: 1px solid t.$color-border-strong;
   flex: none;
 }
 
@@ -182,17 +204,31 @@
   transition: background-color t.$duration-fast t.$ease-standard, color t.$duration-fast t.$ease-standard;
 
   &:hover {
-    background-color: t.$color-surface-hover;
+    background: t.$gradient-btn-hover;
+    box-shadow: t.$shadow-inset-bevel;
     color: t.$color-text;
+  }
+
+  // Dock glyphs: soft-filled Lucide (XP taskbar glyphs were chunky
+  // filled shapes, not thin strokes).
+  svg {
+    fill: currentColor;
+    fill-opacity: 0.18;
   }
 }
 
 .dockItemActive {
-  background-color: t.$color-accent-soft;
+  background: t.$gradient-btn-pressed;
+  box-shadow: t.$shadow-inset-pressed;
   color: t.$color-accent-text;
 
+  svg {
+    fill-opacity: 0.38;
+  }
+
   &:hover {
-    background-color: t.$color-accent-soft;
+    background: t.$gradient-btn-pressed;
+    box-shadow: t.$shadow-inset-pressed;
     color: t.$color-accent-text;
   }
 }
@@ -250,9 +286,10 @@
 .panel {
   margin-bottom: t.$space-6;
   padding: t.$space-5;
-  background-color: t.$color-bg-raised;
-  border: 1px solid t.$color-border;
+  background: t.$gradient-panel;
+  border: 1px solid t.$color-border-strong;
   border-radius: t.$radius-lg;
+  box-shadow: t.$shadow-inset-bevel;
 }
 
 .panelHeading {
@@ -314,17 +351,24 @@
 
 .secondaryButton {
   padding: t.$space-2 t.$space-5;
-  background-color: t.$color-surface;
-  border: 1px solid t.$color-border-strong;
-  border-radius: t.$radius-md;
+  background: t.$gradient-btn;
+  border: 1px solid t.$color-bar-edge-dark;
+  border-radius: t.$radius-sm;
+  box-shadow: t.$shadow-inset-bevel;
   color: t.$color-text-muted;
   font-size: t.$font-size-sm;
   font-weight: t.$font-weight-medium;
-  transition: background-color t.$duration-fast t.$ease-standard, color t.$duration-fast t.$ease-standard;
+  transition: background t.$duration-fast t.$ease-standard, border-color t.$duration-fast t.$ease-standard, color t.$duration-fast t.$ease-standard;
 
   &:hover {
-    background-color: t.$color-surface-hover;
+    background: t.$gradient-btn-hover;
+    border-color: t.$color-accent;
     color: t.$color-text;
+  }
+
+  &:active {
+    background: t.$gradient-btn-pressed;
+    box-shadow: t.$shadow-inset-pressed;
   }
 }
 
@@ -332,7 +376,8 @@
 .notice {
   max-width: 42rem;
   padding: t.$space-6;
-  background-color: t.$color-surface;
+  background: t.$gradient-panel;
+  box-shadow: t.$shadow-inset-bevel;
   border: 1px solid t.$color-border-strong;
   border-left: 3px solid t.$color-warning;
   border-radius: t.$radius-lg;

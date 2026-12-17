@@ -27,7 +27,8 @@
 .searchInput {
   background: var(--surface, #0f1320);
   border: 1px solid var(--border-subtle, #23283c);
-  border-radius: 0.5rem;
+  border-radius: 0.25rem;
+  box-shadow: var(--shadow-inset-pressed);
   color: var(--text, #e6e9f2);
   font: inherit;
   padding: 0.45rem 0.85rem;
@@ -54,9 +55,10 @@
   margin: 0;
   padding: 4px;
   list-style: none;
-  background: var(--surface-raised, #141827);
+  background: var(--gradient-panel, #141827);
   border: 1px solid var(--border, #2e3550);
   border-radius: 0.5rem;
+  box-shadow: var(--shadow-inset-bevel), var(--shadow-sm);
   max-height: 16rem;
   overflow-y: auto;
 }
@@ -77,7 +79,7 @@
   cursor: pointer;
 
   &:hover {
-    background: var(--surface-hover, #1a2033);
+    background: var(--gradient-gloss), var(--surface-hover, #1a2033);
   }
 
   small {
@@ -91,7 +93,8 @@
 .select {
   background: var(--surface, #0f1320);
   border: 1px solid var(--border-subtle, #23283c);
-  border-radius: 0.5rem;
+  border-radius: 0.25rem;
+  box-shadow: var(--shadow-inset-pressed);
   color: var(--text, #e6e9f2);
   font: inherit;
   padding: 0.45rem 0.55rem;
