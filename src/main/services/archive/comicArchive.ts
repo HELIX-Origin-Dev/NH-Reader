@@ -23,6 +23,7 @@ import { defaultAdapters } from './adapters';
 import { isSafeArchiveEntryPath } from './guards';
 import { probeArchivers } from './probe';
 import { createExecRunner } from './runner';
+import { getPlatform } from '../../platform';
 import {
   ArchiveTooLargeError,
   NoArchiverAvailableError,
@@ -61,7 +62,7 @@ export interface ComicArchiveOptions {
  * set is present — the probe then runs on the OS tar floor alone.
  */
 function bundledBinDir(): string | undefined {
-  const binary = process.platform === 'win32' ? '7z.exe' : '7zz';
+  const binary = getPlatform().id === 'windows' ? '7z.exe' : '7zz';
   const candidates = app.isPackaged
     ? [path.join(process.resourcesPath, 'bin')]
     : [path.resolve(__dirname, '..', '..', '..', 'build', 'app', 'payload', 'resources', 'bin')];
