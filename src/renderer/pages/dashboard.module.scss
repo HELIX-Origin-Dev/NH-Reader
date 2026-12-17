@@ -26,19 +26,28 @@
   font-size: t.$font-size-sm;
 }
 
+// Modern-XP primary (org visual standard — installer .btn-primary):
+// gradient, deep border, inset bevel + soft shadow, pressed sink.
 .primaryButton {
   padding: t.$space-2 t.$space-4;
-  background-color: t.$color-accent;
-  border: 1px solid transparent;
+  background: linear-gradient(180deg, t.$color-accent-hover, t.$color-accent);
+  border: 1px solid t.$color-accent-deep;
   border-radius: t.$radius-md;
+  box-shadow: t.$shadow-inset-bevel, t.$shadow-sm;
   color: t.$color-on-accent;
   font-size: t.$font-size-sm;
   font-weight: t.$font-weight-semibold;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
   cursor: pointer;
   white-space: nowrap;
 
   &:hover {
-    background-color: t.$color-accent-hover;
+    background: linear-gradient(180deg, t.$color-accent-hover, t.$color-accent-hover);
+  }
+
+  &:active {
+    box-shadow: t.$shadow-inset-pressed;
+    transform: translateY(1px);
   }
 }
 
