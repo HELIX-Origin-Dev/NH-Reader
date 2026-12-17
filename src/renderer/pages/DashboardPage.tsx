@@ -6,9 +6,10 @@ import type {
   CacheStats,
   DownloadProgress,
   LibraryState,
+  NhGallerySummary,
 } from '@shared/types';
-import { DEFAULT_FILTER_SETTINGS } from '@shared/filterEngine';
-import { ArrowRight, Database, Dices, Download, Heart, History, Layers, Shield, type LucideIcon } from 'lucide-react';
+import { DEFAULT_FILTER_SETTINGS, filterGalleries } from '@shared/filterEngine';
+import { ArrowRight, Clock, Database, Dices, Download, Flame, Heart, History, Layers, Shield, type LucideIcon } from 'lucide-react';
 import { useI18n } from '../i18n/I18nProvider';
 import { navigate } from '../app/useRoute';
 import { formatBytes } from '../app/formatBytes';
@@ -20,8 +21,10 @@ import styles from './dashboard.module.scss';
 /**
  * Dashboard — the landing surface: library/download/cache stats up top,
  * then Continue Reading, Downloads (live progress when active) and Recent
- * Favourites panels. All data comes over the bridge and stays live via the
- * library/download/adshield change events.
+ * Favourites panels, followed by the Popular/Latest discovery rails
+ * (org dashboard pattern; data via the same bridge calls Discover
+ * uses, filtered client-side like Browse). All local data stays live
+ * via the library/download/adshield change events.
  */
 const ACTIVE_DOWNLOAD_STATUSES = new Set(['queued', 'downloading', 'retrying', 'packing']);
 
@@ -52,6 +55,8 @@ export function DashboardPage({ settings }: DashboardPageProps) {
   const [adshield, setAdshield] = useState<AdShieldStats | null>(null);
   const [cacheStats, setCacheStats] = useState<CacheStats | null>(null);
   const [auth, setAuth] = useState<AuthState | null>(null);
+  const [popularRaw, setPopularRaw] = useState<NhGallerySummary[]>([]);
+  const [latestRaw, setLatestRaw] = useState<NhGallerySummary[]>([]);
 
   useEffect(() => {
     const desktop = window.desktop;
@@ -76,7 +81,21 @@ export function DashboardPage({ settings }: DashboardPageProps) {
     void desktop.auth.getState().then((state) => {
       if (!cancelled) setAuth(state);
     });
-    // (Latest releases live on Discover now — no rail here.)
+    // Discovery rails (raw first pages; filtering happens in the
+    // memos below so settings/blacklist changes re-filter live).
+    // Failures just omit the rails — the dashboard is local-first.
+    void desktop.api
+      .getPopular()
+      .then((pop) => {
+        if (!cancelled) setPopularRaw(pop);
+      })
+      .catch(() => {});
+    void desktop.api
+      .getLatest(1)
+      .then((res) => {
+        if (!cancelled) setLatestRaw(res.result);
+      })
+      .catch(() => {});
 
     const offAuth = desktop.on.authChanged(setAuth);
     const offLibrary = desktop.on.libraryChanged(setLibrary);
@@ -107,6 +126,16 @@ export function DashboardPage({ settings }: DashboardPageProps) {
   const downloadedIds = useMemo(
     () => new Set((library?.downloads ?? []).map((d) => d.galleryId)),
     [library]
+  );
+
+  const blacklistIds = auth?.accountBlacklistIds ?? [];
+  const popularVisible = useMemo(
+    () => (settings ? filterGalleries(popularRaw, settings.filters, blacklistIds).visible : popularRaw),
+    [popularRaw, settings, blacklistIds]
+  );
+  const latestVisible = useMemo(
+    () => (settings ? filterGalleries(latestRaw, settings.filters, blacklistIds).visible : latestRaw),
+    [latestRaw, settings, blacklistIds]
   );
 
   const openHistoryItem = (galleryId: number, lastPage: number) => {
@@ -419,6 +448,62 @@ export function DashboardPage({ settings }: DashboardPageProps) {
           )}
         </section>
       </div>
+
+      {popularVisible.length > 0 && (
+        <section aria-label={t('discover.popularTitle')}>
+          <div className={styles.panelHeader}>
+            <h2>
+              <Flame size={17} aria-hidden="true" /> {t('discover.popularTitle')}
+            </h2>
+            <button
+              type="button"
+              className={styles.linkButton}
+              onClick={() => navigate({ name: 'browse', view: { kind: 'popular' } })}
+            >
+              {t('discover.viewAll')} <ArrowRight size={14} aria-hidden="true" />
+            </button>
+          </div>
+          <ul className={styles.favGrid}>
+            {popularVisible.slice(0, 5).map((item) => (
+              <li key={`pop-${item.id}`}>
+                <GalleryCard
+                  gallery={item}
+                  blur={blur}
+                  onOpen={(galleryId) => navigate({ name: 'gallery', galleryId })}
+                />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {latestVisible.length > 0 && (
+        <section aria-label={t('discover.latestTitle')}>
+          <div className={styles.panelHeader}>
+            <h2>
+              <Clock size={17} aria-hidden="true" /> {t('discover.latestTitle')}
+            </h2>
+            <button
+              type="button"
+              className={styles.linkButton}
+              onClick={() => navigate({ name: 'discover' })}
+            >
+              {t('discover.viewAll')} <ArrowRight size={14} aria-hidden="true" />
+            </button>
+          </div>
+          <ul className={styles.favGrid}>
+            {latestVisible.slice(0, 10).map((item) => (
+              <li key={`lat-${item.id}`}>
+                <GalleryCard
+                  gallery={item}
+                  blur={blur}
+                  onOpen={(galleryId) => navigate({ name: 'gallery', galleryId })}
+                />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </section>
   );
 }
