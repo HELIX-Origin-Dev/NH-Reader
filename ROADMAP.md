@@ -20,7 +20,7 @@
 | 6 — Packaging + installer (custom Setup shell + NSIS engine) | ✅ Windows publisher-subfolder Start Menu (`HELIX Origin\NH Reader`) + Modern-XP installer (`0.7.0`) |
 | 7 — Docs alignment & portal | ✅ portal docs & branding synced |
 | 8 — Standalone Android app (Capacitor) | ✅ complete & verified (foundation, Keystore storage, mobile UI, native CBZ/offline downloads, Cloudflare WebView, APK release job) |
-| 9 — Standalone iOS app (Capacitor + AltStore / IPA) | 📋 planned next |
+| 9 — Standalone iOS app (Capacitor + AltStore / IPA managers) | 📋 planned for a future release (unsigned/re-signable `.ipa` compatible with AltStore, SideStore, and non-jailbreak App Store IPA managers; optional signing gated behind org secrets) |
 
 ---
 
