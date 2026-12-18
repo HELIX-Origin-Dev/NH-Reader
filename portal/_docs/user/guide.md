@@ -17,8 +17,8 @@ Stat cards summarize your local favourites, collections, reading history, offlin
 ## Discover & Browse
 
 - **Discover → Popular** shows one pinned row of five; **Latest** shows two rows of seven with no pagination.
-- **Browse** (and Search/Tag pages) is a fixed seven-across × three-row grid, paged through the catalog.
-- Every grid backfills from following server pages, so filtered feeds never show short rows — Browse always aims for exactly 21 visible items.
+- **Browse** (and Search/Tag pages) is a fixed seven-across × up to four-row grid (at most 28 items per page on desktop), paged cleanly through the catalog with cursor tracking so page turns never duplicate or skip galleries.
+- Every grid backfills across a bounded batch of server pages (`maxServerPages = 6`) and aligns partial bottom rows into the next page cursor when more pages remain, so grids stay full without hitting upstream rate limits.
 - **Random** (Dashboard/Discover/Browse) opens a random pick directly in the reader, respecting your filters and blacklist.
 - Covers use the native nhentai thumbnail shape; SFW blur can be enabled in Settings.
 

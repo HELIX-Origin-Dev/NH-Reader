@@ -4,6 +4,18 @@ All notable changes to **NH Reader** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.1] - 2026-12-18
+
+### Fixed
+
+- **Browse backfill cursor pagination & 4×7 page cap (`feedPaging.ts`, `BrowsePage.tsx`):** replaced start-page-only backfill with deterministic `(serverPage, offset)` cursor pagination, `seenIds` deduplication across pages, bounded `maxServerPages = 6`, `4×7` (28-item) desktop page target, and partial bottom-row rollover into `nextCursor` so grids stay full without duplicating previous pages or hitting upstream API walls.
+- **Portal table wrapping:** updated shared `portal/_sass/content.scss` and `portal/scripts/build-pages.mjs` (`ASSET_VERSION = '20261218a'`) for horizontal overflow wrapping and clean table columns.
+
+### Changed
+
+- **Split installer resources & Welcome prep progress (`scripts/build/installer.mjs`, `Launcher.cs`, `main.cjs`):** separated setup payload into `embedded.zip` (Electron runtime cached by `runtimeStamp`), standalone `app.asar` (refreshed in place by `appStamp`), and standalone `engine.exe` (`--extract-engine` with progress reporting), updated splash wording, and added Welcome-page engine-prep progress gating `Next` until ready (`/S` waits automatically).
+- **Release failure logs & autofix workflow wiring:** updated `.github/workflows/release.yml` and `.github/workflows/release-scan.yml` with failing-step error-log extraction and bounded autofix PR chaining.
+
 ## [0.7.0] - 2026-12-18
 
 ### Added

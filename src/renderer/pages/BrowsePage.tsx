@@ -3,11 +3,17 @@ import { Dices } from 'lucide-react';
 import type { AppSettings, NhGallerySummary, NhSortOrder, NhTag } from '@shared/types';
 import { DEFAULT_FILTER_SETTINGS, buildSearchQuery, filterGalleries } from '@shared/filterEngine';
 import { pickRandomGallery } from '../app/randomGallery';
-import { collectVisiblePage } from '../app/feedPaging';
+import {
+  buildFeedScopeKey,
+  collectVisiblePage,
+  getFeedPageInput,
+  recordFeedPageResult,
+} from '../app/feedPaging';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n';
 import { applyTagSuggestion, lastWordOf } from '../app/tagQuery';
 import { navigate } from '../app/useRoute';
+import { useIsMobile } from '../app/useIsMobile';
 import type { BrowseView } from '../app/route';
 import { parseDeepLink } from '@shared/deepLink';
 import { navigateForDeepLink } from '../app/deepLinkNav';
@@ -49,14 +55,16 @@ interface FeedState {
   error: boolean;
   items: NhGallerySummary[];
   numPages: number;
+  hasNext: boolean;
   /** Hidden count across all backfilled server pages (pre-filtered feeds). */
   hiddenCount?: number;
 }
 
-const EMPTY_FEED: FeedState = { loading: true, error: false, items: [], numPages: 1 };
+const EMPTY_FEED: FeedState = { loading: true, error: false, items: [], numPages: 1, hasNext: false };
 
 export function BrowsePage({ view, settings }: BrowsePageProps) {
   const { t } = useI18n();
+  const isMobile = useIsMobile();
   const [feed, setFeed] = useState<FeedState>(EMPTY_FEED);
   const [blacklistIds, setBlacklistIds] = useState<number[]>([]);
   const [tag, setTag] = useState<NhTag | null>(null);
@@ -64,9 +72,11 @@ export function BrowsePage({ view, settings }: BrowsePageProps) {
   const [suggestions, setSuggestions] = useState<NhTag[]>([]);
   const [listOpen, setListOpen] = useState(false);
   const [refreshNonce, setRefreshNonce] = useState(0);
-  // Display count: exactly 3 rows of the fixed 7-across grid (same
-  // card size as Discover Latest), backfilled so every slot is filled.
-  const targetCount = 21;
+  // Display count: at most 4 rows of the fixed 7-across desktop grid
+  // (28 items), backfilled with bounded server fetches and aligned to
+  // full rows so grids stay flush without hitting API rate limits.
+  const targetCount = 28;
+  const rowSize = isMobile ? 2 : 7;
 
   // ── Feed fetch ─────────────────────────────────────────────────────────
   // Server-side query shaping: the route keeps the raw user query (for
@@ -89,30 +99,53 @@ export function BrowsePage({ view, settings }: BrowsePageProps) {
       try {
         let items: NhGallerySummary[];
         let numPages = 1;
+        let hasNext = false;
         let hiddenCount: number | undefined;
         if (view.kind === 'popular') {
           items = await desktop.api.getPopular();
         } else {
-          // Backfill: keep fetching server pages until filtering leaves
-          // a full page (bounded; mostly cache hits).
-          const fetchPage = (page: number) =>
+          // Backfill from the exact server-page cursor after the prior
+          // route page so page turns never duplicate or skip galleries.
+          const filters = settings?.filters ?? DEFAULT_FILTER_SETTINGS;
+          const feedKey =
             view.kind === 'latest'
-              ? desktop.api.getLatest(page)
+              ? 'latest'
               : view.kind === 'search'
-                ? desktop.api.search(shapedQuery, view.sort, page)
-                : desktop.api.getTagged(view.tagId, view.sort, page);
-          const collected = await collectVisiblePage({
-            startPage: view.page,
-            fetchPage,
-            filters: settings?.filters ?? DEFAULT_FILTER_SETTINGS,
-            accountBlacklistIds: blacklistIds,
-            targetCount,
-          });
-          items = collected.visible;
-          numPages = collected.numPages;
-          hiddenCount = collected.hiddenCount;
+                ? `search:${shapedQuery}:${view.sort}`
+                : `tag:${view.tagId}:${view.sort}`;
+          const scopeKey = buildFeedScopeKey(feedKey, filters, blacklistIds, targetCount);
+          const { startCursor, excludeIds } = getFeedPageInput(scopeKey, view.page);
+          if (startCursor === null) {
+            items = [];
+            numPages = view.page;
+            hiddenCount = 0;
+          } else {
+            const fetchPage = (page: number) =>
+              view.kind === 'latest'
+                ? desktop.api.getLatest(page)
+                : view.kind === 'search'
+                  ? desktop.api.search(shapedQuery, view.sort, page)
+                  : desktop.api.getTagged(view.tagId, view.sort, page);
+            const collected = await collectVisiblePage({
+              startPage: startCursor.serverPage,
+              startOffset: startCursor.offset,
+              excludeIds,
+              fetchPage,
+              filters,
+              accountBlacklistIds: blacklistIds,
+              targetCount,
+              rowSize,
+            });
+            if (!cancelled) {
+              recordFeedPageResult(scopeKey, view.page, collected.visible, collected.nextCursor);
+            }
+            items = collected.visible;
+            numPages = collected.numPages;
+            hasNext = collected.nextCursor !== null;
+            hiddenCount = collected.hiddenCount;
+          }
         }
-        if (!cancelled) setFeed({ loading: false, error: false, items, numPages, hiddenCount });
+        if (!cancelled) setFeed({ loading: false, error: false, items, numPages, hasNext, hiddenCount });
       } catch {
         if (!cancelled) setFeed((prev) => ({ ...prev, loading: false, error: true }));
       }
@@ -121,7 +154,7 @@ export function BrowsePage({ view, settings }: BrowsePageProps) {
     return () => {
       cancelled = true;
     };
-  }, [view, shapedQuery, refreshNonce, settings, blacklistIds, targetCount]);
+  }, [view, shapedQuery, refreshNonce, settings, blacklistIds, targetCount, rowSize]);
 
   // ── Account blacklist (feeds the filter engine) ────────────────────────
   useEffect(() => {
@@ -360,7 +393,7 @@ export function BrowsePage({ view, settings }: BrowsePageProps) {
             </ul>
           )}
 
-          {feed.numPages > 1 ? (
+          {currentPage > 1 || feed.hasNext ? (
             <nav className={styles.pagination} aria-label={t('browse.sort')}>
               <button
                 type="button"
@@ -370,11 +403,13 @@ export function BrowsePage({ view, settings }: BrowsePageProps) {
               >
                 {t('browse.prev')}
               </button>
-              <span className={styles.pageIndicator}>{currentPage} / {feed.numPages}</span>
+              <span className={styles.pageIndicator}>
+                {feed.hasNext ? t('gallery.pageNumber', { page: currentPage }) : `${currentPage} / ${currentPage}`}
+              </span>
               <button
                 type="button"
                 className={styles.retry}
-                disabled={currentPage >= feed.numPages}
+                disabled={!feed.hasNext}
                 onClick={() => gotoPage(currentPage + 1)}
               >
                 {t('browse.next')}

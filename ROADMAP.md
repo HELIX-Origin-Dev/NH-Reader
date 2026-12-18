@@ -17,10 +17,11 @@
 | 3 — Renderer | ✅ complete & verified (incl. tag-chip polish, audit-fix revival: gallery/library completion, queue drawer, child windows) |
 | 4 — Asset generation (`@imagemagick/magick-wasm`) | 🟡 branding kit wired into the app (full icon tree in `build/icons/`, exe/bundle/window/topbar icons); installer sidebar/header art pending Phase 6 |
 | 5 — Verification | No in-repo test suite (removed); verification is typecheck + lint + clean build via `scripts/check/` |
-| 6 — Packaging + installer (custom Setup shell + NSIS engine) | ✅ Windows publisher-subfolder Start Menu (`HELIX Origin\NH Reader`) + Modern-XP installer (`0.7.0`) |
-| 7 — Docs alignment & portal | ✅ portal docs & branding synced |
+| 6 — Packaging + installer (custom Setup shell + NSIS engine) | ✅ Windows publisher-subfolder Start Menu (`0.7.0`); **Option 1 split extraction + Welcome prep progress + Electron-runtime cache complete locally** |
+| 7 — Docs alignment & portal | ✅ portal docs & branding synced; **portal table wrapping/sizing fix complete locally** |
 | 8 — Standalone Android app (Capacitor) | ✅ complete & verified (foundation, Keystore storage, mobile UI, native CBZ/offline downloads, Cloudflare WebView, APK release job) |
 | 9 — Standalone iOS app (Capacitor + AltStore / IPA managers) | 📋 planned for a future release (unsigned/re-signable `.ipa` compatible with AltStore, SideStore, and non-jailbreak App Store IPA managers; optional signing gated behind org secrets) |
+| Maintenance & CI / Portal Queue | ✅ completed locally (cursor backfill + 4×7 grid cap · split installer + Welcome prep · portal table wrapping · failure-issue error logs + bounded autofix PR) |
 
 ---
 
@@ -379,6 +380,15 @@ code.
 - [ ] `@capacitor/ios` platform setup (`ios/` project with minimal personal-team / re-signable entitlements so free Apple ID signing works without paid-developer capabilities).
 - [ ] Native Swift plugins mirroring Android capabilities (Keychain secure storage, `WKURLSchemeHandler` offline CBZ/folder streaming, interactive `WKWebView` Cloudflare session sharing, and `UIActivityViewController` / Files export).
 - [ ] Automated CI `.ipa` packaging (`Payload/App.app` layout, zero `__MACOSX` entries) compatible with AltStore, SideStore, and non-jailbreak App Store IPA managers, plus HTTPS AltStore source JSON metadata.
+
+---
+
+## Maintenance Queue (completed locally 2026-12-18)
+
+- [x] **Browse backfill cursor pagination & 4×7 row cap (`src/renderer/app/feedPaging.ts`, `src/renderer/pages/BrowsePage.tsx`):** replaced overlapping start-page backfill with deterministic `(serverPage, offset)` cursor tracking + seen-ID deduplication across virtual pages, capped desktop Browse to at most 4 rows × 7 (28 items) with bounded `maxServerPages = 6` to avoid upstream 429 walls, and trimmed incomplete bottom rows into `nextCursor` when more pages remain.
+- [x] **Split installer extraction, Welcome prep progress & Electron runtime cache (Option 1):** built and verified the split-resource single-file installer (`embedded.zip` Electron runtime cached by runtime stamp + standalone `app.asar` refreshed in place + `engine.exe` extracted in the background/on-demand via `--extract-engine` with live percentage progress on the Welcome page gating `Next` until ready, plus updated splash copy; `HELIX_INSTALL_DRYRUN=1` `/S` cold + warm cache verified).
+- [x] **Portal table row/column wrapping fix:** updated `portal/_sass/content.scss` and `portal/scripts/build-pages.mjs` (`.prose-table-wrap`, header `nowrap`, natural word wrapping) so table rows/columns size cleanly without forced mid-cell wrapping.
+- [x] **Release workflow failure-issue error logs & bounded autofix PR:** updated `.github/workflows/release.yml` and `.github/workflows/release-scan.yml` to capture actual failed job/step error snippets in tracking issues and trigger bounded safe autofix PR attempts (strictly manual maintainer approval; auto-merge disabled; breaking fixes auto-rejected).
 
 ---
 
