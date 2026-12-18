@@ -822,8 +822,8 @@ async function main() {
         path.join(electronDist, 'Electron.app', 'Contents', 'MacOS', 'Electron'),
         binaryPath
       );
-      if (exists('build/icons/icon.icns')) {
-        fs.copyFileSync(fromRoot('build/icons/icon.icns'), path.join(resourcesDir, 'icon.icns'));
+      if (exists('build/icons/macos/icon.icns')) {
+        fs.copyFileSync(fromRoot('build/icons/macos/icon.icns'), path.join(resourcesDir, 'icon.icns'));
       }
       fs.writeFileSync(
         path.join(contents, 'Info.plist'),
@@ -878,13 +878,13 @@ async function main() {
       const stockExe = path.join(outDir, platform === 'win' ? 'electron.exe' : 'electron');
       fs.renameSync(stockExe, binaryPath);
       if (platform !== 'win') fs.chmodSync(binaryPath, 0o755);
-      if (platform === 'win' && exists('build/icons/icon.ico')) {
+      if (platform === 'win' && exists('build/icons/windows/icon.ico')) {
         // Stamp the branding-kit icon + version metadata onto the exe
         // (Explorer/taskbar icon, file Properties). Windows-only step;
         // packaging already refuses cross-platform targets.
         log.step(SCOPE, 'stamping exe icon + version metadata (resedit)');
         stampWindowsExe(binaryPath, {
-          iconPath: fromRoot('build', 'icons', 'icon.ico'),
+          iconPath: fromRoot('build', 'icons', 'windows', 'icon.ico'),
           version: appVersion,
           productName,
           companyName: manifest.author ?? '',

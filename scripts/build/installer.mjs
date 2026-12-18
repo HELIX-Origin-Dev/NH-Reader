@@ -471,7 +471,7 @@ async function main() {
         '/reference:System.Windows.Forms.dll',
         `/resource:${zipPath},embedded.zip`,
         `/resource:${stampPath},stamp.txt`,
-        `/win32icon:${fromRoot('build', 'icons', 'icon.ico')}`,
+        `/win32icon:${fromRoot('build', 'icons', 'windows', 'icon.ico')}`,
         `/out:${singleExe}`,
         fromRoot('src', 'installer', 'launcher', 'Launcher.cs'),
         launcherVersionCs,
