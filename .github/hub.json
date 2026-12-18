@@ -1,6 +1,7 @@
 {
   "exclude": false,
   "display_name": "NH Reader",
+  "abbreviation": "NHR",
   "category": "Apps",
   "fallback_description": "Clean desktop doujin reader, two-layer hard-filtering catalog browser, Personal API Key account sync, and direct offline CBZ library for nhentai.net.",
   "featured": true,
