@@ -3,7 +3,7 @@ title: "Hard Filters & Tag Blacklist"
 description: "Unlike the nhentai website—which only greys out blacklisted galleries while leaving them scattered across every page— NH Reader applies a Two-Layer Hard-Filter Engine:"
 slug: "user/hard-filters"
 category: "User"
-weight: 2
+weight: 6
 ---
 
 Unlike the nhentai website—which only greys out blacklisted galleries while leaving them scattered across every page—**NH Reader** applies a **Two-Layer Hard-Filter Engine**:
