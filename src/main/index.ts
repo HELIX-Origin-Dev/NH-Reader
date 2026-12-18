@@ -247,6 +247,18 @@ if (!app.requestSingleInstanceLock()) {
     // the store starts from in-memory defaults so this is the only wait.
     await store.init();
 
+    // Bounded quit flush (shared pattern): pending store writes settle
+    // before exit, but background writers can never hang the quit — the
+    // 3s deadline wins and the second app.quit() passes the guard.
+    let quitFlushed = false;
+    app.on('will-quit', (event) => {
+      if (quitFlushed) return;
+      event.preventDefault();
+      quitFlushed = true;
+      const deadline = new Promise((resolve) => setTimeout(resolve, 3000));
+      void Promise.race([store.flushAll(), deadline]).finally(() => app.quit());
+    });
+
     // Initial window background follows the persisted colour scheme
     // (the renderer re-resolves live on change; this only covers the
     // first paint before settings arrive).

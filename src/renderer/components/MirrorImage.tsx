@@ -33,6 +33,12 @@ export interface MirrorImageProps {
 const DIRECT = /^(?:nh-local:|data:|blob:)/i;
 const HTTP = /^https?:\/\//i;
 
+/** 1×1 transparent GIF swapped in after the last mirror fails (or no mirror
+ *  exists) so surfaces never render the broken-image glyph — container
+ *  backgrounds carry the visual instead. */
+const TRANSPARENT_PIXEL =
+  'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==';
+
 function mirrorUrls(
   src: string | undefined,
   relPath: string | undefined,
@@ -73,9 +79,11 @@ export const MirrorImage = forwardRef<HTMLImageElement, MirrorImageProps>(functi
   ref
 ) {
   const [attempt, setAttempt] = useState(0);
+  const [exhausted, setExhausted] = useState(false);
 
   useEffect(() => {
     setAttempt(0);
+    setExhausted(false);
   }, [src, relPath, galleryId, kind]);
 
   const mirrors = useMemo(
@@ -84,11 +92,12 @@ export const MirrorImage = forwardRef<HTMLImageElement, MirrorImageProps>(functi
   );
 
   const current = mirrors[Math.min(attempt, Math.max(0, mirrors.length - 1))] ?? '';
+  const displaySrc = exhausted || !current ? TRANSPARENT_PIXEL : current;
 
   return (
     <img
       ref={ref}
-      src={current}
+      src={displaySrc}
       alt={alt}
       className={className}
       style={style}
@@ -97,6 +106,7 @@ export const MirrorImage = forwardRef<HTMLImageElement, MirrorImageProps>(functi
       onLoad={onLoad}
       onError={() => {
         if (attempt < mirrors.length - 1) setAttempt((a) => a + 1);
+        else setExhausted(true);
       }}
     />
   );

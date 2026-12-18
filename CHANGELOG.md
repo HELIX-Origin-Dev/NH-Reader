@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.6.3] - 2026-12-18
+
+### Fixed
+
+- **Title-bar/public icons refreshed:** the public favicon/PWA set under `src/renderer/public/` was the pre-regeneration mark — re-copied from the current branding kit so the title bar and shortcuts show the new manga-book artwork.
+- **MirrorImage final-failure placeholder:** after the last CDN mirror fails, a transparent pixel is swapped in (themed cover background shows through) instead of leaving the broken-image glyph.
+- **Bounded quit flush:** pending store writes now settle (max 3s) before exit instead of racing process shutdown; background writers can never hang the quit.
+- **Installer first launch:** the single-file setup stub now shows a splash while the one-time payload extraction runs and keeps the extraction cache under `%LOCALAPPDATA%\HELIX-Origin\` instead of `%TEMP%` (survives temp cleanup, so repeat launches stay instant).
+
 ## [0.6.2] - 2026-12-18
 
 ### Changed
