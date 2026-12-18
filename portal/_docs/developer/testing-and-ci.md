@@ -1,7 +1,7 @@
 ---
-title: "Building & Checking"
+title: "Testing & CI"
 description: "How NH Reader is built and checked locally: the dev loop, the package.json commands, and the check scripts."
-slug: "developer/building-and-testing"
+slug: "developer/testing-and-ci"
 category: "Developer"
 weight: 8
 ---
