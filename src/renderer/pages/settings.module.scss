@@ -398,3 +398,42 @@
     gap: 0.35rem;
   }
 }
+
+@media (max-width: 640px) {
+  .cardGrid {
+    column-width: auto;
+    columns: 1;
+  }
+
+  .windowOverlay {
+    padding: var(--safe-top, 0px) 0 var(--safe-bottom, 0px);
+  }
+
+  .windowPanel,
+  .windowPanelWide {
+    width: 100%;
+    height: 100%;
+    max-height: 100%;
+    border-radius: 0;
+    border: none;
+  }
+
+  .pageEmbedded .row {
+    grid-template-columns: 1fr;
+  }
+
+  .input {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .profileCreate {
+    flex-wrap: wrap;
+  }
+
+  .secondaryButton,
+  .select,
+  .input {
+    min-height: 40px;
+  }
+}

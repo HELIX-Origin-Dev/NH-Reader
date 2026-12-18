@@ -11,7 +11,7 @@ import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
   {
-    ignores: ['dist/**', 'dist-electron/**', 'node_modules/**', 'build/**', '.cache/**', 'coverage/**'],
+    ignores: ['dist/**', 'dist-electron/**', 'node_modules/**', 'build/**', 'android/**', '.cache/**', 'coverage/**'],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,

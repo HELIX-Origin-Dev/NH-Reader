@@ -20,6 +20,16 @@
   display: flex;
   gap: 0.25rem;
   border-bottom: 1px solid var(--border-subtle, #23283c);
+
+  @media (max-width: 640px) {
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+  }
 }
 
 .tab {
@@ -31,6 +41,12 @@
   cursor: pointer;
   font: inherit;
   padding: 0.5rem 0.9rem;
+  white-space: nowrap;
+  flex-shrink: 0;
+
+  @media (max-width: 640px) {
+    min-height: 44px;
+  }
 
   &:hover {
     color: var(--text, #e6e9f2);
@@ -50,6 +66,11 @@
   list-style: none;
   margin: 0;
   padding: 0;
+
+  @media (max-width: 640px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.65rem;
+  }
 }
 
 .tabActions {

@@ -8,7 +8,7 @@ weight: 2
 
 ## Navigation
 
-NH Reader opens on the **Dashboard**. The bottom dock is icon-only (hover for titles) with five destinations: **Dashboard, Discover, Search, Library, Settings**. The top bar has Back, global search, and status pills (account, blacklist count, AdShield). Pressing **Back** returns to the exact page, filter, and scroll position you left.
+NH Reader opens on the **Dashboard**. The full-width bottom dock is icon-only (hover for tooltips) with six destinations: **Dashboard, Discover, Search, Library, Downloads, Settings**. The minimal top bar holds the brand button, Back, and window controls (plus a transient Cloudflare verification prompt when needed) — search, account, downloads, and privacy toggles live on their owning pages. Pressing **Back** returns to the exact page, filter, and scroll position you left.
 
 ## Dashboard
 
@@ -45,7 +45,7 @@ One destination with internal tabs: **Favourites** (local), **Account favourites
 
 ## Downloads
 
-The **Download Queue** (title bar / Settings) shows live jobs with progress, speed, retry countdowns, and clear-finished, plus queue presets. Downloads build real `.cbz` archives off the UI thread, with mirror fallthrough and exponential-backoff retries.
+The **Downloads** destination in the bottom dock (and the queue drawer opened from Library / Settings) shows live jobs with progress, speed, retry countdowns, and clear-finished, plus queue presets. Downloads build real `.cbz` archives off the UI thread, with mirror fallthrough and exponential-backoff retries.
 
 ## Settings & privacy
 
@@ -54,7 +54,7 @@ The **Download Queue** (title bar / Settings) shows live jobs with progress, spe
 - **Privacy:** SFW cover blur, **AdShield** on/off with live status, boss key (hide/show all windows, synced with the lock overlay), launch PIN lock, and deep-link opt-in.
 - **Appearance:** dark/light/system follows your OS when set to system.
 
-AdShield blocks ad/popunder requests at the session level; its pill in the title bar shows when it's active.
+AdShield blocks ad/popunder requests at the session level; live block counts appear on the Dashboard and in Settings → Privacy.
 
 ## Deep links (opt-in)
 

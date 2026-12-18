@@ -13,6 +13,11 @@
   margin: -0.75rem;
   border-radius: 0.75rem;
   overflow: hidden;
+
+  @media (max-width: 640px) {
+    margin: -1rem;
+    border-radius: 0;
+  }
 }
 
 .bgObsidian {
@@ -31,10 +36,16 @@
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  padding: 0.5rem 0.85rem;
+  padding: calc(0.5rem + var(--safe-top, 0px)) 0.85rem 0.5rem;
   border-bottom: 1px solid var(--border-subtle, #23283c);
   background: color-mix(in srgb, #000 35%, transparent);
   flex: none;
+
+  @media (max-width: 640px) {
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    padding: calc(0.45rem + var(--safe-top, 0px)) 0.65rem 0.45rem;
+  }
 }
 
 .barButton {
@@ -75,6 +86,21 @@
   align-items: center;
   gap: 0.4rem;
   flex: none;
+
+  @media (max-width: 640px) {
+    order: 3;
+    width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+  }
+}
+
+.hudHidden {
+  display: none;
 }
 
 .barButtonActive {
@@ -206,8 +232,13 @@
   align-items: center;
   justify-content: center;
   gap: 0.75rem;
-  padding: 0.5rem;
+  padding: 0.5rem 0.5rem calc(0.5rem + var(--safe-bottom, 0px));
   border-top: 1px solid var(--border-subtle, #23283c);
   background: color-mix(in srgb, #000 35%, transparent);
   flex: none;
+
+  @media (max-width: 640px) {
+    gap: 0.5rem;
+    padding: 0.5rem 0.65rem calc(0.5rem + var(--safe-bottom, 0px));
+  }
 }

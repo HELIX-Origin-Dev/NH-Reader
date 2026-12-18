@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowLeft, Compass, Download, LayoutGrid, Library, Search, Settings } from 'lucide-react';
 import styles from './App.module.scss';
-import type { AppInfo, AppSettings, AuthState, LibraryState } from '@shared/types';
+import type { AppInfo, AppSettings, AuthState, DownloadProgress, LibraryState } from '@shared/types';
 import { isSupportedLocale } from '@shared/types';
 import { navigateForDeepLink } from './app/deepLinkNav';
 import { navSectionFor, routeToHash, surfaceKey } from './app/route';
+import { useIsMobile } from './app/useIsMobile';
 import { windowControlLayout } from './app/windowControls';
 import { createScrollMemory, shouldSaveScroll, type ScrollMemory } from './app/scrollMemory';
 import { WindowControls } from './components/WindowControls';
@@ -105,6 +106,7 @@ function Shell({
   onQuit: () => void;
 }) {
   const { t } = useI18n();
+  const isMobile = useIsMobile();
   const route = useRoute();
   const activeNav = navSectionFor(route);
   const currentHash = routeToHash(route);
@@ -138,15 +140,26 @@ function Shell({
   }, [settings, pinArmedAtLaunch]);
   const locked = Boolean(settings?.pinEnabled && pinArmedAtLaunch && !unlocked);
 
-  // ── Shell badge state (library / auth) ───────────────────────────────
+  // ── Shell badge state (library / auth / active downloads) ────────────
   const [library, setLibrary] = useState<LibraryState | null>(null);
   const [auth, setAuth] = useState<AuthState | null>(null);
+  const [activeDownloadsCount, setActiveDownloadsCount] = useState(0);
   const [queueOpen, setQueueOpen] = useState(false);
 
   useEffect(() => {
     const desktop = window.desktop;
     if (!desktop) return;
     let cancelled = false;
+    const isActiveStatus = (status: DownloadProgress['status']) =>
+      status === 'queued' || status === 'downloading' || status === 'retrying' || status === 'packing';
+    const progressMap = new Map<number, DownloadProgress['status']>();
+    const syncActiveCount = () => {
+      let count = 0;
+      for (const status of progressMap.values()) {
+        if (isActiveStatus(status)) count++;
+      }
+      setActiveDownloadsCount(count);
+    };
 
     void desktop.library.get().then((state) => {
       if (!cancelled) setLibrary(state);
@@ -154,11 +167,21 @@ function Shell({
     void desktop.auth.getState().then((state) => {
       if (!cancelled) setAuth(state);
     });
+    void desktop.downloads.getActive().then((list) => {
+      if (cancelled) return;
+      progressMap.clear();
+      for (const item of list) progressMap.set(item.galleryId, item.status);
+      syncActiveCount();
+    });
 
     const offLibrary = desktop.on.libraryChanged(setLibrary);
     const offAuth = desktop.on.authChanged(setAuth);
     const offCf = desktop.on.cloudflareRequired(() => {
       setAuth((prev) => (prev ? { ...prev, cloudflareRequired: true } : prev));
+    });
+    const offDownload = desktop.on.downloadProgress((progress) => {
+      progressMap.set(progress.galleryId, progress.status);
+      syncActiveCount();
     });
 
     return () => {
@@ -166,6 +189,7 @@ function Shell({
       offLibrary();
       offAuth();
       offCf();
+      offDownload();
     };
   }, []);
 
@@ -363,59 +387,100 @@ function Shell({
     badge?: number;
     active: boolean;
     onClick: () => void;
-  }> = [
-    {
-      key: 'dashboard',
-      icon: <LayoutGrid size={20} aria-hidden="true" />,
-      label: t('nav.dashboard'),
-      active: activeNav === 'dashboard',
-      onClick: () => navigate({ name: 'dashboard' }),
-    },
-    {
-      key: 'discover',
-      icon: <Compass size={20} aria-hidden="true" />,
-      label: t('nav.discover'),
-      active: activeNav === 'discover',
-      onClick: () => navigate({ name: 'discover' }),
-    },
-    {
-      key: 'search',
-      icon: <Search size={20} aria-hidden="true" />,
-      label: t('nav.search'),
-      active: route.name === 'browse' && route.view.kind === 'search',
-      onClick: () => navigate({ name: 'browse', view: { kind: 'search', query: '', sort: 'date', page: 1 } }),
-    },
-    {
-      // Library: favourites, account favourites, history, collections.
-      // Downloads graduated to its own destination (next item).
-      key: 'library',
-      icon: <Library size={20} aria-hidden="true" />,
-      label: t('library.title'),
-      badge: (library?.localFavorites.length ?? 0) + (library?.downloads.length ?? 0),
-      active: route.name === 'library',
-      onClick: () => navigate({ name: 'library' }),
-    },
-    {
-      key: 'downloads',
-      icon: <Download size={20} aria-hidden="true" />,
-      label: t('library.tab.downloads'),
-      active: activeNav === 'downloads',
-      onClick: () => navigate({ name: 'downloads' }),
-    },
-    {
-      key: 'settings',
-      icon: <Settings size={20} aria-hidden="true" />,
-      label: t('nav.settings'),
-      active: activeNav === 'settings',
-      onClick: () => navigate({ name: 'settings' }),
-    },
-  ];
+  }> = isMobile
+    ? [
+        {
+          key: 'dashboard',
+          icon: <LayoutGrid size={20} aria-hidden="true" />,
+          label: t('nav.dashboard'),
+          active: activeNav === 'dashboard',
+          onClick: () => navigate({ name: 'dashboard' }),
+        },
+        {
+          key: 'browse',
+          icon: <Compass size={20} aria-hidden="true" />,
+          label: t('nav.browse'),
+          active: activeNav === 'discover' || activeNav === 'browse',
+          onClick: () => navigate({ name: 'discover' }),
+        },
+        {
+          key: 'library',
+          icon: <Library size={20} aria-hidden="true" />,
+          label: t('library.title'),
+          badge: (library?.localFavorites.length ?? 0) + (library?.downloads.length ?? 0),
+          active: route.name === 'library',
+          onClick: () => navigate({ name: 'library' }),
+        },
+        {
+          key: 'downloads',
+          icon: <Download size={20} aria-hidden="true" />,
+          label: t('library.tab.downloads'),
+          badge: activeDownloadsCount > 0 ? activeDownloadsCount : undefined,
+          active: activeNav === 'downloads',
+          onClick: () => navigate({ name: 'downloads' }),
+        },
+        {
+          key: 'settings',
+          icon: <Settings size={20} aria-hidden="true" />,
+          label: t('nav.settings'),
+          active: activeNav === 'settings',
+          onClick: () => navigate({ name: 'settings' }),
+        },
+      ]
+    : [
+        {
+          key: 'dashboard',
+          icon: <LayoutGrid size={20} aria-hidden="true" />,
+          label: t('nav.dashboard'),
+          active: activeNav === 'dashboard',
+          onClick: () => navigate({ name: 'dashboard' }),
+        },
+        {
+          key: 'discover',
+          icon: <Compass size={20} aria-hidden="true" />,
+          label: t('nav.discover'),
+          active: activeNav === 'discover',
+          onClick: () => navigate({ name: 'discover' }),
+        },
+        {
+          key: 'search',
+          icon: <Search size={20} aria-hidden="true" />,
+          label: t('nav.search'),
+          active: route.name === 'browse' && route.view.kind === 'search',
+          onClick: () => navigate({ name: 'browse', view: { kind: 'search', query: '', sort: 'date', page: 1 } }),
+        },
+        {
+          // Library: favourites, account favourites, history, collections.
+          // Downloads graduated to its own destination (next item).
+          key: 'library',
+          icon: <Library size={20} aria-hidden="true" />,
+          label: t('library.title'),
+          badge: (library?.localFavorites.length ?? 0) + (library?.downloads.length ?? 0),
+          active: route.name === 'library',
+          onClick: () => navigate({ name: 'library' }),
+        },
+        {
+          key: 'downloads',
+          icon: <Download size={20} aria-hidden="true" />,
+          label: t('library.tab.downloads'),
+          active: activeNav === 'downloads',
+          onClick: () => navigate({ name: 'downloads' }),
+        },
+        {
+          key: 'settings',
+          icon: <Settings size={20} aria-hidden="true" />,
+          label: t('nav.settings'),
+          active: activeNav === 'settings',
+          onClick: () => navigate({ name: 'settings' }),
+        },
+      ];
 
+  const showMobileBrowseSubnav = isMobile && (route.name === 'discover' || route.name === 'browse');
   const winControls = windowControlLayout(info?.platform, info?.windowControls);
 
   return (
     <div className={styles.shell}>
-      <header className={`${styles.topbar} ${winControls.kind === 'native' ? styles.topbarMac : ''}`}>
+      <header className={`${styles.topbar} ${info?.platform === 'darwin' && winControls.kind === 'native' ? styles.topbarMac : ''}`}>
         <div className={styles.topLeft}>
           <button
             type="button"
@@ -455,6 +520,38 @@ function Shell({
         <WindowControls platform={info?.platform} controls={info?.windowControls} />
       </header>
 
+      {showMobileBrowseSubnav ? (
+        <div className={styles.mobileSubnav} role="tablist" aria-label={t('nav.browse')}>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={route.name === 'discover'}
+            className={`${styles.mobileSubnavBtn} ${route.name === 'discover' ? styles.mobileSubnavBtnActive : ''}`}
+            onClick={() => navigate({ name: 'discover' })}
+          >
+            {t('nav.discover')}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={route.name === 'browse' && route.view.kind === 'latest'}
+            className={`${styles.mobileSubnavBtn} ${route.name === 'browse' && route.view.kind === 'latest' ? styles.mobileSubnavBtnActive : ''}`}
+            onClick={() => navigate({ name: 'browse', view: { kind: 'latest', page: 1 } })}
+          >
+            {t('browse.sortDate')}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={route.name === 'browse' && route.view.kind === 'search'}
+            className={`${styles.mobileSubnavBtn} ${route.name === 'browse' && route.view.kind === 'search' ? styles.mobileSubnavBtnActive : ''}`}
+            onClick={() => navigate({ name: 'browse', view: { kind: 'search', query: '', sort: 'date', page: 1 } })}
+          >
+            {t('nav.search')}
+          </button>
+        </div>
+      ) : null}
+
       <main ref={contentRef} className={styles.content}>
         {content}
       </main>
@@ -466,19 +563,20 @@ function Shell({
         onSettings={onSettings}
       />
 
-      <nav className={styles.dock} aria-label={t('nav.dashboard')}>
+      <nav className={isMobile ? `${styles.dock} ${styles.mobileDock}` : styles.dock} aria-label={t('nav.dashboard')}>
         {dockItems.map((item) => (
           <button
             key={item.key}
             type="button"
             data-testid={`dock-${item.key}`}
-            className={`${styles.dockItem} ${item.active ? styles.dockItemActive : ''}`}
+            className={`${isMobile ? styles.mobileDockItem : styles.dockItem} ${item.active ? styles.dockItemActive : ''}`}
             aria-current={item.active ? 'page' : undefined}
             aria-label={item.label}
             title={item.label}
             onClick={item.onClick}
           >
             <span className={styles.dockIcon} aria-hidden="true">{item.icon}</span>
+            {isMobile ? <span className={styles.mobileDockLabel}>{item.label}</span> : null}
             {item.badge ? <span className={styles.dockBadge}>{item.badge}</span> : null}
           </button>
         ))}

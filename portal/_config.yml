@@ -1,8 +1,7 @@
 # NH Reader documentation — configuration for the Obsidian theme.
-# Docs-only site: content lives in _docs/ (converted from the former
-# mdBook docs/ folder); configuration is per site, here in _config.yml.
-# Consumed at build time by scripts/build-pages.mjs and at runtime by
-# assets/js/site-config.js (merged over assets/js/config.js defaults).
+# Docs-only site: content lives in _docs/; configuration is per site,
+# here in _config.yml. Consumed at build time by scripts/build-pages.mjs
+# and at runtime by assets/js/site-config.js (no defaults elsewhere).
 
 title: "NH Reader Documentation"
 description: "User and developer documentation for NH Reader — desktop doujin reader, hard-filtering catalog browser, account sync, and offline CBZ library for nhentai.net."

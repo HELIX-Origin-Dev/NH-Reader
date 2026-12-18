@@ -38,6 +38,11 @@ export function ReaderPage({ galleryId, page, offline, settings }: ReaderPagePro
   const [error, setError] = useState(false);
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const pageRefs = useRef<Map<number, HTMLImageElement>>(new Map());
+  const [hudVisible, setHudVisible] = useState(true);
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const swipedRef = useRef(false);
+  const isAndroid =
+    typeof document !== 'undefined' && document.documentElement.dataset.platform === 'android';
 
   const readerProp = settings?.reader;
   // HUD edits apply immediately from the update's own returned settings
@@ -291,7 +296,7 @@ export function ReaderPage({ galleryId, page, offline, settings }: ReaderPagePro
 
   return (
     <div className={`${styles.reader} ${backgroundClass}`}>
-      <header className={styles.bar}>
+      <header className={`${styles.bar} ${hudVisible ? '' : styles.hudHidden}`}>
         <button
           type="button"
           className={styles.barButton}
@@ -345,16 +350,18 @@ export function ReaderPage({ galleryId, page, offline, settings }: ReaderPagePro
             <option value="height">{t('settings.reader.fitHeight')}</option>
             <option value="original">{t('settings.reader.fitOriginal')}</option>
           </select>
-          <button
-            type="button"
-            data-testid="reader-fullscreen"
-            className={styles.barButton}
-            aria-label={t('reader.fullscreen')}
-            title={t('reader.fullscreen')}
-            onClick={toggleFullscreen}
-          >
-            <Maximize size={16} aria-hidden="true" />
-          </button>
+          {!isAndroid ? (
+            <button
+              type="button"
+              data-testid="reader-fullscreen"
+              className={styles.barButton}
+              aria-label={t('reader.fullscreen')}
+              title={t('reader.fullscreen')}
+              onClick={toggleFullscreen}
+            >
+              <Maximize size={16} aria-hidden="true" />
+            </button>
+          ) : null}
         </div>
 
         <span className={styles.barPage}>
@@ -366,7 +373,16 @@ export function ReaderPage({ galleryId, page, offline, settings }: ReaderPagePro
       {error ? <p className={styles.notice}>{t('browse.error')}</p> : null}
 
       {doc ? (
-        <div ref={scrollerRef} className={styles.canvas} data-mode={mode}>
+        <div
+          ref={scrollerRef}
+          className={styles.canvas}
+          data-mode={mode}
+          onClick={
+            mode === 'webtoon'
+              ? () => setHudVisible((visible) => !visible)
+              : undefined
+          }
+        >
           {mode === 'webtoon' ? (
             doc.pages.map((url, index) => (
               <MirrorImage
@@ -386,11 +402,41 @@ export function ReaderPage({ galleryId, page, offline, settings }: ReaderPagePro
           ) : (
             <div
               className={`${styles.spread} ${direction === 'rtl' ? styles.spreadRtl : ''}`}
+              onTouchStart={(event) => {
+                if (event.touches.length !== 1) {
+                  touchStartRef.current = null;
+                  return;
+                }
+                const touch = event.touches[0];
+                touchStartRef.current = { x: touch.clientX, y: touch.clientY };
+              }}
+              onTouchEnd={(event) => {
+                const start = touchStartRef.current;
+                touchStartRef.current = null;
+                if (!start || event.changedTouches.length !== 1) return;
+                const touch = event.changedTouches[0];
+                const dx = touch.clientX - start.x;
+                const dy = touch.clientY - start.y;
+                if (Math.abs(dx) >= 48 && Math.abs(dy) < 40) {
+                  swipedRef.current = true;
+                  window.setTimeout(() => {
+                    swipedRef.current = false;
+                  }, 300);
+                  // Swipe left advances in LTR (mirrored in RTL).
+                  step(dx < 0 ? direction !== 'rtl' : direction === 'rtl');
+                }
+              }}
               onClick={(event) => {
-                // Click left half goes back in reading order — mirrored in RTL.
+                if (swipedRef.current) return;
                 const rect = event.currentTarget.getBoundingClientRect();
-                const onLeft = event.clientX - rect.left < rect.width / 2;
-                step(onLeft === (direction !== 'rtl'));
+                const ratio = rect.width > 0 ? (event.clientX - rect.left) / rect.width : 0.5;
+                if (ratio < 0.28) {
+                  step(direction === 'rtl');
+                } else if (ratio > 0.72) {
+                  step(direction !== 'rtl');
+                } else {
+                  setHudVisible((visible) => !visible);
+                }
               }}
             >
               {visiblePages.map((n) => (
@@ -410,7 +456,7 @@ export function ReaderPage({ galleryId, page, offline, settings }: ReaderPagePro
       ) : null}
 
       {mode !== 'webtoon' && doc ? (
-        <nav className={styles.controls}>
+        <nav className={`${styles.controls} ${hudVisible ? '' : styles.hudHidden}`}>
           <button type="button" className={styles.barButton} onClick={() => step(false)}>
             {t('browse.prev')}
           </button>

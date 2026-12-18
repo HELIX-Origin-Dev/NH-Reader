@@ -27,4 +27,8 @@
   border: 1px solid t.$color-warning;
   color: t.$color-warning;
   background: color-mix(in srgb, t.$color-warning 8%, transparent);
+
+  @media (max-width: 640px) {
+    flex-wrap: wrap;
+  }
 }

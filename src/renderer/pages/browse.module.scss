@@ -36,6 +36,11 @@
   flex: 1;
   max-width: 32rem;
   width: 100%;
+
+  @media (max-width: 640px) {
+    min-width: 0;
+    max-width: 100%;
+  }
 }
 
 /* Last-word tag autocomplete dropdown, anchored under the search box. */
@@ -44,6 +49,12 @@
   flex: 1;
   max-width: 32rem;
   min-width: 18rem;
+
+  @media (max-width: 640px) {
+    min-width: 0;
+    max-width: 100%;
+    flex-basis: 100%;
+  }
 }
 
 .suggestionList {
@@ -185,6 +196,20 @@
   .latestGrid,
   .gridRail {
     grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .grid,
+  .latestGrid,
+  .gridRail {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.65rem;
+  }
+
+  .select {
+    min-height: 44px;
+    flex: 1 1 auto;
   }
 }
 

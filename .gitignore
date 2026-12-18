@@ -82,3 +82,17 @@ scripts/assets/
 *.tmp
 *.bak
 *.orig
+
+# ── Android / Capacitor ────────────────────────────────────────────────────
+# Generated Gradle outputs, local SDK pointers, and synced web assets
+# stay out of git; Android release binaries/keystores never commit as blobs.
+android/.gradle/
+android/app/build/
+android/build/
+android/local.properties
+android/capacitor-cordova-android-plugins/
+android/app/src/main/assets/public/
+*.apk
+*.aab
+*.keystore
+*.jks

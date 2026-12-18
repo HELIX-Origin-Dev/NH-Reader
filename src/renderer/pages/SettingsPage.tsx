@@ -108,6 +108,7 @@ export function SettingsPage({
 
   // Debug-logging toggle operates on this mode's own log-level key
   // only, so dev and production settings never override each other.
+  const isAndroid = info?.platform === 'android';
   const packaged = info?.isPackaged ?? false;
   const modeLogLevel = packaged ? settings.prodLogLevel : settings.devLogLevel;
 
@@ -260,20 +261,22 @@ export function SettingsPage({
             <option value="cbz">{t('settings.downloads.formatCbz')}</option>
           </select>
         </Row>
-        <Row label={t('settings.downloads.dir')}>
-          <span className={styles.plain}>{settings.downloadDir || '—'}</span>
-          <button
-            type="button"
-            className={styles.secondaryButton}
-            onClick={() => {
-              void window.desktop?.settings.pickDownloadDir().then((downloadDir) => {
-                if (downloadDir) patch({ downloadDir });
-              });
-            }}
-          >
-            {t('settings.downloads.choose')}
-          </button>
-        </Row>
+        {!isAndroid ? (
+          <Row label={t('settings.downloads.dir')}>
+            <span className={styles.plain}>{settings.downloadDir || '—'}</span>
+            <button
+              type="button"
+              className={styles.secondaryButton}
+              onClick={() => {
+                void window.desktop?.settings.pickDownloadDir().then((downloadDir) => {
+                  if (downloadDir) patch({ downloadDir });
+                });
+              }}
+            >
+              {t('settings.downloads.choose')}
+            </button>
+          </Row>
+        ) : null}
         <Row label={t('settings.downloads.concurrency')}>
           <NumberField
             value={settings.downloadQueue.maxConcurrency}
@@ -324,24 +327,26 @@ export function SettingsPage({
 
       {/* ── Privacy ─────────────────────────────────────────────────── */}
       <Panel title={t('settings.privacy.title')}>
-        <Row label={t('settings.privacy.adshield')}>
-          <label className={styles.checkLabel}>
-            <input
-              type="checkbox"
-              data-testid="adshield-toggle"
-              checked={settings.adshieldEnabled}
-              onChange={(event) => patch({ adshieldEnabled: event.target.checked })}
-            />
-            {t('settings.privacy.adshield')}
-          </label>
-          <span className={styles.plain} data-testid="adshield-status">
-            {!settings.adshieldEnabled
-              ? t('settings.privacy.adshieldDisabled')
-              : adshield?.working
-                ? t('settings.privacy.adshieldWorking')
-                : t('settings.privacy.adshieldNotWorking')}
-          </span>
-        </Row>
+        {!isAndroid ? (
+          <Row label={t('settings.privacy.adshield')}>
+            <label className={styles.checkLabel}>
+              <input
+                type="checkbox"
+                data-testid="adshield-toggle"
+                checked={settings.adshieldEnabled}
+                onChange={(event) => patch({ adshieldEnabled: event.target.checked })}
+              />
+              {t('settings.privacy.adshield')}
+            </label>
+            <span className={styles.plain} data-testid="adshield-status">
+              {!settings.adshieldEnabled
+                ? t('settings.privacy.adshieldDisabled')
+                : adshield?.working
+                  ? t('settings.privacy.adshieldWorking')
+                  : t('settings.privacy.adshieldNotWorking')}
+            </span>
+          </Row>
+        ) : null}
         <Row label="">
           <label className={styles.checkLabel}>
             <input
@@ -353,47 +358,51 @@ export function SettingsPage({
             {t('settings.privacy.sfwBlur')}
           </label>
         </Row>
-        <Row label={t('settings.privacy.bossKey')}>
-          <CommaListField
-            values={settings.bossKey ? [settings.bossKey] : []}
-            onCommit={(values) => patch({ bossKey: values[0] ?? '' })}
-          />
-        </Row>
-        <Row label="">
-          <label className={styles.checkLabel}>
-            <input
-              type="checkbox"
-              data-testid="deep-links-toggle"
-              checked={settings.registerDeepLinks}
-              onChange={(event) => patch({ registerDeepLinks: event.target.checked })}
-            />
-            {t('settings.privacy.deepLinks')}
-          </label>
-        </Row>
-        <Row label="">
-          <label className={styles.checkLabel}>
-            <input
-              type="checkbox"
-              data-testid="log-toggle"
-              checked={modeLogLevel === 'debug'}
-              onChange={(event) =>
-                // On bypasses this mode's default with debug logging; off
-                // restores this mode's default (dev: info, production:
-                // null). Only this mode's key is written.
-                patch(
-                  event.target.checked
-                    ? packaged
-                      ? { prodLogLevel: 'debug' }
-                      : { devLogLevel: 'debug' }
-                    : packaged
-                      ? { prodLogLevel: null }
-                      : { devLogLevel: 'info' }
-                )
-              }
-            />
-            {t('settings.privacy.debugLogging')}
-          </label>
-        </Row>
+        {!isAndroid ? (
+          <>
+            <Row label={t('settings.privacy.bossKey')}>
+              <CommaListField
+                values={settings.bossKey ? [settings.bossKey] : []}
+                onCommit={(values) => patch({ bossKey: values[0] ?? '' })}
+              />
+            </Row>
+            <Row label="">
+              <label className={styles.checkLabel}>
+                <input
+                  type="checkbox"
+                  data-testid="deep-links-toggle"
+                  checked={settings.registerDeepLinks}
+                  onChange={(event) => patch({ registerDeepLinks: event.target.checked })}
+                />
+                {t('settings.privacy.deepLinks')}
+              </label>
+            </Row>
+            <Row label="">
+              <label className={styles.checkLabel}>
+                <input
+                  type="checkbox"
+                  data-testid="log-toggle"
+                  checked={modeLogLevel === 'debug'}
+                  onChange={(event) =>
+                    // On bypasses this mode's default with debug logging; off
+                    // restores this mode's default (dev: info, production:
+                    // null). Only this mode's key is written.
+                    patch(
+                      event.target.checked
+                        ? packaged
+                          ? { prodLogLevel: 'debug' }
+                          : { devLogLevel: 'debug' }
+                        : packaged
+                          ? { prodLogLevel: null }
+                          : { devLogLevel: 'info' }
+                    )
+                  }
+                />
+                {t('settings.privacy.debugLogging')}
+              </label>
+            </Row>
+          </>
+        ) : null}
         <PinPanel />
       </Panel>
 

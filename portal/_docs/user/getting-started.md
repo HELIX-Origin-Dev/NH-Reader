@@ -18,6 +18,7 @@ weight: 1
 
 - Windows 10 or later (64-bit)
 - macOS and Linux builds are produced by the same pipeline (DMG / `.deb` + tarball) — see the repository releases for your platform
+- **Android 8.0+ (API 26+):** standalone Capacitor APK (`nh-reader-android.apk`) with offline CBZ downloads and touch/swipe reader controls
 
 ## Install (Windows)
 
@@ -41,6 +42,10 @@ If NH Reader is already installed, Setup detects the existing version and shows 
 > Update and repair never touch your settings, library, or downloads. Uninstall keeps them too unless the remove-all option above is checked — so reinstalling later picks your library back up.
 
 You can also uninstall any time from **Settings → Apps → NH Reader** in Windows.
+
+## Install (Android)
+
+Download `nh-reader-android.apk` from GitHub Releases and sideload it on Android 8.0+. The standalone mobile app stores your API key and privacy PIN in AndroidKeyStore hardware-backed storage, handles Cloudflare checks in an isolated built-in browser view when needed, packs downloaded galleries directly into offline CBZ files, and adapts navigation to a 5-tab mobile dock with touch/swipe reader controls.
 
 ## Silent installs
 

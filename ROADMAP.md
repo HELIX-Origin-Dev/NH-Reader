@@ -17,8 +17,10 @@
 | 3 — Renderer | ✅ complete & verified (incl. tag-chip polish, audit-fix revival: gallery/library completion, queue drawer, child windows) |
 | 4 — Asset generation (`@imagemagick/magick-wasm`) | 🟡 branding kit wired into the app (full icon tree in `build/icons/`, exe/bundle/window/topbar icons); installer sidebar/header art pending Phase 6 |
 | 5 — Verification | No in-repo test suite (removed); verification is typecheck + lint + clean build via `scripts/check/` |
-| 6 — Packaging + installer (custom Setup shell + NSIS engine) | 🟡 Windows installer complete & tour-verified (unsigned); signing + macOS/Linux distributables pending |
-| 7 — Docs alignment | 🟡 in progress |
+| 6 — Packaging + installer (custom Setup shell + NSIS engine) | ✅ Windows publisher-subfolder Start Menu (`HELIX Origin\NH Reader`) + Modern-XP installer (`0.7.0`) |
+| 7 — Docs alignment & portal | ✅ portal docs & branding synced |
+| 8 — Standalone Android app (Capacitor) | ✅ complete & verified (foundation, Keystore storage, mobile UI, native CBZ/offline downloads, Cloudflare WebView, APK release job) |
+| 9 — Standalone iOS app (Capacitor + AltStore / IPA) | 📋 planned next |
 
 ---
 
@@ -355,6 +357,28 @@ code.
   (JPEG/PNG pages in CBZ). There is no video, no audio and no transcoding work,
   so a media library would have nothing to operate on. Image manipulation — if
   ever needed — belongs to the image tooling in `HANDOFF.md` §5.1, not FFmpeg.
+
+---
+
+## Phase 8 — Standalone Android app (Capacitor) — ✅ complete & verified (2026-12-18)
+
+- [x] **Capacitor foundation:** `@capacitor/{core,cli,android,app,browser,preferences}` in `devDependencies`, `capacitor.config.ts` (`com.helixorigin.nhreader`, HTTPS scheme), `viewport-fit=cover`, adaptive icons synced, hardened `AndroidManifest.xml` (`allowBackup=false`, `usesCleartextTraffic=false`, `network_security_config.xml`), restricted `file_paths.xml`, `abiFilters` (`arm64-v8a`, `armeabi-v7a`, `x86_64`), dynamic `VERSION` code/name, optional release keystore signing, ProGuard keep rules, and `scripts/build/android.mjs`.
+- [x] **Mobile UI consolidation & touch reader:** 5-tab mobile bottom dock with labels (`Home`, `Browse`, `Library`, `Downloads`, `Settings`), top `Discover` · `Date` · `Search` segmented switcher, 2-column responsive grids, full-screen filter/blacklist sheets, touch-zone + horizontal-swipe reader with HUD toggle, and hiding desktop-only Settings controls on mobile.
+- [x] **Native Android services & CI/release:**
+  - `HelixSecureStoragePlugin.java`: AndroidKeyStore AES-256-GCM encrypted storage for API keys and salted PBKDF2-SHA256 PIN verifier.
+  - `HelixCloudflarePlugin.java`: interactive WebView dialog sharing the system WebView User-Agent and flushed `cf_clearance` session cookies with `CapacitorHttp`.
+  - `HelixDownloadsPlugin.java` + `HelixOfflineWebViewClient.java`: multi-mirror background downloads, `.tmp/`-staged STORE-mode CBZ packing with `CRC32`, zero-extraction offline streaming over `https://localhost/__nh_offline__/...`, and `FileProvider` share handoff.
+  - GitHub Actions `build-android` + `attach-android` + `<!-- slot:android-apk -->` integrated into `.github/workflows/release.yml`, `release-scan.yml`, and `ci.yml`.
+
+**Verify:** `node scripts/check/typecheck.mjs`, `node scripts/check/lint.mjs`, `node scripts/build/all.mjs --no-package`, `node scripts/build/android.mjs --sync-only`, and `helix-test-lab` global suite all pass cleanly (0 failures).
+
+---
+
+## Phase 9 — Standalone iOS app (AltStore & IPA managers) — 📋 planned next
+
+- [ ] `@capacitor/ios` platform setup (`ios/` project with minimal personal-team / re-signable entitlements so free Apple ID signing works without paid-developer capabilities).
+- [ ] Native Swift plugins mirroring Android capabilities (Keychain secure storage, `WKURLSchemeHandler` offline CBZ/folder streaming, interactive `WKWebView` Cloudflare session sharing, and `UIActivityViewController` / Files export).
+- [ ] Automated CI `.ipa` packaging (`Payload/App.app` layout, zero `__MACOSX` entries) compatible with AltStore, SideStore, and non-jailbreak App Store IPA managers, plus HTTPS AltStore source JSON metadata.
 
 ---
 

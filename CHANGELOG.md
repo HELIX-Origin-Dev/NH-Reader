@@ -4,7 +4,15 @@ All notable changes to **NH Reader** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.7.0] - 2026-12-18
+
+### Added
+
+- **Standalone Android app (Capacitor):** builds standalone universal Android APKs via `@capacitor/android` (`com.helixorigin.nhreader`) with hardened Android manifest/network rules, `HelixSecureStoragePlugin` (AndroidKeyStore AES-256-GCM + salted PBKDF2-SHA256 PIN), `HelixCloudflarePlugin` (isolated interactive WebView syncing `cf_clearance` cookies), `HelixDownloadsPlugin` + `HelixOfflineWebViewClient` (multi-mirror page fetches, `.tmp/`-staged STORE-mode CBZ writer with `CRC32`, zero-extraction offline reader), 5-tab mobile navigation with touch/swipe reader gestures, and automated APK build/attach jobs in `release.yml` and `release-scan.yml` (release signing gated behind `ANDROID_KEYSTORE_*` org secrets).
+
+### Changed
+
+- **Start Menu shortcuts:** Windows Setup installs the Start Menu shortcut under the publisher folder (`HELIX Origin\NH Reader.lnk`) instead of a standalone per-app folder, and cleans up legacy per-app Start Menu shortcuts on upgrade and uninstall.
 
 ## [0.6.3] - 2026-12-18
 

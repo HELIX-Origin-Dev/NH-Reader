@@ -18,6 +18,7 @@ npm run build      # renderer bundle + main/preload/shared (no packaging)
 npm run start      # run the built app
 npm run package    # full pipeline: build → package → Setup installer
 npm run clean      # remove dist/, dist-electron/, build/app/, build/installer/
+npm run check:cdp  # isolated local CDP boot smoke (scripts/check/cdp-smoke.mjs)
 node scripts/check/typecheck.mjs   # both TypeScript projects, no emit
 node scripts/check/lint.mjs        # ESLint over src/ and scripts/, warnings fail
 ```
@@ -28,29 +29,28 @@ node scripts/check/lint.mjs        # ESLint over src/ and scripts/, warnings fai
 | `npm run build` | Renderer bundle + Electron main/preload/shared (`scripts/build/all.mjs --no-package`) |
 | `npm run package` | Full ordered pipeline incl. the per-OS distributables and the Windows Setup installer |
 | `npm run clean` | Deletes generated build output only (`scripts/clean/dist.mjs`) |
+| `npm run check:cdp` | Local-only CDP boot smoke against `dist-electron/main/index.js` (or `--exe`) using an isolated temp profile |
 | `scripts/check/typecheck.mjs` | TypeScript check across renderer + Electron/shared |
 | `scripts/check/lint.mjs` | ESLint flat config over `src/` and `scripts/` |
 
 There is no in-repo test suite. Verification is typecheck + lint + a clean
-build (and, for packaging changes, a full `npm run package`).
+build (plus local `npm run check:cdp`, and for packaging changes, a full `npm run package`).
 
 ## Workflows
 
 ```mermaid
 flowchart LR
-    Push["Push to main (src/scripts/configs)"] --> CI["ci.yml → lab gate<br/>validation only:<br/>global + typecheck + lint"]
-    Tag["Push tag v*"] --> Rel["release.yml<br/>dispatch ci.yml --ref &lt;tag>"]
-    Rel --> TagCI["ci.yml (tag-ref dispatch) → lab gate<br/>electron-package:<br/>full gate + build/package<br/>+ signed installer, upload artifacts"]
-    TagCI --> Probe{"CI artifacts<br/>for this SHA?"}
-    Probe --> Release["release.yml<br/>reuse CI artifacts<br/>+ SHA256SUMS.txt"]
-    Probe -->|no| Build["release.yml fallback<br/>build + sign per-OS"]
-    Build --> Release
+    Push["Push / PR (src, scripts, configs)"] --> CI["ci.yml → org test gate<br/>validation only (Windows + Linux):<br/>global + typecheck + lint"]
+    Tag["Push tag v*"] --> Rel["release.yml<br/>publish notes-only release<br/>with preset platform slots"]
+    Rel --> Pkg["Parallel per-platform packaging<br/>Windows (x64 + arm64) &amp; Linux (x64 + arm64)"]
+    Pkg --> Attach["Attach version-free assets<br/>+ fill release note slots + SHA256SUMS.txt"]
+    Cron["Hourly schedule"] --> Scan["release-scan.yml<br/>backfill only missing assets"]
     Portal["Push (portal/**)"] --> Pages["pages.yml<br/>build portal/_site<br/>+ CNAME + /health"]
     Pages --> Deploy["Deploy to<br/>nh-reader.helix-origin.club"]
 ```
 
-- **`.github/workflows/ci.yml`:** Thin caller into the lab test gate. Branch/PR pushes run `profile: electron` (validation only: install → global suite → typecheck → lint on Windows/macOS/Linux), path-scoped to `src/**`, `scripts/**`, and root config files — docs/portal-only pushes skip app CI entirely. Packaging is dispatched, not push-triggered: when a `v*` tag is pushed, `release.yml` passes the tag to `ci.yml` as its dispatch ref (`gh workflow run ci.yml --ref <tag>`), and that tag-ref dispatch runs `profile: electron-package` — the full gate plus build, packaging, and the signed Windows installer — uploading per-OS artifacts for the release to reuse. Building/packaging never happens on branch pushes.
-- **`.github/workflows/release.yml`:** Probes for a successful CI run at the release commit and reuses its artifacts (no second macOS queue at release time); falls back to building per-OS when none exist. Publishes Windows `.exe` (signed), macOS `.dmg` (ad-hoc signed, not notarized), and Linux `.deb`/AppImage/tarball with `SHA256SUMS.txt` and changelog-rendered notes.
+- **`.github/workflows/ci.yml`:** Thin caller into the org test lab's `test-matrix.yml` with `profile: electron` (validation-only on Windows + Linux: install → global suite → typecheck → lint), path-scoped to `src/**`, `scripts/**`, and root config files — docs/portal-only pushes skip app CI entirely, and branch/PR CI never builds or packages.
+- **`.github/workflows/release.yml`:** Publish-first combined release workflow — publishes the GitHub release immediately with changelog-rendered notes and preset platform slots, then parallel per-platform packaging jobs (Windows + Linux, x64 + arm64) build and attach version-free assets as each platform completes, followed by `SHA256SUMS.txt`. macOS remains a source-build target (`npm run package` on macOS).
+- **`.github/workflows/release-scan.yml`:** Schedule-only hourly backup that checks the latest release for missing assets and backfills only absent legs.
 - **`.github/workflows/pages.yml`:** Builds this Obsidian portal site (`portal/`) with `portal/CNAME` and a generated `/health`, deployed to `nh-reader.helix-origin.club`.
-- **`.github/workflows/cleanup-runs.yml`:** Prunes failed and cancelled Actions runs weekly or on demand.
-- **`.github/workflows/codeql.yml`:** Static analysis for JavaScript/TypeScript.
+- **`.github/workflows/codeql.yml`:** Static analysis for JavaScript/TypeScript. Failed/cancelled workflow run cleanup is handled org-wide by the org test lab rather than a per-repo workflow.

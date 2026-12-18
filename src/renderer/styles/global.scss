@@ -134,3 +134,11 @@ svg.lucide {
   white-space: nowrap;
   border: 0;
 }
+
+// ── Android / Capacitor ────────────────────────────────────────────────────
+[data-platform='android'] {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: contain;
+}
