@@ -89,6 +89,6 @@ export class WindowsAdapter implements PlatformAdapter {
 
   windowChrome(): WindowChrome {
     // Frameless; the renderer draws compact controls flush right.
-    return { frame: false, titleBarStyle: 'hidden', controls: 'custom' };
+    return { frame: false, titleBarStyle: 'hidden', controls: 'custom', iconFile: 'windows/icon.ico' };
   }
 }

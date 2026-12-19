@@ -1,21 +1,21 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Dices, RefreshCw } from 'lucide-react';
 import type { AppSettings, NhGallerySummary } from '@shared/types';
 import { DEFAULT_FILTER_SETTINGS, buildSearchQuery, filterGalleries } from '@shared/filterEngine';
 import { pickRandomGallery } from '../app/randomGallery';
-import { collectVisiblePage } from '../app/feedPaging';
+import { buildFeedScopeKey } from '../app/feedPaging';
 import { useI18n } from '../i18n/I18nProvider';
 import { navigate } from '../app/useRoute';
+import { useIsMobile } from '../app/useIsMobile';
 import { GalleryCard } from '../components/GalleryCard';
 import styles from './browse.module.scss';
 import discoverStyles from './discover.module.scss';
 
 /**
- * Discover — Popular rail pinned over the latest uploads (exactly two
- * rows of seven, backfilled), with the Cloudflare and
- * hidden-by-filters banners. No pagination here by design: this page
- * shows the newest uploads; paged browsing lives on Browse (which
- * sorts by latest). Filtering is client-side and visible, like Browse.
+ * Discover — Popular rail (1 row of 8) pinned over the latest uploads
+ * (4 rows of 8 = 32 items, sharing the main-process Dual-Phase API
+ * Engine pool with Browse). Cached per filter scope so returning via
+ * Back makes zero API calls.
  */
 interface DiscoverPageProps {
   settings: AppSettings | null;
@@ -27,86 +27,50 @@ interface FeedState {
   numPages: number;
   loading: boolean;
   error: boolean;
-  /** Hidden count across backfilled latest server pages. */
   latestHidden?: number;
 }
 
+let discoverSnapshot: { scopeKey: string; popular: NhGallerySummary[]; latest: NhGallerySummary[]; numPages: number; latestHidden: number } | null = null;
+
 export function DiscoverPage({ settings }: DiscoverPageProps) {
   const { t } = useI18n();
+  const isMobile = useIsMobile();
+  const latestLimit = isMobile ? 8 : 32;
+  const popularLimit = isMobile ? 4 : 8;
   const [feed, setFeed] = useState<FeedState>({ popular: [], latest: [], numPages: 1, loading: true, error: false });
   const [blacklistIds, setBlacklistIds] = useState<number[]>([]);
+  const [authLoaded, setAuthLoaded] = useState(false);
   const [cloudflareRequired, setCloudflareRequired] = useState(false);
   const [refreshNonce, setRefreshNonce] = useState(0);
-  // Latest uploads: exactly two rows of seven (the .latestGrid layout,
-  // matching the Browse grid's card size), backfilled so filtering
-  // never leaves the rows ragged.
-  const latestLimit = 14;
-
-  const load = useCallback(
-    async () => {
-      const desktop = window.desktop;
-      if (!desktop) return;
-      setFeed((prev) => ({ ...prev, loading: true, error: false }));
-      try {
-        const filters = settings?.filters ?? DEFAULT_FILTER_SETTINGS;
-        // Popular is pinned above Latest on every page (pagination only
-        // drives the Latest list below it), so it loads every time —
-        // the client cache makes repeats near-free.
-        let pop = await desktop.api.getPopular();
-        // Top up a filtering-thinned Popular row from the paged
-        // popular-sorted search so the rail always shows a full row.
-        const popVisibleCount = filterGalleries(pop, filters, blacklistIds).visible.length;
-        if (popVisibleCount < 5) {
-          const extra = await collectVisiblePage({
-            startPage: 1,
-            fetchPage: (page) => desktop.api.search(buildSearchQuery('', filters), 'popular', page),
-            filters,
-            accountBlacklistIds: blacklistIds,
-            targetCount: 5,
-            maxServerPages: 3,
-          });
-          const seen = new Set(pop.map((g) => g.id));
-          pop = [...pop, ...extra.visible.filter((g) => !seen.has(g.id))];
-        }
-        const lat = await collectVisiblePage({
-          startPage: 1,
-          fetchPage: (page) => desktop.api.getLatest(page),
-          filters,
-          accountBlacklistIds: blacklistIds,
-          targetCount: latestLimit,
-        });
-        setFeed({
-          popular: pop,
-          latest: lat.visible,
-          numPages: lat.numPages || 1,
-          loading: false,
-          error: false,
-          latestHidden: lat.hiddenCount,
-        });
-      } catch {
-        setFeed((prev) => ({ ...prev, loading: false, error: true }));
-      }
-    },
-    [settings, blacklistIds, latestLimit]
-  );
-
-  useEffect(() => {
-    void load();
-  }, [load, refreshNonce]);
 
   // Account blacklist + Cloudflare state (same sources Browse uses).
   useEffect(() => {
     const desktop = window.desktop;
-    if (!desktop) return;
+    if (!desktop) {
+      setAuthLoaded(true);
+      return;
+    }
     let cancelled = false;
-    void desktop.auth.getState().then((state) => {
-      if (!cancelled) {
-        setBlacklistIds(state.accountBlacklistIds);
-        setCloudflareRequired(state.cloudflareRequired);
-      }
-    });
+    const applyBlacklist = (ids: number[]) => {
+      const sorted = [...ids].sort((a, b) => a - b);
+      setBlacklistIds((prev) =>
+        prev.length === sorted.length && prev.every((v, i) => v === sorted[i]) ? prev : sorted
+      );
+    };
+    void desktop.auth
+      .getState()
+      .then((state) => {
+        if (!cancelled) {
+          applyBlacklist(state.accountBlacklistIds);
+          setCloudflareRequired(state.cloudflareRequired);
+          setAuthLoaded(true);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setAuthLoaded(true);
+      });
     const offAuth = desktop.on.authChanged((state) => {
-      setBlacklistIds(state.accountBlacklistIds);
+      applyBlacklist(state.accountBlacklistIds);
       setCloudflareRequired(state.cloudflareRequired);
     });
     const offCf = desktop.on.cloudflareRequired(() => setCloudflareRequired(true));
@@ -116,6 +80,69 @@ export function DiscoverPage({ settings }: DiscoverPageProps) {
       offCf();
     };
   }, []);
+
+  const filters = settings?.filters ?? DEFAULT_FILTER_SETTINGS;
+  const shapedLatest = useMemo(() => buildSearchQuery('', filters), [filters]);
+  const latestFeedKey = shapedLatest ? `latest-shaped:${shapedLatest}` : 'latest';
+  const scopeKey = useMemo(
+    () => buildFeedScopeKey(latestFeedKey, filters, blacklistIds, latestLimit),
+    [latestFeedKey, filters, blacklistIds, latestLimit]
+  );
+
+  const latestArgsRef = useRef({ filters });
+  latestArgsRef.current = { filters };
+
+  const load = useCallback(
+    async (force = false) => {
+      const desktop = window.desktop;
+      if (!desktop || !authLoaded || !settings) return;
+      if (!force && discoverSnapshot && discoverSnapshot.scopeKey === scopeKey) {
+        setFeed({
+          popular: discoverSnapshot.popular,
+          latest: discoverSnapshot.latest,
+          numPages: discoverSnapshot.numPages,
+          loading: false,
+          error: false,
+          latestHidden: discoverSnapshot.latestHidden,
+        });
+        return;
+      }
+      setFeed((prev) => ({ ...prev, loading: true, error: false }));
+      const { filters: curFilters } = latestArgsRef.current;
+      try {
+        const pop = await desktop.api.getPopular();
+        const lat = await desktop.api.getFeedPage({
+          kind: 'latest',
+          page: 1,
+          pageSize: latestLimit,
+          filters: curFilters,
+          forceRefresh: force,
+        });
+        discoverSnapshot = {
+          scopeKey,
+          popular: pop,
+          latest: lat.items.slice(0, latestLimit),
+          numPages: lat.totalPages,
+          latestHidden: lat.hiddenCount,
+        };
+        setFeed({
+          popular: pop,
+          latest: lat.items.slice(0, latestLimit),
+          numPages: lat.totalPages,
+          loading: false,
+          error: false,
+          latestHidden: lat.hiddenCount,
+        });
+      } catch {
+        setFeed((prev) => ({ ...prev, loading: false, error: true }));
+      }
+    },
+    [authLoaded, Boolean(settings), scopeKey, latestLimit]
+  );
+
+  useEffect(() => {
+    void load(refreshNonce > 0);
+  }, [load, refreshNonce]);
 
   const popFiltered = useMemo(
     () =>
@@ -141,8 +168,6 @@ export function DiscoverPage({ settings }: DiscoverPageProps) {
     if (!desktop) return;
     void pickRandomGallery(desktop, settings?.filters ?? DEFAULT_FILTER_SETTINGS, blacklistIds)
       .then((gallery) => {
-        // Random is an action, not a page: it picks ONE doujin and
-        // opens it straight into the reader.
         if (gallery) navigate({ name: 'reader', galleryId: gallery.id, page: 1, offline: false });
         else setRefreshNonce((n) => n + 1);
       })
@@ -153,7 +178,7 @@ export function DiscoverPage({ settings }: DiscoverPageProps) {
     const desktop = window.desktop;
     if (!desktop) return;
     await desktop.auth.openCloudflareVerify();
-    void load();
+    void load(true);
   }, [load]);
 
   return (
@@ -194,7 +219,7 @@ export function DiscoverPage({ settings }: DiscoverPageProps) {
             </button>
           </div>
           <ul className={styles.gridRail}>
-            {popFiltered.visible.slice(0, 5).map((item) => (
+            {popFiltered.visible.slice(0, popularLimit).map((item) => (
               <li key={`pop-${item.id}`}>
                 <GalleryCard
                   gallery={item}
@@ -220,6 +245,13 @@ export function DiscoverPage({ settings }: DiscoverPageProps) {
           </button>
           <button type="button" className={styles.retry} onClick={() => setRefreshNonce((n) => n + 1)}>
             <RefreshCw size={14} aria-hidden="true" /> {t('browse.retry')}
+          </button>
+          <button
+            type="button"
+            className={styles.retry}
+            onClick={() => navigate({ name: 'browse', view: { kind: 'latest', page: 1 } })}
+          >
+            {t('discover.viewAll')}
           </button>
         </div>
 

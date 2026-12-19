@@ -36,6 +36,13 @@ export interface WindowChrome {
    * renderer draws its own compact controls.
    */
   controls: 'native' | 'custom';
+  /**
+   * App icon path relative to `build/icons/` (branding-kit output) for
+   * BrowserWindow `icon:` / `win.setIcon()`. Windows uses `.ico`, macOS
+   * `.icns`, Linux `linux/png/512x512.png`. `null` when this OS should
+   * fall back to the default app bundle icon.
+   */
+  iconFile: string | null;
 }
 
 export interface PlatformAdapter {

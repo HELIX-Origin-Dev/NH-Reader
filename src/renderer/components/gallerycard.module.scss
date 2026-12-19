@@ -5,14 +5,21 @@
   display: flex;
   flex-direction: column;
   height: 100%;
-  border-radius: t.$radius-md;
+  border-radius: t.$radius-lg;
+  border: 1px solid t.$color-border-strong;
+  background: t.$gradient-panel;
+  box-shadow: t.$shadow-inset-bevel;
+  overflow: hidden;
   color: inherit;
   cursor: pointer;
-  padding: t.$space-1;
+  transition: border-color t.$duration-fast t.$ease-standard;
+
+  &:hover {
+    border-color: t.$color-accent;
+  }
 
   &:hover .cover,
   &:hover .coverBlur {
-    border-color: t.$color-border-strong;
     filter: none;
   }
 
@@ -24,21 +31,22 @@
 
 .coverWrap {
   position: relative;
+  width: 100%;
+  aspect-ratio: 250 / 353;
+  overflow: hidden;
+  border-bottom: 1px solid t.$color-border;
+  background: t.$gradient-gloss, t.$color-surface;
 }
 
 .cover,
 .coverBlur {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
-  /* Native nhentai thumb ratio (250×353): matching it exactly means
-     object-fit cover never crops cover titles at the top/bottom. */
-  aspect-ratio: 250 / 353;
+  height: 100%;
   object-fit: cover;
-  border: 1px solid t.$color-border-strong;
-  border-radius: t.$radius-md;
-  background: t.$gradient-gloss, t.$color-surface;
-  box-shadow: t.$shadow-inset-bevel;
-  transition: filter t.$duration-base t.$ease-standard, border-color t.$duration-fast t.$ease-standard;
+  transition: filter t.$duration-base t.$ease-standard;
 }
 
 /* SFW blur: previews stay dimmed until hovered deliberately. */
@@ -48,19 +56,21 @@
 
 .topBadges {
   position: absolute;
-  inset: t.$space-2 t.$space-2 auto;
+  inset: 0.25rem 0.25rem auto;
   display: flex;
   justify-content: space-between;
+  gap: 0.2rem;
   pointer-events: none;
 }
 
 .langBadge {
-  padding: 0.05rem 0.35rem;
+  padding: 0.04rem 0.26rem;
   border-radius: t.$radius-sm;
-  font-size: t.$font-size-xs;
+  font-size: 0.62rem;
+  line-height: 1.2;
   font-weight: t.$font-weight-bold;
   color: #fff;
-  background: rgba(0, 0, 0, 0.55);
+  background: rgba(0, 0, 0, 0.62);
 }
 
 .langEn {
@@ -76,12 +86,13 @@
 }
 
 .pageBadge {
-  padding: 0.05rem 0.35rem;
+  padding: 0.04rem 0.26rem;
   border-radius: t.$radius-sm;
-  font-size: t.$font-size-xs;
+  font-size: 0.62rem;
+  line-height: 1.2;
   font-weight: t.$font-weight-semibold;
   color: #fff;
-  background: rgba(0, 0, 0, 0.55);
+  background: rgba(0, 0, 0, 0.62);
   font-variant-numeric: tabular-nums;
 }
 
@@ -103,23 +114,24 @@
 .body {
   display: flex;
   flex-direction: column;
-  gap: t.$space-1;
-  padding-top: t.$space-2;
+  gap: 0.25rem;
+  padding: 0.42rem 0.5rem;
 }
 
 .title {
-  font-size: t.$font-size-sm;
-  line-height: t.$line-height-tight;
+  font-size: 0.78rem;
+  line-height: 1.25;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+  word-break: break-word;
 }
 
 .metaRow {
   display: flex;
   justify-content: space-between;
   color: t.$color-text-muted;
-  font-size: t.$font-size-xs;
+  font-size: 0.68rem;
   font-variant-numeric: tabular-nums;
 }

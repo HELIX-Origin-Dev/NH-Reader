@@ -85,6 +85,6 @@ export class MacAdapter implements PlatformAdapter {
   windowChrome(): WindowChrome {
     // Frameless but keep the OS traffic lights (top-left inset) — macOS
     // provides the window controls; we never recreate them.
-    return { frame: false, titleBarStyle: 'hiddenInset', controls: 'native' };
+    return { frame: false, titleBarStyle: 'hiddenInset', controls: 'native', iconFile: 'macos/icon.icns' };
   }
 }

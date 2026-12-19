@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Maximize } from 'lucide-react';
 import type { AppSettings } from '@shared/types';
 import { useI18n } from '../i18n/I18nProvider';
-import { navigate, navigateReplace } from '../app/useRoute';
+import { navigateBackOrReplace, navigateReplace } from '../app/useRoute';
 import { readerStepPage, readerVisiblePages } from '../app/readerPaging';
 import styles from './reader.module.scss';
 import { MirrorImage } from '../components/MirrorImage';
@@ -218,7 +218,7 @@ export function ReaderPage({ galleryId, page, offline, settings }: ReaderPagePro
           navigateReplace({ name: 'reader', galleryId, page: numPages, offline });
           break;
         case 'Escape':
-          navigate({ name: 'gallery', galleryId });
+          navigateBackOrReplace({ name: 'gallery', galleryId });
           break;
         default:
           break;
@@ -300,7 +300,7 @@ export function ReaderPage({ galleryId, page, offline, settings }: ReaderPagePro
         <button
           type="button"
           className={styles.barButton}
-          onClick={() => navigate({ name: 'gallery', galleryId })}
+          onClick={() => navigateBackOrReplace({ name: 'gallery', galleryId })}
         >
           {t('reader.backToGallery')}
         </button>

@@ -19,6 +19,7 @@ import type {
   DownloadFormat,
   DownloadProgress,
   LibraryState,
+  NhFeedPageRequest,
   NhGalleryDetail,
   NhSortOrder,
   NhTagType,
@@ -26,6 +27,8 @@ import type {
 import type { LocalStore } from './store';
 import { NH_API_KEYS_URL, type AuthService } from './authService';
 import { CloudflareChallengeError, type NhentaiClient } from './nhentaiClient';
+import type { NhentaiFeedEngine } from './nhentaiFeedEngine';
+import type { BrowserFetchTransport } from './browserApiEngine';
 import { getPlatform } from '../platform';
 import type { DownloadService } from './downloadService';
 import type { AdShieldService } from './adblocker';
@@ -256,7 +259,7 @@ function registerLibraryHandlers(store: LocalStore): void {
 
 // ── API (nhentai client) ──────────────────────────────────────────────────
 
-function registerApiHandlers(client: NhentaiClient): void {
+function registerApiHandlers(client: NhentaiClient, feedEngine: NhentaiFeedEngine): void {
   ipcMain.handle(IpcChannel.api.cdn, () => client.getCdn());
   ipcMain.handle(IpcChannel.api.popular, () => apiCall(() => client.getPopular()));
 
@@ -274,6 +277,10 @@ function registerApiHandlers(client: NhentaiClient): void {
     IpcChannel.api.tagged,
     (_event, p: { tagId?: number; sort?: NhSortOrder; page?: number }) =>
       apiCall(() => client.getTagged(Number(p?.tagId ?? 0), p?.sort, p?.page))
+  );
+
+  ipcMain.handle(IpcChannel.api.feedPage, (_event, req: NhFeedPageRequest) =>
+    apiCall(() => feedEngine.getFeedPage(req))
   );
 
   ipcMain.handle(IpcChannel.api.gallery, (_event, p: { id?: number }) =>
@@ -311,13 +318,19 @@ function registerApiHandlers(client: NhentaiClient): void {
 
 // ── Auth ──────────────────────────────────────────────────────────────────
 
-function registerAuthHandlers(auth: AuthService, client: NhentaiClient): void {
+function registerAuthHandlers(
+  auth: AuthService,
+  client: NhentaiClient,
+  feedEngine: NhentaiFeedEngine,
+  browserEngine?: BrowserFetchTransport
+): void {
   ipcMain.handle(IpcChannel.auth.state, (): AuthState => auth.getState());
 
   // `loginWithApiKey` takes the profile fetcher as a parameter (auth must not
   // depend on the API client), so the handler closes the loop here.
   ipcMain.handle(IpcChannel.auth.loginApiKey, async (_event, p: { apiKey?: string }) => {
     const state = await auth.loginWithApiKey(String(p?.apiKey ?? ''), () => client.getCurrentUser());
+    feedEngine.clear();
     // Pull the account blacklist in the background so filtering reflects it
     // immediately after sign-in; failures leave the local rules untouched.
     if (state.isAuthenticated) void client.getAccountBlacklistIds();
@@ -328,7 +341,11 @@ function registerAuthHandlers(auth: AuthService, client: NhentaiClient): void {
     await shell.openExternal(NH_API_KEYS_URL);
   });
 
-  ipcMain.handle(IpcChannel.auth.logout, () => auth.logout());
+  ipcMain.handle(IpcChannel.auth.logout, async () => {
+    const state = await auth.logout();
+    feedEngine.clear();
+    return state;
+  });
 
   ipcMain.handle(
     IpcChannel.auth.favoritesList,
@@ -357,9 +374,14 @@ function registerAuthHandlers(auth: AuthService, client: NhentaiClient): void {
       )
   );
 
-  ipcMain.handle(IpcChannel.auth.cloudflareVerifyWindow, (event) =>
-    auth.openCloudflareVerifyWindow(senderWindow(event))
-  );
+  ipcMain.handle(IpcChannel.auth.cloudflareVerifyWindow, async (event) => {
+    const res = await auth.openCloudflareVerifyWindow(senderWindow(event));
+    if (res.verified) {
+      browserEngine?.resetOrigin();
+      feedEngine.clear();
+    }
+    return res;
+  });
 }
 
 // ── Downloads ─────────────────────────────────────────────────────────────
@@ -432,19 +454,21 @@ export interface IpcServices {
   store: LocalStore;
   auth: AuthService;
   client: NhentaiClient;
+  feedEngine: NhentaiFeedEngine;
+  browserEngine?: BrowserFetchTransport;
   downloads: DownloadService;
   adShield: AdShieldService;
 }
 
 export function registerIpcHandlers(services: IpcServices): void {
-  const { store, auth, client, downloads, adShield } = services;
+  const { store, auth, client, feedEngine, browserEngine, downloads, adShield } = services;
 
   registerAppInfoHandlers();
   registerWindowHandlers();
   registerSettingsHandlers(store);
   registerLibraryHandlers(store);
-  registerApiHandlers(client);
-  registerAuthHandlers(auth, client);
+  registerApiHandlers(client, feedEngine);
+  registerAuthHandlers(auth, client, feedEngine, browserEngine);
   registerDownloadHandlers(downloads, store);
   registerAdShieldHandlers(adShield);
 }

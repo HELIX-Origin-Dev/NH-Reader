@@ -381,6 +381,31 @@ export interface CacheStats {
   bytes: number;
 }
 
+export interface NhFeedPageRequest {
+  kind: 'latest' | 'search' | 'tag';
+  query?: string;
+  tagId?: number;
+  sort?: NhSortOrder;
+  /** 1-based UI page number. */
+  page: number;
+  /** Exact UI slot count (30 = 3 rows × 10 cols on desktop, 10 on mobile). */
+  pageSize: number;
+  filters: FilterSettings;
+  /** True only on explicit user Refresh to drop the local pool for this scope. */
+  forceRefresh?: boolean;
+}
+
+export interface NhFeedPageResponse {
+  items: NhGallerySummary[];
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  hasNext: boolean;
+  hiddenCount: number;
+  /** Number of upstream API pages fetched to satisfy this request (0 on local pool hit). */
+  fetchedUpstreamPages: number;
+}
+
 export interface AdShieldStats {
   enabled: boolean;
   /**

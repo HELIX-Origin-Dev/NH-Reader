@@ -29,6 +29,7 @@ import type {
   NhUserProfile,
 } from '../../shared/types';
 import { PersistentCache, hashCacheKeyPart, type CacheTtl } from './apiCache';
+import type { BrowserFetchTransport } from './browserApiEngine';
 
 const BASE_API = 'https://nhentai.net/api/v2';
 
@@ -40,15 +41,15 @@ const CDN_REFRESH_MS = 6 * 60 * 60 * 1000;
 // survive a restart. Gallery detail and tags are near-immutable, so they get
 // the longest disk lives.
 
-const TTL_POPULAR: CacheTtl = { memoryTtlMs: 2 * 60_000, diskTtlMs: 60 * 60_000 };
-const TTL_LIST: CacheTtl = { memoryTtlMs: 60_000, diskTtlMs: 30 * 60_000 };
-const TTL_GALLERY: CacheTtl = { memoryTtlMs: 5 * 60_000, diskTtlMs: 24 * 60 * 60_000 };
-const TTL_RELATED: CacheTtl = { memoryTtlMs: 5 * 60_000, diskTtlMs: 6 * 60 * 60_000 };
-const TTL_TAGS: CacheTtl = { memoryTtlMs: 10 * 60_000, diskTtlMs: 24 * 60 * 60_000 };
-const TTL_COMMENTS: CacheTtl = { memoryTtlMs: 2 * 60_000, diskTtlMs: 30 * 60_000 };
-const TTL_AUTOCOMPLETE: CacheTtl = { memoryTtlMs: 2 * 60_000, diskTtlMs: 60 * 60_000 };
-const TTL_ACCOUNT: CacheTtl = { memoryTtlMs: 2 * 60_000, diskTtlMs: 15 * 60_000 };
-const TTL_CDN: CacheTtl = { memoryTtlMs: CDN_REFRESH_MS, diskTtlMs: 24 * 60 * 60_000 };
+const TTL_POPULAR: CacheTtl = { memoryTtlMs: 10 * 60_000, diskTtlMs: 6 * 60 * 60_000 };
+const TTL_LIST: CacheTtl = { memoryTtlMs: 10 * 60_000, diskTtlMs: 6 * 60 * 60_000 };
+const TTL_GALLERY: CacheTtl = { memoryTtlMs: 30 * 60_000, diskTtlMs: 7 * 24 * 60 * 60_000 };
+const TTL_RELATED: CacheTtl = { memoryTtlMs: 30 * 60_000, diskTtlMs: 24 * 60 * 60_000 };
+const TTL_TAGS: CacheTtl = { memoryTtlMs: 30 * 60_000, diskTtlMs: 7 * 24 * 60 * 60_000 };
+const TTL_COMMENTS: CacheTtl = { memoryTtlMs: 10 * 60_000, diskTtlMs: 6 * 60 * 60_000 };
+const TTL_AUTOCOMPLETE: CacheTtl = { memoryTtlMs: 15 * 60_000, diskTtlMs: 24 * 60 * 60_000 };
+const TTL_ACCOUNT: CacheTtl = { memoryTtlMs: 10 * 60_000, diskTtlMs: 60 * 60_000 };
+const TTL_CDN: CacheTtl = { memoryTtlMs: CDN_REFRESH_MS, diskTtlMs: 7 * 24 * 60 * 60_000 };
 
 /** Maximum wait between rate-limit retries. */
 const MAX_RATE_RETRY_SEC = 8;
@@ -93,8 +94,10 @@ export class CloudflareChallengeError extends Error {
 }
 
 export interface NhentaiClientOptions {
-  /** Sent as `User-Agent`; the caller supplies the real app version. */
+  /** Sent as `User-Agent` when falling back outside the browser engine. */
   userAgent: string;
+  /** Phase 1 background browser-session transport (primary in Electron). */
+  transport?: BrowserFetchTransport;
   /** Called once when a Cloudflare challenge is first detected. */
   onCloudflareRequired?: () => void;
   /** Optional persistent cache; omit for a memory-only client. */
@@ -110,6 +113,7 @@ function toList<T>(raw: { result?: T[] } | T[] | undefined): T[] {
 export class NhentaiClient {
   private readonly auth: AuthProvider;
   private readonly userAgent: string;
+  private readonly transport?: BrowserFetchTransport;
   private readonly onCloudflareRequired?: () => void;
   private readonly cache: PersistentCache | null;
 
@@ -120,6 +124,7 @@ export class NhentaiClient {
   constructor(auth: AuthProvider, options: NhentaiClientOptions) {
     this.auth = auth;
     this.userAgent = options.userAgent;
+    this.transport = options.transport;
     this.onCloudflareRequired = options.onCloudflareRequired;
     this.cache = options.cache ?? null;
   }
@@ -171,6 +176,14 @@ export class NhentaiClient {
     this.inflight.clear();
   }
 
+  /** Invalidate cached list/search/tag pages on explicit user refresh. */
+  invalidateListCache(): void {
+    this.cache?.deleteByPrefix('latest:');
+    this.cache?.deleteByPrefix('search:');
+    this.cache?.deleteByPrefix('tagged:');
+    this.cache?.delete('popular');
+  }
+
   getCacheStats(): { entries: number; bytes: number } {
     return this.cache?.stats() ?? { entries: 0, bytes: 0 };
   }
@@ -178,48 +191,75 @@ export class NhentaiClient {
   // ── Transport ───────────────────────────────────────────────────────────
 
   private async requestJson<T>(endpoint: string, init: RequestInit = {}, allowRateRetry = true): Promise<T> {
-    const session = this.auth.getSession();
     const headers: Record<string, string> = {
       Accept: 'application/json',
-      Referer: 'https://nhentai.net/',
-      'User-Agent': this.userAgent,
       ...((init.headers as Record<string, string>) ?? {}),
     };
 
     const authHeader = this.auth.getAuthorizationHeader();
     if (authHeader) headers['Authorization'] = authHeader;
 
-    const res = await session.fetch(`${BASE_API}${endpoint}`, { ...init, headers });
+    const url = `${BASE_API}${endpoint}`;
+    let status: number;
+    let statusText: string;
+    let ok: boolean;
+    let cfMitigated: string;
+    let contentType: string;
+    let retryAfterHeader: string | null;
+    let bodyText: string;
 
-    const cfMitigated = res.headers.get('cf-mitigated') ?? '';
-    const contentType = res.headers.get('content-type') ?? '';
+    if (this.transport) {
+      const res = await this.transport.request(url, {
+        method: init.method ?? 'GET',
+        headers,
+        body: typeof init.body === 'string' ? init.body : undefined,
+      });
+      status = res.status;
+      statusText = res.statusText;
+      ok = res.ok;
+      cfMitigated = res.headers['cf-mitigated'] ?? '';
+      contentType = res.headers['content-type'] ?? '';
+      retryAfterHeader = res.headers['retry-after'] ?? null;
+      bodyText = res.body;
+    } else {
+      headers['Referer'] = 'https://nhentai.net/';
+      headers['User-Agent'] = this.userAgent;
+      const res = await this.auth.getSession().fetch(url, { ...init, headers });
+      status = res.status;
+      statusText = res.statusText;
+      ok = res.ok;
+      cfMitigated = res.headers.get('cf-mitigated') ?? '';
+      contentType = res.headers.get('content-type') ?? '';
+      retryAfterHeader = res.headers.get('retry-after');
+      bodyText = status === 204 ? '' : await res.text().catch(() => '');
+    }
 
     // A Cloudflare interstitial is HTML, not an API error — treat it as its
     // own outcome so the UI can open a verify window instead of retrying.
     if (
-      (res.status === 403 || res.status === 503) &&
+      (status === 403 || status === 503) &&
       (cfMitigated.includes('challenge') || contentType.includes('text/html'))
     ) {
+      this.transport?.resetOrigin();
       this.auth.setCloudflareRequired(true);
       this.onCloudflareRequired?.();
       throw new CloudflareChallengeError();
     }
 
-    if (res.status === 429 && allowRateRetry) {
-      const declared = Number(res.headers.get('retry-after'));
+    if (status === 429 && allowRateRetry) {
+      const declared = Number(retryAfterHeader);
       const seconds = Math.min(MAX_RATE_RETRY_SEC, Math.max(1, Number.isFinite(declared) ? declared : 2));
       await new Promise((resolve) => setTimeout(resolve, seconds * 1000));
       return this.requestJson<T>(endpoint, init, false);
     }
 
-    if (!res.ok) {
-      const text = await res.text().catch(() => '');
-      throw new Error(`nhentai API ${res.status}: ${text.slice(0, 200) || res.statusText}`);
+    if (!ok) {
+      throw new Error(`nhentai API ${status}: ${bodyText.slice(0, 200) || statusText}`);
     }
 
     this.auth.setCloudflareRequired(false);
-    if (res.status === 204) return undefined as T;
-    return (await res.json()) as T;
+    if (status === 204 || !bodyText) return undefined as T;
+    return JSON.parse(bodyText) as T;
   }
 
   // ── CDN ─────────────────────────────────────────────────────────────────

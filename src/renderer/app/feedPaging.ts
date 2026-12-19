@@ -227,3 +227,131 @@ export function recordFeedPageResult(
   );
   session.cursors.set(page + 1, nextCursor);
 }
+
+// ── Buffered slot pool (primary UI pager) ──────────────────────────────────
+
+export interface BufferedPageResult {
+  items: NhGallerySummary[];
+  hiddenCount: number;
+  hasNext: boolean;
+  /** Exact total UI pages once exhausted, otherwise conservative estimate. */
+  totalPages: number;
+  /** Number of server API pages fetched during this call (0 on pool hit). */
+  fetchedServerPages: number;
+}
+
+interface FeedPoolState {
+  pool: NhGallerySummary[];
+  seenIds: Set<number>;
+  nextServerPage: number;
+  totalServerPages: number;
+  exhausted: boolean;
+  hiddenTotal: number;
+}
+
+const MAX_FEED_POOLS = 24;
+const feedPools = new Map<string, FeedPoolState>();
+
+function getOrCreatePool(scopeKey: string): FeedPoolState {
+  const existing = feedPools.get(scopeKey);
+  if (existing) {
+    feedPools.delete(scopeKey);
+    feedPools.set(scopeKey, existing);
+    return existing;
+  }
+  if (feedPools.size >= MAX_FEED_POOLS) {
+    const oldest = feedPools.keys().next().value;
+    if (oldest !== undefined) feedPools.delete(oldest);
+  }
+  const created: FeedPoolState = {
+    pool: [],
+    seenIds: new Set<number>(),
+    nextServerPage: 1,
+    totalServerPages: 1,
+    exhausted: false,
+    hiddenTotal: 0,
+  };
+  feedPools.set(scopeKey, created);
+  return created;
+}
+
+/** Drop the cached pool for a scope (used on explicit Refresh). */
+export function clearFeedPool(scopeKey?: string): void {
+  if (scopeKey) feedPools.delete(scopeKey);
+  else feedPools.clear();
+}
+
+/**
+ * Load one fixed-slot UI page from a per-scope buffered pool.
+ *
+ * Each UI page `routePage` maps to the disjoint slice
+ * `[(routePage - 1) * pageSize, routePage * pageSize)` of the filtered,
+ * deduplicated pool. Server pages (25 items each) are fetched sequentially
+ * ONLY when the pool lacks enough items for the requested slice, capped at
+ * `maxServerPages` per call (default 2) so rate limits are never hammered.
+ * Returning to an earlier page or navigating Back makes zero API calls.
+ */
+export async function loadBufferedPage(args: {
+  scopeKey: string;
+  routePage: number;
+  pageSize: number;
+  fetchPage: (serverPage: number) => Promise<NhGalleryListResponse>;
+  filters: FilterSettings;
+  accountBlacklistIds: number[];
+  maxServerPages?: number;
+}): Promise<BufferedPageResult> {
+  const page = Math.max(1, Math.floor(args.routePage));
+  const pageSize = Math.max(1, Math.floor(args.pageSize));
+  const maxServerPages = Math.max(1, args.maxServerPages ?? 2);
+  const state = getOrCreatePool(args.scopeKey);
+
+  const start = (page - 1) * pageSize;
+  const end = page * pageSize;
+  let fetched = 0;
+
+  while (state.pool.length < end && !state.exhausted && fetched < maxServerPages) {
+    const serverPage = state.nextServerPage;
+    let res: NhGalleryListResponse;
+    try {
+      res = await args.fetchPage(serverPage);
+    } catch (err) {
+      if (state.pool.length <= start) throw err;
+      break;
+    }
+    fetched++;
+    state.nextServerPage = serverPage + 1;
+    state.totalServerPages = Math.max(1, res.num_pages ?? serverPage);
+
+    const rawList = res.result ?? [];
+    if (rawList.length === 0) {
+      state.exhausted = true;
+      break;
+    }
+
+    const filtered = filterGalleries(rawList, args.filters, args.accountBlacklistIds);
+    state.hiddenTotal += filtered.hiddenCount;
+    for (const item of filtered.visible) {
+      if (state.seenIds.has(item.id)) continue;
+      state.seenIds.add(item.id);
+      state.pool.push(item);
+    }
+
+    if (state.nextServerPage > state.totalServerPages) {
+      state.exhausted = true;
+    }
+  }
+
+  const items = state.pool.slice(start, end);
+  const hasNext = state.pool.length > end || !state.exhausted;
+  const totalPages = state.exhausted
+    ? Math.max(1, Math.ceil(state.pool.length / pageSize))
+    : Math.max(page + (hasNext ? 1 : 0), Math.ceil((state.totalServerPages * 25) / pageSize));
+
+  return {
+    items,
+    hiddenCount: state.hiddenTotal,
+    hasNext,
+    totalPages,
+    fetchedServerPages: fetched,
+  };
+}

@@ -5,10 +5,10 @@
  * in `src/main/services/*`; this file stays about wiring and lifecycle so the
  * startup path is easy to read.
  */
-import { app, BrowserWindow, globalShortcut, nativeImage, nativeTheme, net, protocol, screen, session, shell } from 'electron';
-import { existsSync } from 'node:fs';
+import { app, BrowserWindow, globalShortcut, nativeTheme, net, protocol, screen, session, shell } from 'electron';
 import path from 'node:path';
 import log, { applyLogLevel, initAppLogger } from './services/appLogger';
+import { applyWindowIcon, getWindowIconImage, resolveAppIconPath } from './services/appIcon';
 import { broadcastEvent, registerIpcHandlers } from './services/ipcHandlers';
 import { IpcEvent } from '../shared/ipc';
 import { getPlatform } from './platform';
@@ -22,6 +22,8 @@ import { DEEP_LINK_SCHEME, parseDeepLink } from '../shared/deepLink';
 import { isAllowedNavigation, shouldOpenExternal } from './services/navigationPolicy';
 import { clampWindowGeometry } from './services/windowSizing';
 import { NhentaiClient } from './services/nhentaiClient';
+import { BrowserAPIEngine } from './services/browserApiEngine';
+import { NhentaiFeedEngine } from './services/nhentaiFeedEngine';
 import { APP_NAME } from './services/appDirectories';
 import { LocalStore } from './services/store';
 
@@ -49,29 +51,8 @@ const RENDERER_HTML = path.join(__dirname, '..', '..', 'dist', 'index.html');
 // package.json (dev runs pointed at dist-electron/, shortcuts, ...),
 // so set it explicitly from the canonical app name.
 app.setName(APP_NAME);
-
-/**
- * Window/taskbar icon from the branding kit (`build/icons/`, staged
- * into the packaged app both under `app.asar.unpacked` and inside the
- * asar). Prefer the unpacked real file; fall back to the repo layout
- * used in dev.
- */
-function windowIcon(): Electron.NativeImage | undefined {
-  const candidates = [
-    path.join(process.resourcesPath, 'app.asar.unpacked', 'build', 'icons', 'icon.png'),
-    path.join(__dirname, '..', '..', 'build', 'icons', 'icon.png'),
-  ];
-  const iconPath = candidates.find((candidate) => existsSync(candidate));
-  if (!iconPath) {
-    log.warn('[main] no window icon found in build/icons — falling back to the Electron default');
-    return undefined;
-  }
-  const image = nativeImage.createFromPath(iconPath);
-  if (image.isEmpty()) {
-    log.warn(`[main] window icon at ${iconPath} decoded empty — falling back to the Electron default`);
-    return undefined;
-  }
-  return image;
+if (getPlatform().id === 'windows') {
+  app.setAppUserModelId('com.helixorigin.nhreader');
 }
 
 /**
@@ -89,7 +70,7 @@ function rendererUrl(): string | null {
 }
 
 function createWindow(): BrowserWindow {
-  const winIcon = windowIcon();
+  const winIcon = getWindowIconImage();
   // Clamp to the primary work area so scaled small displays (high OS
   // scaling % on laptop panels) never get a window wider than the
   // screen; roomy/4K displays keep the familiar defaults.
@@ -120,8 +101,9 @@ function createWindow(): BrowserWindow {
   });
 
   // Belt and braces: the `icon` option above is honoured inconsistently
-  // across platforms/dev launches, so apply it explicitly too.
-  if (winIcon) win.setIcon(winIcon);
+  // across platforms/dev launches, so apply it explicitly (and fall back
+  // to the app executable's embedded icon if no branding file was found).
+  applyWindowIcon(win, winIcon);
 
   // Navigation policy: the window may only ever show app surface
   // (dev server / packaged renderer / nh-local). Anything else is
@@ -153,7 +135,10 @@ function createWindow(): BrowserWindow {
     log.error(`[main] render-process-gone: ${details.reason}`);
   });
 
-  win.once('ready-to-show', () => win.show());
+  win.once('ready-to-show', () => {
+    applyWindowIcon(win, winIcon);
+    win.show();
+  });
 
   return win;
 }
@@ -296,15 +281,27 @@ if (!app.requestSingleInstanceLock()) {
     const auth = new AuthService({
       vaultFile: store.dirs.vaultFile,
       shield: adShield,
+      appIcon: resolveAppIconPath(),
       onStateChanged: (state) => broadcastEvent(IpcEvent.authChanged, state),
     });
 
+    const browserEngine = new BrowserAPIEngine({
+      origin: 'https://nhentai.net',
+      session: auth.getSession(),
+      label: 'nh-browser-api',
+    });
+    app.on('will-quit', () => browserEngine.dispose());
+
     const client = new NhentaiClient(auth, {
-      // Derived from the live app identity (name + package version) so
-      // releases never need a hardcoded UA bump.
+      // Derived from the live app identity (name + package version) for
+      // non-browser fallback paths; live requests execute inside
+      // `BrowserAPIEngine` using Electron's genuine desktop Chromium UA.
       userAgent: `${app.getName().toLowerCase().replace(/\s+/g, '-')}/${app.getVersion()}`,
+      transport: browserEngine,
       cache: new PersistentCache(store.dirs.cacheDir),
     });
+
+    const feedEngine = new NhentaiFeedEngine(client, auth);
 
     const downloads = new DownloadService(
       auth,
@@ -331,7 +328,7 @@ if (!app.requestSingleInstanceLock()) {
       }
     })();
 
-    registerIpcHandlers({ store, auth, client, downloads, adShield });
+    registerIpcHandlers({ store, auth, client, feedEngine, browserEngine, downloads, adShield });
 
     // Serve offline pages/covers over `nh-local://`. Roots are re-read per
     // request so a download-dir change or a new download takes effect
@@ -389,13 +386,18 @@ if (!app.requestSingleInstanceLock()) {
     adShield.attachToSession(session.defaultSession);
     adShield.attachToSession(auth.getSession());
 
-    // Deny every web permission on both sessions: the app never needs
-    // camera/mic/notifications/clipboard-read/etc. (the Cloudflare
-    // verify window runs on the auth session and needs none of these).
-    for (const sess of [session.defaultSession, auth.getSession()]) {
-      sess.setPermissionRequestHandler((_webContents, _permission, callback) => callback(false));
-      sess.setPermissionCheckHandler(() => false);
-    }
+    // Deny every web permission on the auth session, and deny everything
+    // except fullscreen on the default session (the Reader uses fullscreen).
+    session.defaultSession.setPermissionRequestHandler((webContents, permission, callback) =>
+      callback(permission === 'fullscreen' && !webContents.isDestroyed())
+    );
+    session.defaultSession.setPermissionCheckHandler((_webContents, permission) =>
+      permission === 'fullscreen'
+    );
+    auth.getSession().setPermissionRequestHandler((_webContents, _permission, callback) =>
+      callback(false)
+    );
+    auth.getSession().setPermissionCheckHandler(() => false);
 
     const win = createWindow();
     if (pendingDeepLink) {

@@ -149,29 +149,19 @@
 
 .grid {
   display: grid;
-  /* Fixed 7-across (same card size as Discover Latest): uniform
-     tracks, and backfill paging fills every slot with a real item —
-     no ragged last row, no stretched giants. */
-  grid-template-columns: repeat(7, 1fr);
-  gap: 0.9rem;
+  /* Strict org standard on desktop: 8 columns × 4 rows = 32 slots per page. */
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 0.65rem;
   list-style: none;
   margin: 0;
   padding: 0;
 }
 
-@media (max-width: 900px) {
-  .grid {
-    grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
-  }
-}
-
-/* Popular rail: exactly one row of five at the large card size
-   (the approved look); the slice in DiscoverPage enforces the count,
-   backfill keeps the row full under filtering. */
+/* Popular rail: 1 row of 8 matching Browse/Latest card scale. */
 .gridRail {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 0.9rem;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 0.65rem;
   list-style: none;
   margin: 0;
   padding: 0;
@@ -179,31 +169,21 @@
 
 /* Card look lives in components/gallerycard.module.scss. */
 
-/* Discover Latest uploads: exactly 7 per row (2 rows shown) — the
-   same card size the Browse grid settles at on desktop widths
-   (10-per-row read too small). Below 900px the fixed seven would
-   crush cards, so fall back to the fluid auto-fill grid there. */
+/* Discover Latest uploads: strict 8 per row × 4 rows (32 per page), matching Browse. */
 .latestGrid {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 0.9rem;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 0.65rem;
   list-style: none;
   margin: 0;
   padding: 0;
-}
-
-@media (max-width: 900px) {
-  .latestGrid,
-  .gridRail {
-    grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
-  }
 }
 
 @media (max-width: 640px) {
   .grid,
   .latestGrid,
   .gridRail {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: 1fr;
     gap: 0.65rem;
   }
 

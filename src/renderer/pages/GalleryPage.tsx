@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { filterGalleries } from '@shared/filterEngine';
 import type {
   AppSettings,
   CustomCollection,
@@ -78,8 +79,10 @@ export function GalleryPage({ galleryId, settings }: GalleryPageProps) {
   const [downloaded, setDownloaded] = useState(false);
   const [comments, setComments] = useState<NhComment[]>([]);
   const [commentsPage, setCommentsPage] = useState(1);
+  const [commentsRequested, setCommentsRequested] = useState(false);
   const [commentsError, setCommentsError] = useState(false);
   const [commentsLoading, setCommentsLoading] = useState(false);
+  const [retryNonce, setRetryNonce] = useState(0);
   const [blacklistIds, setBlacklistIds] = useState<number[]>([]);
   const [localFavourite, setLocalFavourite] = useState(false);
   const [authenticated, setAuthenticated] = useState(false);
@@ -119,6 +122,10 @@ export function GalleryPage({ galleryId, settings }: GalleryPageProps) {
 
     setPreviewExpanded(false);
     setRelated([]);
+    setComments([]);
+    setCommentsPage(1);
+    setCommentsRequested(false);
+    setCommentsError(false);
     void desktop.api
       .getGallery(galleryId)
       .then((detail) => {
@@ -126,6 +133,14 @@ export function GalleryPage({ galleryId, settings }: GalleryPageProps) {
           setGallery(detail);
           setAccountFavourite(detail.is_favorited ?? false);
           setLoading(false);
+          void desktop.api
+            .getRelated(galleryId)
+            .then((items) => {
+              if (!cancelled) setRelated(items);
+            })
+            .catch(() => {
+              if (!cancelled) setRelated([]);
+            });
         }
       })
       .catch(() => {
@@ -135,24 +150,15 @@ export function GalleryPage({ galleryId, settings }: GalleryPageProps) {
         }
       });
 
-    void desktop.api
-      .getRelated(galleryId)
-      .then((items) => {
-        if (!cancelled) setRelated(items);
-      })
-      .catch(() => {
-        if (!cancelled) setRelated([]);
-      });
-
     return () => {
       cancelled = true;
     };
-  }, [galleryId]);
+  }, [galleryId, retryNonce]);
 
-  // ── Comments (paged) ────────────────────────────────────────────────────
+  // ── Comments (loaded on demand to avoid unnecessary API calls) ─────────
   useEffect(() => {
     const desktop = window.desktop;
-    if (!desktop) return;
+    if (!desktop || !commentsRequested) return;
     let cancelled = false;
     setCommentsLoading(true);
     setCommentsError(false);
@@ -174,7 +180,7 @@ export function GalleryPage({ galleryId, settings }: GalleryPageProps) {
     return () => {
       cancelled = true;
     };
-  }, [galleryId, commentsPage]);
+  }, [galleryId, commentsPage, commentsRequested]);
 
   // ── Library + download state for this gallery ─────────────────────────
   const applyLibrary = useCallback(
@@ -262,6 +268,12 @@ export function GalleryPage({ galleryId, settings }: GalleryPageProps) {
     [gallery]
   );
 
+  const filteredRelated = useMemo(
+    () =>
+      settings ? filterGalleries(related, settings.filters, blacklistIds).visible : related,
+    [related, settings, blacklistIds]
+  );
+
   const tagGroups = groupTags(gallery?.tags ?? []);
   const uploaded = gallery
     ? new Date(gallery.upload_date * 1000).toLocaleDateString(locale)
@@ -276,7 +288,7 @@ export function GalleryPage({ galleryId, settings }: GalleryPageProps) {
           <button
             type="button"
             className={styles.action}
-            onClick={() => navigate({ name: 'gallery', galleryId })}
+            onClick={() => setRetryNonce((n) => n + 1)}
           >
             {t('browse.retry')}
           </button>
@@ -320,7 +332,7 @@ export function GalleryPage({ galleryId, settings }: GalleryPageProps) {
                       name: 'reader',
                       galleryId,
                       page: historyItem && historyItem.lastPage > 1 ? historyItem.lastPage : 1,
-                      offline: false,
+                      offline: downloaded,
                     })
                   }
                 >
@@ -507,7 +519,7 @@ export function GalleryPage({ galleryId, settings }: GalleryPageProps) {
                       data-testid={`gallery-page-preview-${page.number}`}
                       aria-label={t('gallery.pageNumber', { page: page.number })}
                       onClick={() =>
-                        navigate({ name: 'reader', galleryId, page: page.number, offline: false })
+                        navigate({ name: 'reader', galleryId, page: page.number, offline: downloaded })
                       }
                     >
                       <MirrorImage
@@ -535,12 +547,12 @@ export function GalleryPage({ galleryId, settings }: GalleryPageProps) {
             </section>
           ) : null}
 
-          {/* Related galleries */}
-          {related.length > 0 ? (
+          {/* Related galleries (filtered through active hard-filter/blacklist) */}
+          {filteredRelated.length > 0 ? (
             <section className={styles.related}>
               <h2 className={styles.sectionTitle}>{t('gallery.related')}</h2>
               <ul className={styles.relatedGrid} data-testid="gallery-related">
-                {related.map((item) => (
+                {filteredRelated.map((item) => (
                   <li key={item.id}>
                     <GalleryCard
                       gallery={item}
@@ -553,38 +565,53 @@ export function GalleryPage({ galleryId, settings }: GalleryPageProps) {
             </section>
           ) : null}
 
-          {/* Comments */}
+          {/* Comments (loaded on demand) */}
           <section className={styles.comments}>
             <h2 className={styles.sectionTitle}>{t('gallery.comments')}</h2>
-            {commentsError ? <p className={styles.notice}>{t('gallery.commentsError')}</p> : null}
-            {comments.length === 0 && !commentsLoading && !commentsError ? (
-              <p className={styles.notice}>{t('gallery.commentsEmpty')}</p>
-            ) : null}
-
-            <ul className={styles.commentList}>
-              {comments.map((comment) => (
-                <li key={comment.id} className={styles.comment}>
-                  <div className={styles.commentHead}>
-                    <span className={styles.commentAuthor}>{comment.poster.username}</span>
-                    <span className={styles.commentDate}>
-                      {new Date(comment.post_date * 1000).toLocaleDateString(locale)}
-                    </span>
-                  </div>
-                  <p className={styles.commentBody}>{comment.body}</p>
-                </li>
-              ))}
-            </ul>
-
-            {comments.length >= COMMENTS_PAGE_SIZE ? (
+            {!commentsRequested ? (
               <button
                 type="button"
                 className={styles.action}
-                disabled={commentsLoading}
-                onClick={() => setCommentsPage((p) => p + 1)}
+                onClick={() => setCommentsRequested(true)}
               >
-                {t('gallery.more')}
+                {t('gallery.comments')}
               </button>
-            ) : null}
+            ) : (
+              <>
+                {commentsError ? <p className={styles.notice}>{t('gallery.commentsError')}</p> : null}
+                {commentsLoading && comments.length === 0 ? (
+                  <p className={styles.notice}>{t('browse.loading')}</p>
+                ) : null}
+                {comments.length === 0 && !commentsLoading && !commentsError ? (
+                  <p className={styles.notice}>{t('gallery.commentsEmpty')}</p>
+                ) : null}
+
+                <ul className={styles.commentList}>
+                  {comments.map((comment) => (
+                    <li key={comment.id} className={styles.comment}>
+                      <div className={styles.commentHead}>
+                        <span className={styles.commentAuthor}>{comment.poster.username}</span>
+                        <span className={styles.commentDate}>
+                          {new Date(comment.post_date * 1000).toLocaleDateString(locale)}
+                        </span>
+                      </div>
+                      <p className={styles.commentBody}>{comment.body}</p>
+                    </li>
+                  ))}
+                </ul>
+
+                {comments.length >= COMMENTS_PAGE_SIZE ? (
+                  <button
+                    type="button"
+                    className={styles.action}
+                    disabled={commentsLoading}
+                    onClick={() => setCommentsPage((p) => p + 1)}
+                  >
+                    {t('gallery.more')}
+                  </button>
+                ) : null}
+              </>
+            )}
           </section>
         </>
       ) : null}

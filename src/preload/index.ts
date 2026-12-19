@@ -37,6 +37,7 @@ const IpcChannel = {
     latest: 'api:latest',
     search: 'api:search',
     tagged: 'api:tagged',
+    feedPage: 'api:feedPage',
     gallery: 'api:gallery',
     related: 'api:related',
     comments: 'api:comments',
@@ -118,6 +119,7 @@ const IpcEvent = {
 import type {
   AppSettings,
   DownloadFormat,
+  NhFeedPageRequest,
   NhGalleryDetail,
   NhSortOrder,
   NhTagType,
@@ -164,6 +166,7 @@ const bridge: DesktopBridge = {
       invoke(IpcChannel.api.search, { query, sort, page }),
     getTagged: (tagId: number, sort?: NhSortOrder, page?: number) =>
       invoke(IpcChannel.api.tagged, { tagId, sort, page }),
+    getFeedPage: (req: NhFeedPageRequest) => invoke(IpcChannel.api.feedPage, req),
     getGallery: (id: number) => invoke(IpcChannel.api.gallery, { id }),
     getRelated: (id: number) => invoke(IpcChannel.api.related, { id }),
     getComments: (id: number, page?: number) => invoke(IpcChannel.api.comments, { id, page }),

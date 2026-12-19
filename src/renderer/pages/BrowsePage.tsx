@@ -1,14 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Dices } from 'lucide-react';
 import type { AppSettings, NhGallerySummary, NhSortOrder, NhTag } from '@shared/types';
 import { DEFAULT_FILTER_SETTINGS, buildSearchQuery, filterGalleries } from '@shared/filterEngine';
 import { pickRandomGallery } from '../app/randomGallery';
-import {
-  buildFeedScopeKey,
-  collectVisiblePage,
-  getFeedPageInput,
-  recordFeedPageResult,
-} from '../app/feedPaging';
+import { buildFeedScopeKey } from '../app/feedPaging';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n';
 import { applyTagSuggestion, lastWordOf } from '../app/tagQuery';
@@ -67,33 +62,94 @@ export function BrowsePage({ view, settings }: BrowsePageProps) {
   const isMobile = useIsMobile();
   const [feed, setFeed] = useState<FeedState>(EMPTY_FEED);
   const [blacklistIds, setBlacklistIds] = useState<number[]>([]);
+  const [authLoaded, setAuthLoaded] = useState(false);
   const [tag, setTag] = useState<NhTag | null>(null);
   const [queryDraft, setQueryDraft] = useState(view.kind === 'search' ? view.query : '');
   const [suggestions, setSuggestions] = useState<NhTag[]>([]);
   const [listOpen, setListOpen] = useState(false);
   const [refreshNonce, setRefreshNonce] = useState(0);
-  // Display count: at most 4 rows of the fixed 7-across desktop grid
-  // (28 items), backfilled with bounded server fetches and aligned to
-  // full rows so grids stay flush without hitting API rate limits.
-  const targetCount = 28;
-  const rowSize = isMobile ? 2 : 7;
+  const forceRefreshRef = useRef(false);
+  // Desktop fixed org standard: strictly 4 rows × 8 doujins = 32 slots per page.
+  // Served by the main-process Dual-Phase API Engine (BrowserAPIEngine + local
+  // ID-slot filter engine + persistent disk cache) for zero duplicates and
+  // minimal upstream calls.
+  const pageSize = isMobile ? 8 : 32;
+
+  // ── Account blacklist (feeds the filter engine) ────────────────────────
+  useEffect(() => {
+    const desktop = window.desktop;
+    if (!desktop) {
+      setAuthLoaded(true);
+      return;
+    }
+    let cancelled = false;
+    const applyBlacklist = (ids: number[]) => {
+      const sorted = [...ids].sort((a, b) => a - b);
+      setBlacklistIds((prev) =>
+        prev.length === sorted.length && prev.every((v, i) => v === sorted[i]) ? prev : sorted
+      );
+    };
+    void desktop.auth
+      .getState()
+      .then((state) => {
+        if (!cancelled) {
+          applyBlacklist(state.accountBlacklistIds);
+          setAuthLoaded(true);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setAuthLoaded(true);
+      });
+    const off = desktop.on.authChanged((state) => applyBlacklist(state.accountBlacklistIds));
+    return () => {
+      cancelled = true;
+      off();
+    };
+  }, []);
 
   // ── Feed fetch ─────────────────────────────────────────────────────────
   // Server-side query shaping: the route keeps the raw user query (for
-  // display/editing), the request carries the shaped form (language +
-  // required/excluded tag clauses) so result pages stay dense. The
-  // shaped string is the effect dependency, so unrelated settings
-  // changes don't refetch, but filter changes do re-shape.
+  // display/editing), while the API request carries active language/tag
+  // filter clauses. Filtered `latest` feeds also shape through `/search`
+  // with `sort=date` so nhentai filters server-side instead of wasting calls.
+  const filters = settings?.filters ?? DEFAULT_FILTER_SETTINGS;
   const shapedQuery = useMemo(() => {
-    if (view.kind !== 'search') return '';
-    return settings ? buildSearchQuery(view.query, settings.filters) : view.query;
-  }, [view, settings]);
+    if (view.kind === 'search') return buildSearchQuery(view.query, filters);
+    if (view.kind === 'latest') return buildSearchQuery('', filters);
+    return '';
+  }, [view, filters]);
+
+  const feedKey =
+    view.kind === 'popular'
+      ? 'popular'
+      : view.kind === 'latest'
+        ? shapedQuery
+          ? `latest-shaped:${shapedQuery}`
+          : 'latest'
+        : view.kind === 'search'
+          ? `search:${shapedQuery}:${view.sort}`
+          : `tag:${view.tagId}:${view.sort}`;
+  const routePage = view.kind === 'popular' ? 1 : view.page;
+  const scopeKey = useMemo(
+    () => buildFeedScopeKey(feedKey, filters, blacklistIds, pageSize),
+    [feedKey, filters, blacklistIds, pageSize]
+  );
+
+  // Keep latest mutable filter/blacklist/view values in refs so the fetch
+  // effect only fires when `scopeKey`, `routePage`, `authLoaded`, or
+  // explicit `refreshNonce` changes — never on unrelated settings edits.
+  const latestArgsRef = useRef({ view, shapedQuery, filters, blacklistIds });
+  latestArgsRef.current = { view, shapedQuery, filters, blacklistIds };
 
   useEffect(() => {
     const desktop = window.desktop;
-    if (!desktop) return;
+    if (!desktop || !authLoaded || !settings) return;
     let cancelled = false;
     setFeed((prev) => ({ ...prev, loading: true, error: false }));
+
+    const { view: curView, filters: curFilters } = latestArgsRef.current;
+    const forceRefresh = forceRefreshRef.current;
+    forceRefreshRef.current = false;
 
     void (async () => {
       try {
@@ -101,49 +157,23 @@ export function BrowsePage({ view, settings }: BrowsePageProps) {
         let numPages = 1;
         let hasNext = false;
         let hiddenCount: number | undefined;
-        if (view.kind === 'popular') {
-          items = await desktop.api.getPopular();
+        if (curView.kind === 'popular') {
+          items = (await desktop.api.getPopular()).slice(0, pageSize);
         } else {
-          // Backfill from the exact server-page cursor after the prior
-          // route page so page turns never duplicate or skip galleries.
-          const filters = settings?.filters ?? DEFAULT_FILTER_SETTINGS;
-          const feedKey =
-            view.kind === 'latest'
-              ? 'latest'
-              : view.kind === 'search'
-                ? `search:${shapedQuery}:${view.sort}`
-                : `tag:${view.tagId}:${view.sort}`;
-          const scopeKey = buildFeedScopeKey(feedKey, filters, blacklistIds, targetCount);
-          const { startCursor, excludeIds } = getFeedPageInput(scopeKey, view.page);
-          if (startCursor === null) {
-            items = [];
-            numPages = view.page;
-            hiddenCount = 0;
-          } else {
-            const fetchPage = (page: number) =>
-              view.kind === 'latest'
-                ? desktop.api.getLatest(page)
-                : view.kind === 'search'
-                  ? desktop.api.search(shapedQuery, view.sort, page)
-                  : desktop.api.getTagged(view.tagId, view.sort, page);
-            const collected = await collectVisiblePage({
-              startPage: startCursor.serverPage,
-              startOffset: startCursor.offset,
-              excludeIds,
-              fetchPage,
-              filters,
-              accountBlacklistIds: blacklistIds,
-              targetCount,
-              rowSize,
-            });
-            if (!cancelled) {
-              recordFeedPageResult(scopeKey, view.page, collected.visible, collected.nextCursor);
-            }
-            items = collected.visible;
-            numPages = collected.numPages;
-            hasNext = collected.nextCursor !== null;
-            hiddenCount = collected.hiddenCount;
-          }
+          const pageRes = await desktop.api.getFeedPage({
+            kind: curView.kind,
+            query: curView.kind === 'search' ? curView.query : undefined,
+            tagId: curView.kind === 'tag' ? curView.tagId : undefined,
+            sort: curView.kind === 'search' || curView.kind === 'tag' ? curView.sort : 'date',
+            page: routePage,
+            pageSize,
+            filters: curFilters,
+            forceRefresh,
+          });
+          items = pageRes.items.slice(0, pageSize);
+          numPages = pageRes.totalPages;
+          hasNext = pageRes.hasNext;
+          hiddenCount = pageRes.hiddenCount;
         }
         if (!cancelled) setFeed({ loading: false, error: false, items, numPages, hasNext, hiddenCount });
       } catch {
@@ -154,22 +184,7 @@ export function BrowsePage({ view, settings }: BrowsePageProps) {
     return () => {
       cancelled = true;
     };
-  }, [view, shapedQuery, refreshNonce, settings, blacklistIds, targetCount, rowSize]);
-
-  // ── Account blacklist (feeds the filter engine) ────────────────────────
-  useEffect(() => {
-    const desktop = window.desktop;
-    if (!desktop) return;
-    let cancelled = false;
-    void desktop.auth.getState().then((state) => {
-      if (!cancelled) setBlacklistIds(state.accountBlacklistIds);
-    });
-    const off = desktop.on.authChanged((state) => setBlacklistIds(state.accountBlacklistIds));
-    return () => {
-      cancelled = true;
-      off();
-    };
-  }, []);
+  }, [scopeKey, routePage, pageSize, authLoaded, Boolean(settings), refreshNonce]);
 
   // ── Tag name for the tag view ──────────────────────────────────────────
   useEffect(() => {
@@ -189,13 +204,14 @@ export function BrowsePage({ view, settings }: BrowsePageProps) {
 
   // ── Hard filtering, applied visibly ────────────────────────────────────
   const filtered = useMemo(() => {
-    // Backfilled feeds arrive pre-filtered with their consumed hidden count.
+    // Engine-served feeds arrive pre-filtered with their consumed hidden count.
     if (feed.hiddenCount !== undefined) {
-      return { visible: feed.items, hiddenCount: feed.hiddenCount };
+      return { visible: feed.items.slice(0, pageSize), hiddenCount: feed.hiddenCount };
     }
-    if (!settings) return { visible: feed.items, hiddenCount: 0 };
-    return filterGalleries(feed.items, settings.filters, blacklistIds);
-  }, [feed.items, feed.hiddenCount, settings, blacklistIds]);
+    if (!settings) return { visible: feed.items.slice(0, pageSize), hiddenCount: 0 };
+    const res = filterGalleries(feed.items, settings.filters, blacklistIds);
+    return { visible: res.visible.slice(0, pageSize), hiddenCount: res.hiddenCount };
+  }, [feed.items, feed.hiddenCount, settings, blacklistIds, pageSize]);
 
   // Last-word tag autocomplete: debounced, min 2 chars, through the
   // cached autocomplete endpoint (never per-keystroke network spam).
@@ -371,7 +387,14 @@ export function BrowsePage({ view, settings }: BrowsePageProps) {
       ) : feed.error ? (
         <p className={styles.notice}>
           {t('browse.error')}{' '}
-          <button type="button" className={styles.retry} onClick={() => setRefreshNonce((n) => n + 1)}>
+          <button
+            type="button"
+            className={styles.retry}
+            onClick={() => {
+              forceRefreshRef.current = true;
+              setRefreshNonce((n) => n + 1);
+            }}
+          >
             {t('browse.retry')}
           </button>
         </p>

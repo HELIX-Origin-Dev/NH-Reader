@@ -9,7 +9,7 @@ import { useIsMobile } from './app/useIsMobile';
 import { windowControlLayout } from './app/windowControls';
 import { createScrollMemory, shouldSaveScroll, type ScrollMemory } from './app/scrollMemory';
 import { WindowControls } from './components/WindowControls';
-import { navigate, useRoute } from './app/useRoute';
+import { goBack, navigate, onRouteChange, useCanGoBack, useRoute } from './app/useRoute';
 import { I18nProvider, useI18n } from './i18n/I18nProvider';
 import { BossScreen } from './components/BossScreen';
 import { DownloadQueueDrawer } from './components/DownloadQueueDrawer';
@@ -193,52 +193,28 @@ function Shell({
     };
   }, []);
 
-  // ── History stack (drives the Back button's enabled state) ───────────
-  const historyStackRef = useRef<string[]>([window.location.hash || '#/dashboard']);
-  const [canGoBack, setCanGoBack] = useState(false);
-  useEffect(() => {
-    const stack = historyStackRef.current;
-    if (stack[stack.length - 1] !== currentHash) {
-      if (stack[stack.length - 2] === currentHash) {
-        stack.pop();
-      } else {
-        stack.push(currentHash);
-        if (stack.length > 50) stack.splice(0, stack.length - 50);
-      }
-    }
-    setCanGoBack(stack.length > 1);
-  }, [currentHash]);
-
-  const goBack = useCallback(() => {
-    window.history.back();
-  }, []);
+  // ── History stack (owned by useRoute — deterministic pop, never loops) ─
+  const canGoBack = useCanGoBack();
 
   // ── Scroll restoration (per route hash, content region only) ─────────
   const contentRef = useRef<HTMLElement | null>(null);
   const scrollMemoryRef = useRef<ScrollMemory | null>(null);
   if (!scrollMemoryRef.current) scrollMemoryRef.current = createScrollMemory();
   const scrollMemory = scrollMemoryRef.current;
-  const prevHashRef = useRef(currentHash);
   const currentHashRef = useRef(currentHash);
   currentHashRef.current = currentHash;
 
-  // Save on `hashchange` — at dispatch time the outgoing page is still
-  // mounted and its scrollTop unclamped. Saving in the route-change
-  // *effect* is too late: the browser clamps scrollTop to the new
-  // (shorter) page height before effects run, and the resulting scroll
-  // event would overwrite the saved position with the clamped 0.
+  // Save synchronously before route transitions — at dispatch time the
+  // outgoing page is still mounted and its scrollTop unclamped. Saving
+  // in the route-change *effect* is too late: the browser clamps scrollTop
+  // to the new (shorter) page height before effects run.
   const restoringHashRef = useRef<string | null>(null);
   useEffect(() => {
-    const onHashChange = () => {
-      const outgoing = prevHashRef.current;
-      const incoming = window.location.hash;
+    return onRouteChange((outgoing, incoming) => {
       if (outgoing !== incoming && contentRef.current) {
         scrollMemory.save(outgoing, contentRef.current.scrollTop);
       }
-      prevHashRef.current = incoming;
-    };
-    window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
+    });
   }, [scrollMemory]);
 
   // Continuous save (freshness for programmatic/non-navigation scrolls),
@@ -271,7 +247,6 @@ function Shell({
   }, [scrollMemory]);
 
   useEffect(() => {
-    prevHashRef.current = currentHash;
     if (route.name === 'reader') return;
     const target = scrollMemory.targetFor(currentHash);
     const el = contentRef.current;
@@ -295,7 +270,7 @@ function Shell({
     el?.addEventListener('touchmove', cancel, { passive: true });
     const deadline = Date.now() + 15_000;
     const tick = () => {
-      if (cancelled || prevHashRef.current !== currentHash) return;
+      if (cancelled || currentHashRef.current !== currentHash) return;
       const main = contentRef.current;
       if (!main) return;
       main.scrollTo({ top: target });

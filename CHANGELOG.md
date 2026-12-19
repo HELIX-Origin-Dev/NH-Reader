@@ -4,6 +4,22 @@ All notable changes to **NH Reader** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.0] - 2026-12-18
+
+### Added
+
+- **Dual-Phase API Engine (`BrowserAPIEngine` + `NhentaiFeedEngine`):** introduced an event-driven, zero-polling hidden Chromium browser-session background service (`src/main/services/browserApiEngine.ts`, `images: false`, persistent `persist:nhentai` session, genuine desktop Chrome UA, disposed on quit) coupled to a main-process local filter and deterministic disjoint ID-slot engine (`src/main/services/nhentaiFeedEngine.ts`, `api:feedPage`) backed by extended in-memory + persistent disk cache TTLs (`PersistentCache`).
+
+### Changed
+
+- **Strict 4×8 desktop / 1×8 mobile grid & flush covers (`BrowsePage.tsx`, `DiscoverPage.tsx`, `browse.module.scss`, `gallerycard.module.scss`):** standardized desktop grids to strictly **4 rows × 8 doujins (32 slots)** with 1×8 Popular rails, single-column max-8 mobile layout, and edge-to-edge `object-fit: cover` cover viewports; replaced renderer-side multi-page backfilling with main-process disjoint ID-slot paging (zero duplicates across pages, zero API calls on revisit/Back).
+- **Strict packaging icon checks (`scripts/build/package.mjs`):** packaging now fails fast if required platform icons (`windows/icon.ico`, `macos/icon.icns`, Linux AppImage icon, or `build/icons/`) are missing.
+
+### Fixed
+
+- **App icon path regression & Windows AUMID (`src/main/services/appIcon.ts`, `src/main/platform/*`, `src/main/index.ts`, `scripts/_iconStamp.mjs`):** restored per-OS `iconFile` resolution under `build/icons/<os>/<icon>`, passed native `.ico` paths to `win.setIcon()` at creation and `ready-to-show`, added `app.setAppUserModelId('com.helixorigin.nhreader')`, wired `appIcon` into `AuthService`, restricted runtime icon fallback strictly to the packaged app executable (never framework `electron.exe`), and stamped dev Electron binaries during `dev`/`cdp-smoke` runs.
+- **Navigation & gallery polish (`useRoute.ts`, `App.tsx`, `GalleryPage.tsx`, `ReaderPage.tsx`, `LibraryPage.tsx`):** replaced `window.history.back()` with an owned non-looping history stack, allowed `fullscreen` permission for Reader, fixed Retry/Related/on-demand Comments/offline-first Resume, and styled cards with Modern-XP panels.
+
 ## [0.7.1] - 2026-12-18
 
 ### Fixed

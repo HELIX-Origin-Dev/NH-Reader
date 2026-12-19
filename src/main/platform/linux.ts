@@ -99,8 +99,8 @@ export class LinuxAdapter implements PlatformAdapter {
     const desktop =
       `${env.XDG_CURRENT_DESKTOP ?? ''}:${env.XDG_SESSION_DESKTOP ?? ''}:${env.DESKTOP_SESSION ?? ''}`.toLowerCase();
     if (desktop.includes('kde') || desktop.includes('plasma')) {
-      return { frame: true, controls: 'native' };
+      return { frame: true, controls: 'native', iconFile: 'linux/png/512x512.png' };
     }
-    return { frame: false, titleBarStyle: 'hidden', controls: 'custom' };
+    return { frame: false, titleBarStyle: 'hidden', controls: 'custom', iconFile: 'linux/png/512x512.png' };
   }
 }

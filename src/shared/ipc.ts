@@ -25,6 +25,8 @@ import type {
   LibraryState,
   NhCdnConfig,
   NhComment,
+  NhFeedPageRequest,
+  NhFeedPageResponse,
   NhGalleryDetail,
   NhGalleryListResponse,
   NhGallerySummary,
@@ -53,6 +55,7 @@ export const IpcChannel = {
     latest: 'api:latest',
     search: 'api:search',
     tagged: 'api:tagged',
+    feedPage: 'api:feedPage',
     gallery: 'api:gallery',
     related: 'api:related',
     comments: 'api:comments',
@@ -171,6 +174,7 @@ export interface DesktopBridge {
     getLatest: (page?: number) => Promise<NhGalleryListResponse>;
     search: (query: string, sort?: NhSortOrder, page?: number) => Promise<NhGalleryListResponse>;
     getTagged: (tagId: number, sort?: NhSortOrder, page?: number) => Promise<NhGalleryListResponse>;
+    getFeedPage: (req: NhFeedPageRequest) => Promise<NhFeedPageResponse>;
     getGallery: (id: number) => Promise<NhGalleryDetail>;
     getRelated: (id: number) => Promise<NhGallerySummary[]>;
     getComments: (id: number, page?: number) => Promise<NhComment[]>;

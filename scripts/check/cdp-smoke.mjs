@@ -21,6 +21,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { ROOT_DIR, DRY_RUN, announceMode, parseFlag, log, fail, killTree } from '../_common.mjs';
+import { ensureDevElectronIcon } from '../_iconStamp.mjs';
 
 const SCOPE = 'cdp-smoke';
 const ENTRY = parseFlag('entry', path.join(ROOT_DIR, 'dist-electron', 'main', 'index.js'));
@@ -157,6 +158,7 @@ async function main() {
       env: { ...process.env, [DATA_ENV]: DATA_ROOT },
     });
   } else {
+    ensureDevElectronIcon(ROOT_DIR, 'NH Reader', log, SCOPE);
     const electronCli = path.join(ROOT_DIR, 'node_modules', 'electron', 'cli.js');
     if (!fs.existsSync(electronCli)) throw new Error(`electron cli not found at ${electronCli}`);
     child = spawn(process.execPath, [electronCli, ENTRY, `--remote-debugging-port=${PORT}`], {

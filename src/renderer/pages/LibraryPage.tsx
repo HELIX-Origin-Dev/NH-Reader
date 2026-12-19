@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowDown, ArrowLeft, ArrowUp } from 'lucide-react';
 import type { AppSettings, CustomCollection, LibraryState, NhGallerySummary } from '@shared/types';
 import { useI18n } from '../i18n/I18nProvider';
@@ -147,6 +147,11 @@ export function LibraryPage({
     if (openCollectionId === collection.id) setOpenCollectionId(null);
     void window.desktop?.library.deleteCollection(collection.id).then(setLibrary);
   }, [t, openCollectionId]);
+
+  const downloadedIds = useMemo(
+    () => new Set((library?.downloads ?? []).map((d) => d.galleryId)),
+    [library]
+  );
 
   const openCollection = library?.collections.find((c) => c.id === openCollectionId) ?? null;
 
@@ -339,7 +344,7 @@ export function LibraryPage({
                         name: 'reader',
                         galleryId: item.galleryId,
                         page: item.lastPage,
-                        offline: false,
+                        offline: downloadedIds.has(item.galleryId),
                       })
                     }
                   >

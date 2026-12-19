@@ -31,8 +31,11 @@ import {
   getImageMirrorUrls,
   getThumbMirrorUrls,
 } from '../../shared/cdn';
-import { DEFAULT_FILTER_SETTINGS } from '../../shared/filterEngine';
+import { DEFAULT_FILTER_SETTINGS, buildSearchQuery } from '../../shared/filterEngine';
+import { buildFeedScopeKey, clearFeedPool, loadBufferedPage } from '../app/feedPaging';
 import type {
+  NhFeedPageRequest,
+  NhFeedPageResponse,
   AdShieldStats,
   AppSettings,
   AuthState,
@@ -410,6 +413,58 @@ export function installCapacitorBridge(): boolean {
         });
         const data = await requestJson<NhGalleryListResponse>(`/galleries/tagged?${qs.toString()}`);
         return { ...data, result: toList(data).map((g) => enrichSummaryUrls(g, cdn)) };
+      },
+      getFeedPage: async (req: NhFeedPageRequest): Promise<NhFeedPageResponse> => {
+        const auth = await loadAuth();
+        const sort: NhSortOrder = req.sort ?? 'date';
+        const tagId = Math.max(0, Math.floor(req.tagId ?? 0));
+        const rawQuery = (req.query ?? '').trim();
+        const shapedQuery =
+          req.kind === 'search'
+            ? buildSearchQuery(rawQuery, req.filters)
+            : req.kind === 'latest'
+              ? buildSearchQuery('', req.filters)
+              : '';
+        const feedKey =
+          req.kind === 'latest'
+            ? shapedQuery
+              ? `latest-shaped:${shapedQuery}`
+              : 'latest'
+            : req.kind === 'search'
+              ? `search:${shapedQuery}:${sort}`
+              : `tag:${tagId}:${sort}`;
+        const scopeKey = buildFeedScopeKey(feedKey, req.filters, auth.accountBlacklistIds, req.pageSize);
+        if (req.forceRefresh) clearFeedPool(scopeKey);
+        const res = await loadBufferedPage({
+          scopeKey,
+          routePage: req.page,
+          pageSize: req.pageSize,
+          filters: req.filters,
+          accountBlacklistIds: auth.accountBlacklistIds,
+          maxServerPages: 4,
+          fetchPage: async (serverPage) => {
+            const cdn = await getCdn();
+            const url =
+              req.kind === 'latest'
+                ? shapedQuery
+                  ? `/search?${new URLSearchParams({ query: shapedQuery, sort: 'date', page: String(serverPage) }).toString()}`
+                  : `/galleries?page=${Math.max(1, serverPage)}`
+                : req.kind === 'search'
+                  ? `/search?${new URLSearchParams({ query: shapedQuery, sort, page: String(serverPage) }).toString()}`
+                  : `/galleries/tagged?${new URLSearchParams({ tag_id: String(tagId), sort, page: String(serverPage) }).toString()}`;
+            const data = await requestJson<NhGalleryListResponse>(url);
+            return { ...data, result: toList(data).map((g) => enrichSummaryUrls(g, cdn)) };
+          },
+        });
+        return {
+          items: res.items,
+          page: Math.max(1, Math.floor(req.page || 1)),
+          pageSize: req.pageSize,
+          totalPages: res.totalPages,
+          hasNext: res.hasNext,
+          hiddenCount: res.hiddenCount,
+          fetchedUpstreamPages: res.fetchedServerPages,
+        };
       },
       getGallery: async (id: number) => {
         const cdn = await getCdn();
