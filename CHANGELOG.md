@@ -4,6 +4,32 @@ All notable changes to **NH Reader** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+## [0.9.0] - 2026-12-23
+
+### Added
+
+- **Taurifier (Tauri v2) rebuild:** the app now runs as a Taurifier-template React app in native platform webviews (stock platform user agent) with a `window.desktop` bridge over Tauri plugins and the SQLite store — replacing the Electron shell and its retired hidden-browser extraction. Existing installs must uninstall and reinstall once; app data carries over via the same stable identifier where the store migrates it.
+- **System-derived device theme:** palettes derive entirely from OS system colors (Canvas/CanvasText/AccentColor color-mix derivations, WinRT UISettings accent/background/foreground on Windows) with `system-ui` type; system light/dark always, light mode dimmed ~10% for eye comfort. No custom titlebar on desktop — native window chrome owns title and controls.
+- **Purpose-built dashboard:** cycling Popular hero, stats row, Continue Reading carousel, favourites cover wall beside a stacked Downloads/Collections sidebar, Read Later strip, and Latest rail — dynamically sized to any display.
+- **Combined download manager:** manual parallel per-page downloading first with automatic fallback to nhentai's official bulk endpoint (`POST /galleries/{id}/download`), a persistent queue that survives restarts, and Remove on queued/active/failed/cancelled jobs.
+- **Dynamic grids with pagination:** every grid sizes from the actual rendered width (shared grid hook, display-capped) and paginates in the bottom bar whenever content exceeds one page — Browse, Library (favourites, downloaded, history, collections), and Gallery related galleries.
+- **Collections as cover tiles:** overview tiles use the first item's cover art; opened collections render as in-card grids with reorder/remove actions.
+- **iOS support:** unsigned ad-hoc IPA builds for external resigning (AltStore/SideStore-class tools), alongside Windows, macOS, Linux, and Android.
+- **Proper app structure:** builds assemble in `src-tauri/target/build/<channel>/` (exe + loader DLLs + loose `resources/` internals served at runtime) and installers package from those binaries — no portable self-contained exe; the NSIS installer's Portable mode is the portable option. Taurifier is taken as a `latest`-tracking devDependency (lockfile-pinned per checkout).
+
+### Changed
+
+- **Login is the gate:** there is no SFW toggle. Signed-out sessions are always blurred and show no local content; clicks outside Settings route to the login section. Settings order is login/account first, with Language in Accessibility.
+- **Settings layout:** balanced masonry card grid with the account card full-width on top; debug-logging toggle removed (devtools disabled in the template config).
+- **Bottom bar:** back button left, dock navigation centered, pagination right — one flush row.
+
+### Fixed
+
+- **Local covers:** downloaded and collection covers render from the bridge cover URLs (no Electron protocol), and `MirrorImage` no longer blanks locally-constructed summaries that carry only a resolved thumbnail URL.
+- **Random:** the random endpoint returns only a gallery id; the app now fetches that gallery directly instead of re-drawing from Latest.
+
 ## [0.8.0] - 2026-12-18
 
 ### Added
@@ -184,9 +210,4 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - CLI flag parser (`scripts/_common.mjs`) now supports space-separated `--signing-env <path>`, `--signing-env=<path>`, and `npm_config_signing_env` fallback for local signed Windows packaging.
 
-[Unreleased]: https://github.com/HELIX-Origin-Dev/nh-reader/compare/v0.4.0...HEAD
-[0.4.0]: https://github.com/HELIX-Origin-Dev/nh-reader/compare/v0.3.0...v0.4.0
-[0.3.0]: https://github.com/HELIX-Origin-Dev/nh-reader/compare/v0.2.1...v0.3.0
-[0.2.1]: https://github.com/HELIX-Origin-Dev/nh-reader/compare/v0.2.0...v0.2.1
-[0.2.0]: https://github.com/HELIX-Origin-Dev/nh-reader/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/HELIX-Origin-Dev/nh-reader/releases/tag/v0.1.0
+[Unreleased]: https://github.com/HELIX-Origin-Dev/nh-reader/compare/v0.4.0...HEAD [0.4.0]: https://github.com/HELIX-Origin-Dev/nh-reader/compare/v0.3.0...v0.4.0 [0.3.0]: https://github.com/HELIX-Origin-Dev/nh-reader/compare/v0.2.1...v0.3.0 [0.2.1]: https://github.com/HELIX-Origin-Dev/nh-reader/compare/v0.2.0...v0.2.1 [0.2.0]: https://github.com/HELIX-Origin-Dev/nh-reader/compare/v0.1.0...v0.2.0 [0.1.0]: https://github.com/HELIX-Origin-Dev/nh-reader/releases/tag/v0.1.0
