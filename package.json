@@ -27,7 +27,7 @@
   "dependencies": {
     "@ghostery/adblocker-electron": "^2.20.3",
     "electron-log": "^5.4.4",
-    "lucide-react": "^1.92.0",
+    "lucide-react": "^1.94.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "zod": "^4.6.7"
