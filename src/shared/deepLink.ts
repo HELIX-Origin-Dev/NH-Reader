@@ -1,13 +1,10 @@
 /**
- * Deep-link parsing — nhentai.net URLs and our own `nhreader://`
- * scheme, shared by the main process (OS registration/argv delivery)
- * and the renderer (global-search pasted URLs, deep-link events).
+ * Pasted-URL parsing — nhentai.net URLs typed/pasted into the app's own
+ * search fields. (OS-level `nhreader://` registration was removed
+ * 2026-12-19: the system browser never registered or saw it.)
  *
  * Pure and isomorphic: no Electron, no DOM beyond `URL`.
  */
-
-/** Custom URL scheme the app registers (opt-in, see settings). */
-export const DEEP_LINK_SCHEME = 'nhreader';
 
 export type DeepLinkTarget =
   | { kind: 'gallery'; galleryId: number }
@@ -49,30 +46,13 @@ function fromPathname(pathname: string): DeepLinkTarget | null {
 }
 
 /**
- * Parse a pasted nhentai.net URL or a `nhreader://` deep link into an
- * in-app target. Returns null for anything else (including look-alike
- * hosts such as `nhentai.net.evil.example`).
+ * Parse a pasted nhentai.net URL into an in-app target. Returns null for
+ * anything else (including look-alike hosts such as
+ * `nhentai.net.evil.example`).
  */
 export function parseDeepLink(input: string): DeepLinkTarget | null {
   const trimmed = input.trim();
   if (!trimmed) return null;
-
-  // Our own scheme: nhreader:g/123, nhreader://g/123, nhreader://search?q=x
-  if (trimmed.toLowerCase().startsWith(`${DEEP_LINK_SCHEME}:`)) {
-    const rest = trimmed.slice(DEEP_LINK_SCHEME.length + 1).replace(/^\/\//, '');
-    try {
-      const url = new URL(`https://app.invalid/${rest}`);
-      const fromPath = fromPathname(url.pathname);
-      if (fromPath) return fromPath;
-      if (url.pathname.startsWith('/search')) {
-        const q = url.searchParams.get('q')?.trim();
-        if (q) return { kind: 'search', query: q };
-      }
-      return null;
-    } catch {
-      return null;
-    }
-  }
 
   // Bare host pastes ("nhentai.net/g/123") get a scheme for URL parsing.
   const candidate = /^(?:www\.)?nhentai\.net\//i.test(trimmed) ? `https://${trimmed}` : trimmed;

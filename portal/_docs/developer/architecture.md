@@ -1,47 +1,56 @@
 ---
 title: "Architecture"
-description: "How NH Reader is put together: Electron main services behind typed IPC contracts, shared filter/sync domain logic, the React renderer, and per-OS platform adapters."
+description: "System Architecture"
 slug: "developer/architecture"
 category: "Developer"
-weight: 1
+weight: 7
 ---
 
-## Overview
+# System Architecture
 
-NH Reader follows the standard HELIX desktop shape: an Electron **main process** owning all privileged work, a React **renderer** owning presentation, and **shared** pure domain logic both sides can test without Electron.
+NH Reader is a Taurifier (Tauri v2) app: a React renderer runs in the platform's native webview (stock platform user agent — no spoofing, no hidden browser, no CDP) and talks to a Rust shell through one typed bridge. The renderer owns the entire UI; the shell owns OS integration (window, the SQLite store worker, system accent/color reads, boss-key shortcut). Shared TypeScript (`src/shared/`) holds the domain types, the `window.desktop` contract, the filter engine, and the bundled tag catalogue.
 
-```mermaid
-flowchart LR
-    UI["Renderer<br/>React + hash router"] -->|typed IPC contracts| IPC["Main: ipcHandlers"]
-    IPC --> Svc["Main services<br/>API · downloads · store · auth · AdShield"]
-    Svc --> Shared["Shared domain<br/>filterEngine · sync · contracts"]
-    Svc --> Workers["Worker threads<br/>CBZ pack/unpack streams"]
-    Svc --> Local["nh-local:// protocol<br/>offline CBZ page streaming"]
-    Plat["Platform adapters<br/>windows · macos · linux"] --> Svc
-    Plat --> UI
+---
+
+## Repository Layout
+
+```text
+nh-reader/
+├── src/
+│   ├── shared/                    # Isomorphic TypeScript (renderer + bridge contract)
+│   │   ├── types.ts               # Canonical domain types
+│   │   ├── ipc.ts                 # `window.desktop` (DesktopBridge) contract types
+│   │   ├── filterEngine.ts        # Hard filters, blacklist, feed shaping
+│   │   └── tagCatalogue.ts        # Bundled complete tag catalogue snapshot
+│   ├── bridge/
+│   │   └── tauriBridge.ts         # window.desktop implementation over Tauri plugins + store commands
+│   ├── renderer/                  # React 19 + Modular SCSS (Vite → dist/)
+│   │   ├── App.tsx                # Shell: dock, bottom bar (back/pagination slots), routing, lock screen, age gate
+│   │   ├── app/                   # Routing, grid sizing hook, scroll memory, account sync
+│   │   ├── components/            # GalleryCard, MirrorImage, CoverImage, BackButton, PinLock, BossScreen
+│   │   ├── pages/                 # Dashboard, Discover, Browse, Gallery, Reader, Library, Downloads, Queue, Settings
+│   │   └── styles/                # _tokens.scss (system palette/spacing/button tokens) + global.scss (.pad utility)
+│   └── assets/                    # In-app icon source (src-tauri/icons/source.png is the bundle master)
+├── src-tauri/                     # Rust shell (Taurifier template core)
+│   ├── src/
+│   │   ├── lib.rs                 # Builder setup: store worker, adblock init, tray, shortcuts
+│   │   ├── window.rs              # Main window construction (incl. --background launch)
+│   │   ├── store.rs               # SQLite cache/secure-store commands + fs_allow_dir + system accent/colors
+│   │   ├── platform/              # cfg-gated per-OS modules (windows/macos/linux)
+│   │   └── adblock.rs             # Bundled adblock engine init (background thread)
+│   ├── capabilities/              # Scoped IPC permissions (local frontend only)
+│   ├── icons/source.png           # Official site icon master for `tauri icon`
+│   └── Tauri.<platform>.toml      # Per-platform bundle config fragments
+├── portal/                        # Docs site (Obsidian theme)
+└── scripts/                       # build-app.mjs (Taurifier build), android/patch-manifest.mjs
 ```
 
-## Main process (`src/main/`)
+---
 
-- **Services** (`services/`): nhentai API client (CDN mirror failover, 429 backoff, two-tier in-memory/disk cache with in-flight dedupe), download service (concurrency, throttle, retry/backoff, mirror fallthrough), local store (favourites, history, collections, download records, settings), auth/sync, AdShield session blocking, CBZ reader/writer, comic archive adapters (CBR/CB7 via system archivers), boss key, deep links, logging.
-- **IPC** (`ipcHandlers.ts`): every contract channel is registered; a contract-completeness test fails the suite if a channel is ever left unregistered. CPU-heavy work (CBZ packing) runs on worker threads, never the UI/main thread.
-- **Platform adapters** (`platform/{windows,macos,linux}.ts`): all OS-specific behavior (data/log/cache dirs, window chrome, deep-link registration, boss key) lives behind `getPlatform()` — nothing else in the app branches on `process.platform`.
-- **Hardening:** deny-all permission handlers, navigation policy, AdShield-aware external opening, crash/load diagnostics, and opt-in per-mode logging (`electron-log`, production silent by default).
+## State & persistence model
 
-## Shared domain (`src/shared/`)
+Authoritative state lives in memory in the renderer (settings, library, jobs, API cache) and persists to the on-device SQLite store through serialized commands executed on a dedicated Rust worker thread — the UI thread never blocks on disk. Downloads are chunked async streams with progress events; the download queue is snapshotted to `nh.download-queue.v1` and restored/requeued on launch. Nothing is ever auto-deleted from the cache: entries persist until replaced, explicitly removed by the user, or invalidated via Settings → Privacy → Refresh cache.
 
-Pure, Electron-free logic: the **filter engine** (blacklist vs local filter-block split, effective-blacklist computation, sync-diff computation), **account sync** merge rules (blacklist diffs/exemptions both ways, favourites union-merge without removal propagation), feed paging/backfill, search-query building, deep-link parsing, i18n (12 locales, typed keys, RTL for `ar`/`he`), and the IPC contract schemas (zod) shared with the preload bridge.
+## Data transport
 
-## Renderer (`src/renderer/`)
-
-Hash-routed pages (`#/dashboard`, `#/discover`, `#/browse/…`, `#/gallery/<id>`, `#/read/<id>/<page>`, `#/library`, `#/settings`) with per-route scroll restoration. The shell is a top bar plus icon-only bottom dock; Filters, Blacklist, and the Download Queue are Settings-managed child windows. Styling is CSS custom-property tokens (`styles/_tokens.scss`) with persisted dark/light/system preference and fluid rem-based layout for DPI scaling. Icons are Lucide SVGs; covers load through a CDN-failover image component.
-
-## Security invariants
-
-- Credentials use OS-native secure storage (`safeStorage`) — never plaintext config.
-- Test secrets for authenticated lanes live only in local env files, never in hosted CI secrets.
-- The installer never touches user data on install/update/repair; uninstall deletes data only on explicit confirmation.
-
-## Related
-
-- [Build & Packaging](/developer/build-and-packaging/) — pipeline order, packager, Setup shell + NSIS engine, signing, and test lanes.
+All nhentai traffic goes through the Tauri http plugin from the bridge: the official API v2 surface (feed, detail, favorites, blacklist, auth) plus CDN image mirrors with failover (`MirrorImage`). The native webview presents the stock platform user agent, which is what nhentai's Cloudflare/trust checks expect.

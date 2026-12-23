@@ -1,18 +1,19 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { ArrowLeft, Compass, Download, LayoutGrid, Library, Search, Settings } from 'lucide-react';
+import { ArrowLeft, Compass, Download, LayoutGrid, Library, Settings } from 'lucide-react';
 import styles from './App.module.scss';
-import type { AppInfo, AppSettings, AuthState, DownloadProgress, LibraryState } from '@shared/types';
+import type { AppInfo, AppSettings, DownloadProgress, LibraryState } from '@shared/types';
 import { isSupportedLocale } from '@shared/types';
-import { navigateForDeepLink } from './app/deepLinkNav';
 import { navSectionFor, routeToHash, surfaceKey } from './app/route';
 import { useIsMobile } from './app/useIsMobile';
-import { windowControlLayout } from './app/windowControls';
 import { createScrollMemory, shouldSaveScroll, type ScrollMemory } from './app/scrollMemory';
-import { WindowControls } from './components/WindowControls';
 import { goBack, navigate, onRouteChange, useCanGoBack, useRoute } from './app/useRoute';
+import { pollSelfTestMarker } from './app/selftest';
+import { useSignedIn } from './app/useSignedIn';
+import { matchKeybind, startGamepadWatcher } from './app/keybinds';
 import { I18nProvider, useI18n } from './i18n/I18nProvider';
 import { BossScreen } from './components/BossScreen';
-import { DownloadQueueDrawer } from './components/DownloadQueueDrawer';
+import { BackButton } from './components/BackButton';
+import { DownloadQueuePage } from './pages/DownloadQueuePage';
 import { PinLock } from './components/PinLock';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { BrowsePage } from './pages/BrowsePage';
@@ -23,13 +24,14 @@ import { LibraryPage } from './pages/LibraryPage';
 import { DownloadsPage } from './pages/DownloadsPage';
 import { ReaderPage } from './pages/ReaderPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { syncAccount } from './app/accountSync';
 
 /**
  * Application shell.
  *
  * Layout (org-standard shell, ELECTRON-STANDARDS.md §6): a minimal
- * top bar (brand, back, transient Cloudflare warning, custom window
- * controls) — search, account, and feature toggles live on their
+ * top bar (brand, back, custom window controls) — search, account,
+ * and feature toggles live on their
  * owning pages, never as titlebar furniture; the routed content;
  * and the full-width bottom bar with the primary destinations and
  * count badges. The reader route is full-bleed — no top bar, no dock.
@@ -37,12 +39,34 @@ import { SettingsPage } from './pages/SettingsPage';
  * Scroll positions are remembered per route hash and restored on return
  * (Back from a gallery lands back at the exact list spot). Feature
  * surfaces live in `pages/`; this file stays about layout and shell
- * state (library/auth badges for the chrome).
+ * state (library/download badges for the chrome).
  */
 export default function App() {
   const [info, setInfo] = useState<AppInfo | null>(null);
   const [settings, setSettings] = useState<AppSettings | null>(null);
   const [bridgeUnavailable, setBridgeUnavailable] = useState(false);
+
+  // Gamepad watcher (engine): pad presses dispatch as app:keybind
+  // events scoped by focus/route — ghost field > reader > global.
+  // While a Settings capture is running, pad input belongs to the
+  // capture (window flag), never to app actions.
+  useEffect(() => {
+    return startGamepadWatcher({
+      getScopes: () => {
+        const scopes: Array<'ghost' | 'reader' | 'global'> = [];
+        const attr = document.activeElement?.getAttribute?.('data-keybind-scope');
+        if (attr === 'ghost' || attr === 'reader' || attr === 'global') scopes.push(attr);
+        if (window.location.hash.startsWith('#/read/') && !scopes.includes('reader')) {
+          scopes.push('reader');
+        }
+        if (!scopes.includes('global')) scopes.push('global');
+        return scopes;
+      },
+      onBinding: (id, scope) => {
+        window.dispatchEvent(new CustomEvent('app:keybind', { detail: { id, scope } }));
+      },
+    });
+  }, []);
 
   useEffect(() => {
     const desktop = window.desktop;
@@ -65,9 +89,23 @@ export default function App() {
     // here — the contract's settingsChanged event exists for exactly this.
     const offSettings = desktop.on.settingsChanged((value) => setSettings(value));
 
+    // Tray "Sync account now": run the same explicit two-way sync the
+    // Settings button runs (fresh settings read, then persist merged
+    // filters). Failures are silent here — signed-out is menu-disabled.
+    const offSync = desktop.on.syncNowRequested(() => {
+      void desktop.settings
+        .get()
+        .then(async (current) => {
+          const result = await syncAccount(desktop, current.filters);
+          setSettings(await desktop.settings.update({ filters: result.filters }));
+        })
+        .catch(() => {});
+    });
+
     return () => {
       cancelled = true;
       offSettings();
+      offSync();
     };
   }, []);
 
@@ -108,11 +146,41 @@ function Shell({
   const { t } = useI18n();
   const isMobile = useIsMobile();
   const route = useRoute();
+  const signedIn = useSignedIn();
+
+  // Fullscreen (reader-driven): the reader is full-bleed ONLY in
+  // fullscreen — normally it renders inside the standard shell so the
+  // bottom bar (back / dock / pagination slot) stays available, with
+  // the reader's own custom controls reserved for fullscreen.
+  const [isFullscreen, setIsFullscreen] = useState(
+    () => typeof document !== 'undefined' && Boolean(document.fullscreenElement)
+  );
+  useEffect(() => {
+    const onChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', onChange);
+    return () => document.removeEventListener('fullscreenchange', onChange);
+  }, []);
+
+  // Signed-out click redirect (user direction 2026-12-20): ANY click
+  // outside the Settings page bounces to the login section (Settings →
+  // Account) instead of acting; once signed in, clicks work normally
+  // and this never fires. Exceptions: the Settings dock item itself
+  // and the window controls (minimize/maximize/close-to-tray must stay
+  // reachable). While auth state is still loading (null), clicks pass.
+  const handleSignedOutClickCapture = (event: React.MouseEvent) => {
+    if (signedIn !== false || route.name === 'settings') return;
+    const target = event.target as HTMLElement;
+    if (target.closest('[data-testid="dock-settings"]')) return;
+    if (target.closest('[data-testid="window-controls"]')) return;
+    event.preventDefault();
+    event.stopPropagation();
+    navigate({ name: 'settings' });
+  };
   const activeNav = navSectionFor(route);
   const currentHash = routeToHash(route);
 
   // ── Colour scheme (dark/light/system → data-theme on <html>) ─────────
-  const colorScheme = settings?.colorScheme ?? 'dark';
+  const colorScheme = settings?.colorScheme ?? 'system';
   useEffect(() => {
     const apply = () => {
       const resolved =
@@ -140,11 +208,9 @@ function Shell({
   }, [settings, pinArmedAtLaunch]);
   const locked = Boolean(settings?.pinEnabled && pinArmedAtLaunch && !unlocked);
 
-  // ── Shell badge state (library / auth / active downloads) ────────────
+  // ── Shell badge state (library / active downloads) ───────────────────
   const [library, setLibrary] = useState<LibraryState | null>(null);
-  const [auth, setAuth] = useState<AuthState | null>(null);
   const [activeDownloadsCount, setActiveDownloadsCount] = useState(0);
-  const [queueOpen, setQueueOpen] = useState(false);
 
   useEffect(() => {
     const desktop = window.desktop;
@@ -164,9 +230,6 @@ function Shell({
     void desktop.library.get().then((state) => {
       if (!cancelled) setLibrary(state);
     });
-    void desktop.auth.getState().then((state) => {
-      if (!cancelled) setAuth(state);
-    });
     void desktop.downloads.getActive().then((list) => {
       if (cancelled) return;
       progressMap.clear();
@@ -175,10 +238,6 @@ function Shell({
     });
 
     const offLibrary = desktop.on.libraryChanged(setLibrary);
-    const offAuth = desktop.on.authChanged(setAuth);
-    const offCf = desktop.on.cloudflareRequired(() => {
-      setAuth((prev) => (prev ? { ...prev, cloudflareRequired: true } : prev));
-    });
     const offDownload = desktop.on.downloadProgress((progress) => {
       progressMap.set(progress.galleryId, progress.status);
       syncActiveCount();
@@ -187,14 +246,66 @@ function Shell({
     return () => {
       cancelled = true;
       offLibrary();
-      offAuth();
-      offCf();
       offDownload();
     };
   }, []);
 
   // ── History stack (owned by useRoute — deterministic pop, never loops) ─
   const canGoBack = useCanGoBack();
+
+  // ── Global keybinds (engine scope 'global') ─────────────────────────
+  // Dock navigation + back. Skipped while the PIN lock is up, inside
+  // the reader (reader scope owns the keyboard there), and for plain
+  // (unmodified) chords while typing in a form field.
+  useEffect(() => {
+    if (locked || route.name === 'reader') return;
+    const runGlobal = (action: string) => {
+      switch (action) {
+        case 'global.navDashboard':
+          navigate({ name: 'dashboard' });
+          break;
+        case 'global.navDiscover':
+          navigate({ name: 'discover' });
+          break;
+        case 'global.navLibrary':
+          navigate({ name: 'library' });
+          break;
+        case 'global.navDownloads':
+          navigate({ name: 'downloads' });
+          break;
+        case 'global.navSettings':
+          navigate({ name: 'settings' });
+          break;
+        case 'global.back':
+          if (canGoBack) goBack();
+          break;
+        default:
+          break;
+      }
+    };
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target;
+      const typing =
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLSelectElement ||
+        target instanceof HTMLTextAreaElement;
+      if (typing && !event.ctrlKey && !event.altKey && !event.metaKey) return;
+      const action = matchKeybind(event, 'global');
+      if (!action) return;
+      event.preventDefault();
+      runGlobal(action);
+    };
+    const onPad = (e: Event) => {
+      const detail = (e as CustomEvent<{ id: string; scope: string }>).detail;
+      if (detail?.scope === 'global') runGlobal(detail.id);
+    };
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('app:keybind', onPad);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('app:keybind', onPad);
+    };
+  }, [settings, route.name, locked, canGoBack]);
 
   // ── Scroll restoration (per route hash, content region only) ─────────
   const contentRef = useRef<HTMLElement | null>(null);
@@ -246,6 +357,23 @@ function Shell({
     (window as unknown as { __nhScrollMemory?: ScrollMemory }).__nhScrollMemory = scrollMemory;
   }, [scrollMemory]);
 
+  // DEV self-test polling: an agent-written marker file in the
+  // app-data dir triggers the in-app programmatic test run (see
+  // app/selftest.ts). No external driving of the webview.
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    let cancelled = false;
+    const tick = () => {
+      if (!cancelled) void pollSelfTestMarker();
+    };
+    tick();
+    const timer = setInterval(tick, 1000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, []);
+
   useEffect(() => {
     if (route.name === 'reader') return;
     const target = scrollMemory.targetFor(currentHash);
@@ -290,15 +418,6 @@ function Shell({
     };
   }, [currentHash, route.name]);
 
-  // OS deep links (nhreader://, opt-in registration in Settings).
-  // Pasted URLs/#codes are handled by the Browse search field (the
-  // search destination), not a titlebar form — LZ pattern.
-  useEffect(() => {
-    const desktop = window.desktop;
-    if (!desktop) return;
-    return desktop.on.deepLink((url) => navigateForDeepLink(url));
-  }, []);
-
   if (locked) {
     return <PinLock onUnlocked={() => setUnlocked(true)} />;
   }
@@ -308,7 +427,8 @@ function Shell({
       {route.name === 'dashboard' ? <DashboardPage settings={settings} /> : null}
       {route.name === 'discover' ? <DiscoverPage settings={settings} /> : null}
       {route.name === 'library' ? <LibraryPage settings={settings} tab={route.tab} /> : null}
-      {route.name === 'downloads' ? <DownloadsPage onOpenQueue={() => setQueueOpen(true)} /> : null}
+      {route.name === 'downloads' ? <DownloadsPage onOpenQueue={() => navigate({ name: 'queue' })} /> : null}
+      {route.name === 'queue' ? <DownloadQueuePage settings={settings} onSettings={onSettings} /> : null}
       {route.name === 'browse' ? <BrowsePage view={route.view} settings={settings} /> : null}
       {route.name === 'gallery' ? <GalleryPage galleryId={route.galleryId} settings={settings} /> : null}
       {route.name === 'reader' ? (
@@ -320,7 +440,6 @@ function Shell({
           settings={settings}
           onSettings={onSettings}
           onQuit={onQuit}
-          openFiltersWindow={route.openFilters === true}
         />
       ) : null}
     </>
@@ -343,12 +462,14 @@ function Shell({
     </ErrorBoundary>
   );
 
-  // Reader is full-bleed: no top bar, no dock — the page image has the
-  // whole window (the reader's own HUD carries exit/mode/fit controls).
-  if (route.name === 'reader') {
+  // Reader is full-bleed ONLY in fullscreen: no top bar, no dock — the
+  // page image has the whole window (the reader's own HUD + custom
+  // pagination carry exit/mode/fit/page controls). Windowed, the
+  // reader renders in the standard shell below (bottom-bar pagination).
+  if (route.name === 'reader' && isFullscreen) {
     return (
       <div className={styles.shell}>
-        <main ref={contentRef} className={styles.content}>
+        <main ref={contentRef} className={`${styles.content} ${styles.contentReader}`}>
           {content}
         </main>
       </div>
@@ -372,10 +493,10 @@ function Shell({
           onClick: () => navigate({ name: 'dashboard' }),
         },
         {
-          key: 'browse',
+          key: 'discover',
           icon: <Compass size={20} aria-hidden="true" />,
-          label: t('nav.browse'),
-          active: activeNav === 'discover' || activeNav === 'browse',
+          label: t('nav.discover'),
+          active: activeNav === 'discover',
           onClick: () => navigate({ name: 'discover' }),
         },
         {
@@ -418,13 +539,6 @@ function Shell({
           onClick: () => navigate({ name: 'discover' }),
         },
         {
-          key: 'search',
-          icon: <Search size={20} aria-hidden="true" />,
-          label: t('nav.search'),
-          active: route.name === 'browse' && route.view.kind === 'search',
-          onClick: () => navigate({ name: 'browse', view: { kind: 'search', query: '', sort: 'date', page: 1 } }),
-        },
-        {
           // Library: favourites, account favourites, history, collections.
           // Downloads graduated to its own destination (next item).
           key: 'library',
@@ -450,12 +564,19 @@ function Shell({
         },
       ];
 
-  const showMobileBrowseSubnav = isMobile && (route.name === 'discover' || route.name === 'browse');
-  const winControls = windowControlLayout(info?.platform, info?.windowControls);
-
+  // Merged Discover surface (home + browse sub-views) carries its sub-tabs
+  // on every viewport — the five-pane dock has no separate Browse/Search items.
+  // No Popular tab: popular lives on the Dashboard hero + Discover rail
+  // (the browse/popular route remains for their View All links).
+  const showDiscoverSubnav = route.name === 'discover' || route.name === 'browse';
+  // No in-window title bar on desktop: the OS frame (native decorations)
+  // owns title + window controls. The app bar (brand + back) renders only
+  // on mobile, where there is no OS window chrome.
+  const showAppBar = info?.platform === 'android' || info?.platform === 'ios';
   return (
-    <div className={styles.shell}>
-      <header className={`${styles.topbar} ${info?.platform === 'darwin' && winControls.kind === 'native' ? styles.topbarMac : ''}`}>
+    <div className={styles.shell} onClickCapture={handleSignedOutClickCapture}>
+      {showAppBar ? (
+      <header className={styles.topbar}>
         <div className={styles.topLeft}>
           <button
             type="button"
@@ -478,25 +599,13 @@ function Shell({
           </button>
         </div>
 
-        {/* Minimal titlebar (org standard §6): only the transient
-            Cloudflare warning surfaces here; search lives on Browse,
-            account/toggles in Settings, queue in Library. */}
-        <div className={styles.topRight}>
-          {auth?.cloudflareRequired ? (
-            <button
-              type="button"
-              className={`${styles.pillButton} ${styles.pillWarn}`}
-              onClick={() => void window.desktop?.auth.openCloudflareVerify()}
-            >
-              {t('topbar.cloudflare')}
-            </button>
-          ) : null}
-        </div>
-        <WindowControls platform={info?.platform} controls={info?.windowControls} />
       </header>
+      ) : null}
 
-      {showMobileBrowseSubnav ? (
-        <div className={styles.mobileSubnav} role="tablist" aria-label={t('nav.browse')}>
+      {/* Back navigation is per-page now (components/BackButton.tsx in
+          each page's own header layout); mobile keeps the app-bar one. */}
+      {showDiscoverSubnav ? (
+        <div className={styles.mobileSubnav} role="tablist" aria-label={t('nav.discover')}>
           <button
             type="button"
             role="tab"
@@ -527,35 +636,42 @@ function Shell({
         </div>
       ) : null}
 
-      <main ref={contentRef} className={styles.content}>
+      <main
+        ref={contentRef}
+        className={route.name === 'reader' ? `${styles.content} ${styles.contentReader}` : styles.content}
+      >
         {content}
       </main>
 
-      <DownloadQueueDrawer
-        open={queueOpen}
-        onClose={() => setQueueOpen(false)}
-        settings={settings}
-        onSettings={onSettings}
-      />
-
-      <nav className={isMobile ? `${styles.dock} ${styles.mobileDock}` : styles.dock} aria-label={t('nav.dashboard')}>
-        {dockItems.map((item) => (
-          <button
-            key={item.key}
-            type="button"
-            data-testid={`dock-${item.key}`}
-            className={`${isMobile ? styles.mobileDockItem : styles.dockItem} ${item.active ? styles.dockItemActive : ''}`}
-            aria-current={item.active ? 'page' : undefined}
-            aria-label={item.label}
-            title={item.label}
-            onClick={item.onClick}
-          >
-            <span className={styles.dockIcon} aria-hidden="true">{item.icon}</span>
-            {isMobile ? <span className={styles.mobileDockLabel}>{item.label}</span> : null}
-            {item.badge ? <span className={styles.dockBadge}>{item.badge}</span> : null}
-          </button>
-        ))}
-      </nav>
+      {/* Bottom bar: back button left, dock nav centered, pagination
+          (browse / library / reader when windowed) portaled into the
+          right slot — one flush row. */}
+      <div className={styles.footerBar}>
+        {!isMobile ? (
+          <div className={styles.dockBack}>
+            <BackButton />
+          </div>
+        ) : null}
+        <nav className={isMobile ? `${styles.dock} ${styles.mobileDock}` : styles.dock} aria-label={t('nav.dashboard')}>
+          {dockItems.map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              data-testid={`dock-${item.key}`}
+              className={`${isMobile ? styles.mobileDockItem : styles.dockItem} ${item.active ? styles.dockItemActive : ''}`}
+              aria-current={item.active ? 'page' : undefined}
+              aria-label={item.label}
+              title={item.label}
+              onClick={item.onClick}
+            >
+              <span className={styles.dockIcon} aria-hidden="true">{item.icon}</span>
+              {isMobile ? <span className={styles.mobileDockLabel}>{item.label}</span> : null}
+              {item.badge ? <span className={styles.dockBadge}>{item.badge}</span> : null}
+            </button>
+          ))}
+        </nav>
+        <div id="pagination-slot" className={styles.paginationSlot} />
+      </div>
     </div>
   );
 }

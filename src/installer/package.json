@@ -1,6 +1,0 @@
-{
-  "name": "nh-reader-installer",
-  "private": true,
-  "description": "NH Reader installer — custom XP-fluid wizard UI driving the embedded NSIS engine silently. Source package.json; the build stamps version/productName into the staging copy.",
-  "main": "main.cjs"
-}

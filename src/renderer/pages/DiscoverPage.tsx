@@ -6,23 +6,24 @@ import { pickRandomGallery } from '../app/randomGallery';
 import { buildFeedScopeKey } from '../app/feedPaging';
 import { useI18n } from '../i18n/I18nProvider';
 import { navigate } from '../app/useRoute';
-import { useIsMobile } from '../app/useIsMobile';
+import { useSignedIn } from '../app/useSignedIn';
+import { useGridColumns } from '../app/useGridColumns';
 import { GalleryCard } from '../components/GalleryCard';
 import styles from './browse.module.scss';
 import discoverStyles from './discover.module.scss';
 
 /**
- * Discover — Popular rail (1 row of 8) pinned over the latest uploads
- * (4 rows of 8 = 32 items, sharing the main-process Dual-Phase API
- * Engine pool with Browse). Cached per filter scope so returning via
- * Back makes zero API calls.
+ * Discover — the latest uploads grid (same dynamic cap as Browse's
+ * Newest page: cols × 4 rows, single feed page), sharing
+ * the feed-engine pool with Browse. Popular is
+ * not shown here: it lives on the Dashboard's cycling hero card.
+ * Cached per filter scope so returning via Back makes zero API calls.
  */
 interface DiscoverPageProps {
   settings: AppSettings | null;
 }
 
 interface FeedState {
-  popular: NhGallerySummary[];
   latest: NhGallerySummary[];
   numPages: number;
   loading: boolean;
@@ -30,20 +31,20 @@ interface FeedState {
   latestHidden?: number;
 }
 
-let discoverSnapshot: { scopeKey: string; popular: NhGallerySummary[]; latest: NhGallerySummary[]; numPages: number; latestHidden: number } | null = null;
+let discoverSnapshot: { scopeKey: string; latest: NhGallerySummary[]; numPages: number; latestHidden: number } | null = null;
 
 export function DiscoverPage({ settings }: DiscoverPageProps) {
   const { t } = useI18n();
-  const isMobile = useIsMobile();
-  const latestLimit = isMobile ? 8 : 32;
-  const popularLimit = isMobile ? 4 : 8;
-  const [feed, setFeed] = useState<FeedState>({ popular: [], latest: [], numPages: 1, loading: true, error: false });
+  const signedIn = useSignedIn();
+  // Same dynamic page size as Browse's Newest page (cols × 4 rows via
+  // the shared hook) — Discover is that single page, uncapped at render.
+  const { pageSize: latestLimit } = useGridColumns();
+  const [feed, setFeed] = useState<FeedState>({ latest: [], numPages: 1, loading: true, error: false });
   const [blacklistIds, setBlacklistIds] = useState<number[]>([]);
   const [authLoaded, setAuthLoaded] = useState(false);
-  const [cloudflareRequired, setCloudflareRequired] = useState(false);
   const [refreshNonce, setRefreshNonce] = useState(0);
 
-  // Account blacklist + Cloudflare state (same sources Browse uses).
+  // Account blacklist state (same sources Browse uses).
   useEffect(() => {
     const desktop = window.desktop;
     if (!desktop) {
@@ -62,7 +63,6 @@ export function DiscoverPage({ settings }: DiscoverPageProps) {
       .then((state) => {
         if (!cancelled) {
           applyBlacklist(state.accountBlacklistIds);
-          setCloudflareRequired(state.cloudflareRequired);
           setAuthLoaded(true);
         }
       })
@@ -71,13 +71,10 @@ export function DiscoverPage({ settings }: DiscoverPageProps) {
       });
     const offAuth = desktop.on.authChanged((state) => {
       applyBlacklist(state.accountBlacklistIds);
-      setCloudflareRequired(state.cloudflareRequired);
     });
-    const offCf = desktop.on.cloudflareRequired(() => setCloudflareRequired(true));
     return () => {
       cancelled = true;
       offAuth();
-      offCf();
     };
   }, []);
 
@@ -98,7 +95,6 @@ export function DiscoverPage({ settings }: DiscoverPageProps) {
       if (!desktop || !authLoaded || !settings) return;
       if (!force && discoverSnapshot && discoverSnapshot.scopeKey === scopeKey) {
         setFeed({
-          popular: discoverSnapshot.popular,
           latest: discoverSnapshot.latest,
           numPages: discoverSnapshot.numPages,
           loading: false,
@@ -110,7 +106,6 @@ export function DiscoverPage({ settings }: DiscoverPageProps) {
       setFeed((prev) => ({ ...prev, loading: true, error: false }));
       const { filters: curFilters } = latestArgsRef.current;
       try {
-        const pop = await desktop.api.getPopular();
         const lat = await desktop.api.getFeedPage({
           kind: 'latest',
           page: 1,
@@ -120,14 +115,12 @@ export function DiscoverPage({ settings }: DiscoverPageProps) {
         });
         discoverSnapshot = {
           scopeKey,
-          popular: pop,
-          latest: lat.items.slice(0, latestLimit),
+          latest: lat.items,
           numPages: lat.totalPages,
           latestHidden: lat.hiddenCount,
         };
         setFeed({
-          popular: pop,
-          latest: lat.items.slice(0, latestLimit),
+          latest: lat.items,
           numPages: lat.totalPages,
           loading: false,
           error: false,
@@ -144,13 +137,6 @@ export function DiscoverPage({ settings }: DiscoverPageProps) {
     void load(refreshNonce > 0);
   }, [load, refreshNonce]);
 
-  const popFiltered = useMemo(
-    () =>
-      settings
-        ? filterGalleries(feed.popular, settings.filters, blacklistIds)
-        : { visible: feed.popular, hiddenCount: 0 },
-    [feed.popular, settings, blacklistIds]
-  );
   const latestFiltered = useMemo(
     () =>
       feed.latestHidden !== undefined
@@ -168,30 +154,14 @@ export function DiscoverPage({ settings }: DiscoverPageProps) {
     if (!desktop) return;
     void pickRandomGallery(desktop, settings?.filters ?? DEFAULT_FILTER_SETTINGS, blacklistIds)
       .then((gallery) => {
-        if (gallery) navigate({ name: 'reader', galleryId: gallery.id, page: 1, offline: false });
+        if (gallery) navigate({ name: 'gallery', galleryId: gallery.id });
         else setRefreshNonce((n) => n + 1);
       })
       .catch(() => setRefreshNonce((n) => n + 1));
   }, [settings, blacklistIds]);
 
-  const verifyCloudflare = useCallback(async () => {
-    const desktop = window.desktop;
-    if (!desktop) return;
-    await desktop.auth.openCloudflareVerify();
-    void load(true);
-  }, [load]);
-
   return (
     <section className={styles.page}>
-      {cloudflareRequired ? (
-        <div className={discoverStyles.bannerWarn}>
-          <span>{t('settings.auth.cloudflareRequired')}</span>
-          <button type="button" className={styles.retry} onClick={() => void verifyCloudflare()}>
-            {t('topbar.cloudflare')}
-          </button>
-        </div>
-      ) : null}
-
       {feed.error ? (
         <div className={discoverStyles.bannerWarn}>
           <span>{t('browse.error')}</span>
@@ -206,66 +176,51 @@ export function DiscoverPage({ settings }: DiscoverPageProps) {
         </div>
       ) : null}
 
-      {popFiltered.visible.length > 0 ? (
-        <section>
-          <div className={discoverStyles.sectionHeader}>
-            <h2 className={discoverStyles.heading}>{t('discover.popularTitle')}</h2>
+      <section>
+        <div className={discoverStyles.sectionHeader}>
+          <h2 className={discoverStyles.heading}>{t('discover.latestTitle')}</h2>
+          <div className={discoverStyles.sectionActions}>
             <button
               type="button"
               className={styles.retry}
-              onClick={() => navigate({ name: 'browse', view: { kind: 'popular' } })}
+              data-testid="discover-random"
+              onClick={openRandom}
+            >
+              <Dices size={14} aria-hidden="true" /> {t('nav.random')}
+            </button>
+            <button type="button" className={styles.retry} onClick={() => setRefreshNonce((n) => n + 1)}>
+              <RefreshCw size={14} aria-hidden="true" /> {t('browse.retry')}
+            </button>
+            <button
+              type="button"
+              className={styles.retry}
+              onClick={() => navigate({ name: 'browse', view: { kind: 'latest', page: 1 } })}
             >
               {t('discover.viewAll')}
             </button>
           </div>
-          <ul className={styles.gridRail}>
-            {popFiltered.visible.slice(0, popularLimit).map((item) => (
-              <li key={`pop-${item.id}`}>
-                <GalleryCard
-                  gallery={item}
-                  blur={settings?.sfwBlur ?? false}
-                  onOpen={(galleryId) => navigate({ name: 'gallery', galleryId })}
-                />
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-
-      <section>
-        <div className={discoverStyles.sectionHeader}>
-          <h2 className={discoverStyles.heading}>{t('discover.latestTitle')}</h2>
-          <button
-            type="button"
-            className={styles.retry}
-            data-testid="discover-random"
-            onClick={openRandom}
-          >
-            <Dices size={14} aria-hidden="true" /> {t('nav.random')}
-          </button>
-          <button type="button" className={styles.retry} onClick={() => setRefreshNonce((n) => n + 1)}>
-            <RefreshCw size={14} aria-hidden="true" /> {t('browse.retry')}
-          </button>
-          <button
-            type="button"
-            className={styles.retry}
-            onClick={() => navigate({ name: 'browse', view: { kind: 'latest', page: 1 } })}
-          >
-            {t('discover.viewAll')}
-          </button>
         </div>
 
         {feed.loading ? (
-          <p className={styles.notice}>{t('browse.loading')}</p>
+          <>
+            <p className="visually-hidden" aria-live="polite">
+              {t('browse.loading')}
+            </p>
+            <ul className={styles.skeletonGrid} aria-hidden="true">
+              {Array.from({ length: latestLimit }).map((_, i) => (
+                <li key={i} className={styles.skeletonCard} />
+              ))}
+            </ul>
+          </>
         ) : latestFiltered.visible.length === 0 ? (
           <p className={styles.notice}>{t('browse.body')}</p>
         ) : (
           <ul className={styles.latestGrid}>
-            {latestFiltered.visible.slice(0, latestLimit).map((item) => (
+            {latestFiltered.visible.map((item) => (
               <li key={`lat-${item.id}`}>
                 <GalleryCard
                   gallery={item}
-                  blur={settings?.sfwBlur ?? false}
+                  locked={signedIn === false}
                   onOpen={(galleryId) => navigate({ name: 'gallery', galleryId })}
                 />
               </li>

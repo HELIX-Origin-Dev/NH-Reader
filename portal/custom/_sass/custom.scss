@@ -1,8 +1,3 @@
-/* custom.scss — your additive CSS overrides (just-the-docs style).
-   Appended LAST into the obsidian.css bundle after all theme
-   modules, so rules here win at equal specificity. Examples
-   (uncomment to try):
-
-   :root { --accent: #2563eb; }
-   .hero-card { border-radius: 12px; }
-*/
+/* custom.scss — additive per-site CSS overrides (appended LAST into
+   the obsidian.css bundle after all theme modules, so rules here win
+   at equal specificity). NH Reader currently needs no overrides. */

@@ -1,28 +1,29 @@
 {
+  "$schema": "https://health.helix-origin.club/hub.schema.json",
   "exclude": false,
   "display_name": "NH Reader",
   "abbreviation": "NHR",
   "category": "Apps",
-  "fallback_description": "Clean desktop doujin reader, two-layer hard-filtering catalog browser, Personal API Key account sync, and direct offline CBZ library for nhentai.net.",
-  "featured": true,
+  "fallback_description": "Cross-platform nhentai reader with library, collections, offline downloads, and account sync.",
+  "featured": false,
   "docs_title": "NH Reader Docs",
   "docs_url": "https://nh-reader.helix-origin.club/",
-  "icon": ".github/branding/logo/png/nh-reader-256x256-dark.png",
-  "icon_light": ".github/branding/logo/png/nh-reader-256x256-light.png",
+  "icon": ".github/branding/logo/png/nh-reader-256x256.png",
   "preview_image": ".github/branding/social/github-social-preview-1280x640-dark.png",
   "preview_image_light": ".github/branding/social/github-social-preview-1280x640-light.png",
   "platforms": [
     "Windows",
     "macOS",
-    "Linux"
+    "Linux",
+    "Android",
+    "iOS"
   ],
   "topics": [
     "helix-origin",
-    "electron",
+    "tauri",
     "react",
     "typescript",
-    "nhentai",
-    "doujin-reader",
-    "cbz"
+    "rust",
+    "manga-reader"
   ]
 }

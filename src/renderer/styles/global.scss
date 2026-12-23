@@ -61,6 +61,14 @@ textarea {
   color: inherit;
 }
 
+// Native checkboxes/radios/ranges pick up the palette accent instead of
+// the UA default blue.
+input[type='checkbox'],
+input[type='radio'],
+input[type='range'] {
+  accent-color: t.$color-accent;
+}
+
 a {
   color: t.$color-blue;
   text-decoration: none;
@@ -84,6 +92,14 @@ svg.lucide {
   display: inline-block;
   vertical-align: -0.15em;
   flex: none;
+}
+
+// Global inset padding (user rule): ONE padding definition for element
+// interiors, applied via this utility instead of per-element padding
+// inventions in module stylesheets — nothing rides another element's
+// edge, and nothing clips, because the inset comes from here only.
+.pad {
+  padding: t.$space-2;
 }
 
 // ── Scrollbars ─────────────────────────────────────────────────────────────

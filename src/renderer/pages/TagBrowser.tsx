@@ -3,7 +3,7 @@ import type { FilterSettings, NhTag, NhTagType } from '@shared/types';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n';
 import { Panel } from './formAtoms';
-import { TagChip } from './TagChip';
+import { TagChip, TagSignButtons } from './TagChip';
 import styles from './settings.module.scss';
 
 /**
@@ -138,6 +138,24 @@ export function TagBrowser({
 
   return (
     <Panel title={t('filters.browseTags')} className={className}>
+      {/* Top tabs — one per type/category, mirroring the Discover
+          subnav segmented bar (user direction). */}
+      <div className={styles.topTabs} role="tablist" aria-label={t('filters.browseTags')}>
+        {TAG_TYPES.map((tagType) => (
+          <button
+            key={tagType}
+            type="button"
+            role="tab"
+            aria-selected={type === tagType}
+            data-testid={`filters-type-${tagType}`}
+            className={`${styles.topTabBtn} ${type === tagType ? styles.topTabBtnActive : ''}`}
+            onClick={() => pickType(tagType)}
+          >
+            {t(TYPE_KEYS[tagType])}
+          </button>
+        ))}
+      </div>
+
       <input
         className={styles.input}
         type="search"
@@ -147,22 +165,6 @@ export function TagBrowser({
         value={search}
         onChange={(event) => setSearch(event.target.value)}
       />
-
-      <div className={styles.typePills} role="tablist" aria-label={t('filters.browseTags')}>
-        {TAG_TYPES.map((tagType) => (
-          <button
-            key={tagType}
-            type="button"
-            role="tab"
-            aria-selected={type === tagType}
-            data-testid={`filters-type-${tagType}`}
-            className={`${styles.typePill} ${type === tagType ? styles.typePillActive : ''}`}
-            onClick={() => pickType(tagType)}
-          >
-            {t(TYPE_KEYS[tagType])}
-          </button>
-        ))}
-      </div>
 
       <div className={styles.typePills}>
         <button
@@ -192,16 +194,24 @@ export function TagBrowser({
       ) : (
         <div className={styles.tagGrid} data-testid="tag-browser-grid">
           {shownTags.map((tag) => (
-            <TagChip
-              key={tag.id}
-              tag={tag}
-              filters={filters}
-              accountBlacklistIds={accountBlacklistIds}
-              mode={mode}
-              onFilters={onCycle}
-              count={tag.count}
-              testId={`tag-chip-${tag.id}`}
-            />
+            <div key={tag.id} className={styles.tagRow}>
+              <TagChip
+                tag={tag}
+                filters={filters}
+                accountBlacklistIds={accountBlacklistIds}
+                mode={mode}
+                onFilters={onCycle}
+                count={tag.count}
+                testId={`tag-chip-${tag.id}`}
+              />
+              <TagSignButtons
+                tag={tag}
+                filters={filters}
+                accountBlacklistIds={accountBlacklistIds}
+                mode={mode}
+                onFilters={onCycle}
+              />
+            </div>
           ))}
         </div>
       )}
@@ -222,7 +232,7 @@ export function TagBrowser({
             type="button"
             data-testid="tag-browser-next"
             className={styles.secondaryButton}
-            disabled={loading || tags.length < 50}
+            disabled={loading || tags.length < 120}
             onClick={() => setPage((p) => p + 1)}
           >
             {t('browse.next')}

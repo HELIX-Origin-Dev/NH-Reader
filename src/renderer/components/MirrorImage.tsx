@@ -45,7 +45,9 @@ function mirrorUrls(
   galleryId: number,
   kind: 'thumb' | 'image'
 ): string[] {
-  const input = relPath ?? src ?? '';
+  // An empty relPath (local/collection summaries carry only a resolved
+  // thumbnailUrl) must fall back to src, not blank the image.
+  const input = relPath ? relPath : src ?? '';
   if (!input) return [];
   const pick = (path: string) =>
     kind === 'image' ? getImageMirrorUrls(path, galleryId) : getThumbMirrorUrls(path, galleryId);

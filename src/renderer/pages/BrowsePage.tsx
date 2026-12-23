@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Dices } from 'lucide-react';
-import type { AppSettings, NhGallerySummary, NhSortOrder, NhTag } from '@shared/types';
+import { createPortal } from 'react-dom';
+import { Check, ChevronDown, Dices } from 'lucide-react';
+import type { AppSettings, NhGallerySummary, NhSortOrder, NhTag, NhTagType } from '@shared/types';
 import { DEFAULT_FILTER_SETTINGS, buildSearchQuery, filterGalleries } from '@shared/filterEngine';
 import { pickRandomGallery } from '../app/randomGallery';
 import { buildFeedScopeKey } from '../app/feedPaging';
@@ -8,7 +9,9 @@ import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n';
 import { applyTagSuggestion, lastWordOf } from '../app/tagQuery';
 import { navigate } from '../app/useRoute';
-import { useIsMobile } from '../app/useIsMobile';
+import { useSignedIn } from '../app/useSignedIn';
+import { useGridColumns } from '../app/useGridColumns';
+import { matchKeybind } from '../app/keybinds';
 import type { BrowseView } from '../app/route';
 import { parseDeepLink } from '@shared/deepLink';
 import { navigateForDeepLink } from '../app/deepLinkNav';
@@ -30,12 +33,45 @@ interface BrowsePageProps {
   settings: AppSettings | null;
 }
 
-const VIEW_TITLES: Record<BrowseView['kind'], MessageKey> = {
-  popular: 'browse.popularTitle',
-  latest: 'browse.latestTitle',
-  search: 'browse.searchTitle',
-  tag: 'browse.tagTitle',
-};
+/** Search filter-category buttons (R34V browse-bar idea, NH types):
+ *  each opens a dropdown whose autocomplete is scoped to that type;
+ *  picking a suggestion appends its `type:"name"` clause and searches. */
+const SEARCH_TYPES: Array<{ id: NhTagType; labelKey: MessageKey }> = [
+  { id: 'tag', labelKey: 'browse.filterTags' },
+  { id: 'artist', labelKey: 'browse.filterArtists' },
+  { id: 'character', labelKey: 'browse.filterCharacters' },
+  { id: 'parody', labelKey: 'browse.filterParodies' },
+  { id: 'group', labelKey: 'browse.filterGroups' },
+  { id: 'language', labelKey: 'browse.filterLanguages' },
+  { id: 'category', labelKey: 'browse.filterCategories' },
+];
+
+/** Most-recent picked tags per filter category (user direction): the
+ *  type dropdowns offer these as quick picks under the search box. */
+const RECENT_FILTER_KEY = 'nh-recent-filter-tags';
+type RecentFilterMap = Partial<Record<NhTagType, NhTag[]>>;
+function loadRecentFilterTags(): RecentFilterMap {
+  try {
+    const parsed = JSON.parse(window.localStorage.getItem(RECENT_FILTER_KEY) ?? '{}') as RecentFilterMap;
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+function recordRecentFilterTag(tag: NhTag): RecentFilterMap {
+  const all = loadRecentFilterTags();
+  const key = tag.type as NhTagType;
+  const list = [tag, ...(all[key] ?? [])].filter(
+    (t, i, arr) => arr.findIndex((x) => x.id === t.id) === i
+  ).slice(0, 5);
+  all[key] = list;
+  try {
+    window.localStorage.setItem(RECENT_FILTER_KEY, JSON.stringify(all));
+  } catch {
+    // Storage unavailable — recents just stay session-local.
+  }
+  return all;
+}
 
 const SORT_KEYS: Record<NhSortOrder, MessageKey> = {
   date: 'browse.sortDate',
@@ -59,21 +95,57 @@ const EMPTY_FEED: FeedState = { loading: true, error: false, items: [], numPages
 
 export function BrowsePage({ view, settings }: BrowsePageProps) {
   const { t } = useI18n();
-  const isMobile = useIsMobile();
+  const signedIn = useSignedIn();
   const [feed, setFeed] = useState<FeedState>(EMPTY_FEED);
   const [blacklistIds, setBlacklistIds] = useState<number[]>([]);
   const [authLoaded, setAuthLoaded] = useState(false);
   const [tag, setTag] = useState<NhTag | null>(null);
   const [queryDraft, setQueryDraft] = useState(view.kind === 'search' ? view.query : '');
   const [suggestions, setSuggestions] = useState<NhTag[]>([]);
-  const [listOpen, setListOpen] = useState(false);
+  // In-line ghost autocomplete (org standard): the completion renders
+  // as ghost text continuing the user's own typed text inside the
+  // input — never a popup list, never auto-applied. Desktop accepts
+  // with Tab (arrows cycle candidates); tapping the ghost suffix
+  // accepts on touch. Escape dismisses until the next keystroke.
+  const [highlightedSuggestion, setHighlightedSuggestion] = useState(0);
+  const [ghostDismissed, setGhostDismissed] = useState(false);
+  const ghostTextRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    // Highlight the first suggestion that actually completes the typed
+    // last word (server relevance order often leads with a non-prefix
+    // match, which would hide the ghost entirely).
+    const { text } = lastWordOf(queryDraft);
+    const idx = text
+      ? suggestions.findIndex((t) => t.name.toLowerCase().startsWith(text.toLowerCase()))
+      : -1;
+    setHighlightedSuggestion(idx >= 0 ? idx : 0);
+    // Selection follows new result sets, not every keystroke render.
+  }, [suggestions]);
+  const acceptSuggestion = useCallback((tag: NhTag) => {
+    setQueryDraft((q) => applyTagSuggestion(q, tag));
+    setGhostDismissed(true);
+  }, []);
+  const highlightedTag = suggestions[Math.min(highlightedSuggestion, Math.max(0, suggestions.length - 1))];
+  const ghostSuffix = (() => {
+    if (ghostDismissed || !highlightedTag) return '';
+    const { start, text: typed, negated } = lastWordOf(queryDraft);
+    if (!typed || !highlightedTag.name.toLowerCase().startsWith(typed.toLowerCase())) return '';
+    const completed = applyTagSuggestion(queryDraft, highlightedTag);
+    return completed.slice(start + (negated ? 1 : 0) + typed.length);
+  })();
   const [refreshNonce, setRefreshNonce] = useState(0);
   const forceRefreshRef = useRef(false);
-  // Desktop fixed org standard: strictly 4 rows × 8 doujins = 32 slots per page.
-  // Served by the main-process Dual-Phase API Engine (BrowserAPIEngine + local
-  // ID-slot filter engine + persistent disk cache) for zero duplicates and
-  // minimal upstream calls.
-  const pageSize = isMobile ? 8 : 32;
+  // Pagination renders into the shell footer's slot (shared container
+  // with the dock) so the bars always join flush.
+  const [paginationSlot, setPaginationSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    setPaginationSlot(document.getElementById('pagination-slot'));
+  }, []);
+  // Dynamic page size by screen ratio: cols (by width/aspect tier) × 4 rows.
+  // Desktop wide stays the org standard 8 × 4 = 32; smaller/taller shapes
+  // scale down so pages always fill the screen. Served by the main-process
+  // Dual-Phase API Engine for zero duplicates and minimal upstream calls.
+  const { pageSize } = useGridColumns();
 
   // ── Account blacklist (feeds the filter engine) ────────────────────────
   useEffect(() => {
@@ -164,6 +236,7 @@ export function BrowsePage({ view, settings }: BrowsePageProps) {
             kind: curView.kind,
             query: curView.kind === 'search' ? curView.query : undefined,
             tagId: curView.kind === 'tag' ? curView.tagId : undefined,
+            slug: curView.kind === 'tag' ? curView.slug : undefined,
             sort: curView.kind === 'search' || curView.kind === 'tag' ? curView.sort : 'date',
             page: routePage,
             pageSize,
@@ -239,6 +312,76 @@ export function BrowsePage({ view, settings }: BrowsePageProps) {
     };
   }, [queryDraft]);
 
+  // Filter-category dropdown (R34V BrowseFilters pattern): scoped
+  // autocomplete inside a popover under the type buttons.
+  const [openFilterType, setOpenFilterType] = useState<NhTagType | null>(null);
+  const [filterQuery, setFilterQuery] = useState('');
+  const [filterSuggestions, setFilterSuggestions] = useState<NhTag[]>([]);
+  const [recentTags, setRecentTags] = useState<RecentFilterMap>(loadRecentFilterTags);
+  const filterBarRef = useRef<HTMLDivElement | null>(null);
+  const [sortOpen, setSortOpen] = useState(false);
+  const sortWrapRef = useRef<HTMLSpanElement | null>(null);
+  useEffect(() => {
+    if (!sortOpen) return;
+    const onPointer = (e: MouseEvent) => {
+      if (sortWrapRef.current && !sortWrapRef.current.contains(e.target as Node)) setSortOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSortOpen(false);
+    };
+    document.addEventListener('mousedown', onPointer);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onPointer);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [sortOpen]);
+  useEffect(() => {
+    if (!openFilterType) {
+      setFilterSuggestions([]);
+      setFilterQuery('');
+      return;
+    }
+    const desktop = window.desktop;
+    const text = filterQuery.trim();
+    if (!desktop || text.length < 2) {
+      setFilterSuggestions([]);
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      void desktop.api
+        .autocompleteTags(text, openFilterType, 10)
+        .then((result) => {
+          if (!cancelled) setFilterSuggestions(result);
+        })
+        .catch(() => {
+          if (!cancelled) setFilterSuggestions([]);
+        });
+    }, 300);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [filterQuery, openFilterType]);
+  useEffect(() => {
+    if (!openFilterType) return;
+    const onPointer = (e: MouseEvent) => {
+      if (filterBarRef.current && !filterBarRef.current.contains(e.target as Node)) {
+        setOpenFilterType(null);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpenFilterType(null);
+    };
+    document.addEventListener('mousedown', onPointer);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onPointer);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [openFilterType]);
+
   // Random is an action (nhentai's random-gallery endpoint), not a
   // page — a button beside the search box, like on Discover, and
   // filter/blacklist-respecting (unlike the site itself).
@@ -247,16 +390,33 @@ export function BrowsePage({ view, settings }: BrowsePageProps) {
     if (!desktop) return;
     void pickRandomGallery(desktop, settings?.filters ?? DEFAULT_FILTER_SETTINGS, blacklistIds)
       .then((gallery) => {
-        // Opens the picked doujin straight into the reader.
-        if (gallery) navigate({ name: 'reader', galleryId: gallery.id, page: 1, offline: false });
+        // Lands on the doujin's info page so the user sees what was picked
+        // (tags/pages) and chooses to read — Random no longer drops the
+        // user straight into the reader unseen.
+        if (gallery) navigate({ name: 'gallery', galleryId: gallery.id });
       })
       .catch(() => undefined);
   }, [settings, blacklistIds]);
 
   const commitSearch = useCallback(() => {
+    setOpenFilterType(null);
     const raw = queryDraft.trim();
-    if (!raw) return;
-    // Pasted nhentai.net / nhreader:// URLs open their target directly
+    if (!raw) {
+      // Empty search + Enter: clear the draft clauses and reset the
+      // search in place (stay on the Search tab, empty query).
+      setQueryDraft('');
+      navigate({
+        name: 'browse',
+        view: {
+          kind: 'search',
+          query: '',
+          sort: view.kind === 'search' || view.kind === 'tag' ? view.sort : 'date',
+          page: 1,
+        },
+      });
+      return;
+    }
+    // Pasted nhentai.net URLs open their target directly
     // (the behavior the retired titlebar search owned).
     if (parseDeepLink(raw)) {
       navigateForDeepLink(raw);
@@ -273,12 +433,70 @@ export function BrowsePage({ view, settings }: BrowsePageProps) {
     });
   }, [queryDraft]);
 
+  const appendFilterClause = useCallback(
+    (tag: NhTag, exclude = false) => {
+      const typePrefix = tag.type && tag.type !== 'tag' ? tag.type : 'tag';
+      const clean = tag.name.trim().replace(/"/g, '');
+      const clause = `${exclude ? '-' : ''}${typePrefix}:${/\s/.test(clean) ? `"${clean}"` : clean}`;
+      const base = queryDraft.trim();
+      const next = base ? `${base} ${clause} ` : `${clause} `;
+      setRecentTags(recordRecentFilterTag(tag));
+      // Append only — searching waits for the user's own commit
+      // (Enter in the main search box), never runs on pick.
+      setQueryDraft(next);
+      setFilterQuery('');
+    },
+    [queryDraft]
+  );
+
+  // Dropdown options: this category's recent picks first (filtered by
+  // the panel query when typing), then fresh scoped suggestions.
+  const panelRecents = openFilterType
+    ? (recentTags[openFilterType] ?? []).filter(
+        (t) => !filterQuery.trim() || t.name.toLowerCase().includes(filterQuery.trim().toLowerCase())
+      )
+    : [];
+  const panelOptions = [
+    ...panelRecents,
+    ...filterSuggestions.filter((s) => !panelRecents.some((r) => r.id === s.id)),
+  ];
+
+  // Shared ghost action runner for keyboard + gamepad (pad presses
+  // arrive as app:keybind events scoped to this field when focused).
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const runGhostAction = (action: string) => {
+    if (action === 'ghost.accept') {
+      if (ghostSuffix && highlightedTag) acceptSuggestion(highlightedTag);
+    } else if (action === 'ghost.cycleNext' && suggestions.length > 0) {
+      setGhostDismissed(false);
+      setHighlightedSuggestion((i) => (i + 1) % suggestions.length);
+    } else if (action === 'ghost.cyclePrev' && suggestions.length > 0) {
+      setGhostDismissed(false);
+      setHighlightedSuggestion((i) => (i - 1 + suggestions.length) % suggestions.length);
+    } else if (action === 'ghost.confirm') {
+      commitSearch();
+    } else if (action === 'ghost.dismiss') {
+      setGhostDismissed(true);
+    }
+  };
+  const ghostActionRef = useRef(runGhostAction);
+  ghostActionRef.current = runGhostAction;
+  useEffect(() => {
+    const onPad = (e: Event) => {
+      if (document.activeElement !== searchInputRef.current) return;
+      const detail = (e as CustomEvent<{ id: string; scope: string }>).detail;
+      if (detail?.scope === 'ghost') ghostActionRef.current(detail.id);
+    };
+    window.addEventListener('app:keybind', onPad);
+    return () => window.removeEventListener('app:keybind', onPad);
+  }, []);
+
   const gotoSort = useCallback(
     (sort: NhSortOrder) => {
       if (view.kind === 'search') {
         navigate({ name: 'browse', view: { kind: 'search', query: view.query, sort, page: 1 } });
       } else if (view.kind === 'tag') {
-        navigate({ name: 'browse', view: { kind: 'tag', tagId: view.tagId, sort, page: 1 } });
+        navigate({ name: 'browse', view: { kind: 'tag', tagId: view.tagId, slug: view.slug, sort, page: 1 } });
       }
     },
     [view]
@@ -302,46 +520,144 @@ export function BrowsePage({ view, settings }: BrowsePageProps) {
 
   return (
     <section className={styles.page}>
-      <h1 className={styles.pageTitle}>{t(VIEW_TITLES[view.kind])}</h1>
-
-      <div className={styles.controls}>
+      {/* R34V-pattern top bar: search box left-aligned with the filter
+          buttons next to it (no page heading — the top sub-tabs already
+          name the view), Random + sort after them. */}
+      <header className={styles.browseHeader}>
+        <div className={styles.controls}>
         <div className={styles.searchWrap}>
-          <input
-            className={styles.searchInput}
-            data-testid="browse-search"
-            value={queryDraft}
-            placeholder={t('browse.searchPlaceholder')}
-            onChange={(event) => {
-              setQueryDraft(event.target.value);
-              setListOpen(true);
-            }}
-            onFocus={() => setListOpen(true)}
-            onBlur={() => setListOpen(false)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') commitSearch();
-              if (event.key === 'Escape') setListOpen(false);
-            }}
-          />
-          {listOpen && suggestions.length > 0 ? (
-            <ul className={styles.suggestionList} data-testid="browse-tag-suggestions">
-              {suggestions.map((tag) => (
-                <li key={tag.id}>
-                  <button
-                    type="button"
-                    className={styles.suggestionItem}
-                    data-testid={`browse-tag-suggestion-${tag.id}`}
-                    onMouseDown={(event) => {
-                      event.preventDefault();
-                      setQueryDraft((q) => applyTagSuggestion(q, tag));
-                      setListOpen(false);
-                    }}
-                  >
-                    <span>{tag.name}</span>
-                    <small>{tag.type}</small>
-                  </button>
-                </li>
-              ))}
-            </ul>
+          <div className={styles.ghostField}>
+            <div className={styles.ghostText} ref={ghostTextRef}>
+              <span className={styles.ghostTyped} aria-hidden="true">
+                {queryDraft}
+              </span>
+              {ghostSuffix ? (
+                <button
+                  type="button"
+                  className={styles.ghostSuffix}
+                  data-testid="browse-ghost-suffix"
+                  aria-label={highlightedTag?.name}
+                  tabIndex={-1}
+                  onMouseDown={(event) => {
+                    event.preventDefault();
+                    if (highlightedTag) acceptSuggestion(highlightedTag);
+                  }}
+                >
+                  {ghostSuffix}
+                </button>
+              ) : null}
+            </div>
+            <input
+              ref={searchInputRef}
+              data-keybind-scope="ghost"
+              className={styles.searchInput}
+              data-testid="browse-search"
+              value={queryDraft}
+              placeholder={t('browse.searchPlaceholder')}
+              onChange={(event) => {
+                setQueryDraft(event.target.value);
+                setGhostDismissed(false);
+              }}
+              onFocus={() => setGhostDismissed(false)}
+              onBlur={() => setGhostDismissed(true)}
+              onScroll={(event) => {
+                if (ghostTextRef.current) ghostTextRef.current.scrollLeft = event.currentTarget.scrollLeft;
+              }}
+              onKeyDown={(event) => {
+                // Keybinding engine (ghost scope): Tab is ALWAYS trapped
+                // in this field (never focus-cycles) and only accepts
+                // when accept is bound to it and a completion is visible.
+                const action = matchKeybind(event, 'ghost');
+                if (event.key === 'Tab') {
+                  event.preventDefault();
+                  if (action === 'ghost.accept') ghostActionRef.current(action);
+                } else if (action) {
+                  event.preventDefault();
+                  ghostActionRef.current(action);
+                }
+              }}
+            />
+          </div>
+        </div>
+
+        <div className={styles.filterTypeRow} role="group" aria-label={t('browse.filterTypes')} ref={filterBarRef}>
+          {SEARCH_TYPES.map((opt) => {
+            const isOpen = openFilterType === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                className={styles.filterTypeBtn}
+                data-active={isOpen}
+                aria-expanded={openFilterType === opt.id}
+                aria-haspopup="dialog"
+                data-testid={`browse-filter-type-${opt.id}`}
+                onClick={() => {
+                  setOpenFilterType((cur) => (cur === opt.id ? null : opt.id));
+                  setFilterQuery('');
+                }}
+              >
+                {t(opt.labelKey)}
+              </button>
+            );
+          })}
+          {openFilterType ? (
+            <div className={styles.filterPopover} role="dialog" aria-label={t('browse.filterTypes')} data-testid="browse-filter-panel">
+              <input
+                type="search"
+                className={styles.filterPanelInput}
+                data-testid="browse-filter-input"
+                value={filterQuery}
+                placeholder={t('browse.searchPlaceholder')}
+                aria-label={t('browse.searchPlaceholder')}
+                autoFocus
+                onChange={(e) => setFilterQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  // Enter commits the whole search (never auto-searches
+                  // on pick; picks only append clauses to the draft).
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    setOpenFilterType(null);
+                    commitSearch();
+                  }
+                }}
+              />
+              <div className={styles.filterOptionList}>
+                {panelOptions.map((item) => (
+                  <div key={item.id} className={styles.filterOptionRow}>
+                    <button
+                      type="button"
+                      className={styles.filterOption}
+                      onClick={() => appendFilterClause(item)}
+                    >
+                      <span>{item.name}</span>
+                      <span className={styles.filterOptionCount}>{(item.count ?? 0).toLocaleString()}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.filterSignBtn}
+                      aria-label={t('browse.includeTerm')}
+                      data-testid={`browse-filter-include-${item.id}`}
+                      onClick={() => appendFilterClause(item)}
+                    >
+                      +
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.filterSignBtn}
+                      aria-label={t('browse.excludeTerm')}
+                      data-testid={`browse-filter-exclude-${item.id}`}
+                      onClick={() => appendFilterClause(item, true)}
+                    >
+                      −
+                    </button>
+                  </div>
+                ))}
+                {filterQuery.trim().length >= 2 && panelOptions.length === 0 ? (
+                  <p className={styles.filterEmpty}>{t('browse.body')}</p>
+                ) : null}
+              </div>
+            </div>
           ) : null}
         </div>
 
@@ -355,17 +671,38 @@ export function BrowsePage({ view, settings }: BrowsePageProps) {
         </button>
 
         {view.kind === 'search' || view.kind === 'tag' ? (
-          <select
-            className={styles.select}
-            value={sortValue}
-            onChange={(event) => gotoSort(event.target.value as NhSortOrder)}
-          >
-            {(Object.keys(SORT_KEYS) as NhSortOrder[]).map((value) => (
-              <option key={value} value={value}>
-                {t(SORT_KEYS[value])}
-              </option>
-            ))}
-          </select>
+          <span className={styles.sortWrap} ref={sortWrapRef}>
+            <button
+              type="button"
+              className={styles.filterTypeBtn}
+              data-testid="browse-sort"
+              aria-expanded={sortOpen}
+              aria-haspopup="dialog"
+              onClick={() => setSortOpen((cur) => !cur)}
+            >
+              {t(SORT_KEYS[sortValue])} <ChevronDown size={13} aria-hidden="true" />
+            </button>
+            {sortOpen ? (
+              <div className={`${styles.filterPopover} ${styles.sortPopover}`} role="dialog" aria-label={t('browse.sortDate')} data-testid="browse-sort-panel">
+                {(Object.keys(SORT_KEYS) as NhSortOrder[]).map((value) => (
+                  <button
+                    key={value}
+                    type="button"
+                    role="radio"
+                    aria-checked={value === sortValue}
+                    className={styles.filterOption}
+                    onClick={() => {
+                      gotoSort(value);
+                      setSortOpen(false);
+                    }}
+                  >
+                    <span>{t(SORT_KEYS[value])}</span>
+                    {value === sortValue ? <Check size={13} aria-hidden="true" /> : null}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+          </span>
         ) : null}
 
         {view.kind === 'tag' && tag && settings ? (
@@ -380,10 +717,20 @@ export function BrowsePage({ view, settings }: BrowsePageProps) {
             }}
           />
         ) : null}
-      </div>
+        </div>
+      </header>
 
       {feed.loading ? (
-        <p className={styles.notice}>{t('browse.loading')}</p>
+        <>
+          <p className="visually-hidden" aria-live="polite">
+            {t('browse.loading')}
+          </p>
+          <ul className={styles.skeletonGrid} aria-hidden="true">
+            {Array.from({ length: pageSize }).map((_, i) => (
+              <li key={i} className={styles.skeletonCard} />
+            ))}
+          </ul>
+        </>
       ) : feed.error ? (
         <p className={styles.notice}>
           {t('browse.error')}{' '}
@@ -408,7 +755,7 @@ export function BrowsePage({ view, settings }: BrowsePageProps) {
                 <li key={item.id}>
                   <GalleryCard
                     gallery={item}
-                    blur={settings?.sfwBlur ?? false}
+                    locked={signedIn === false}
                     onOpen={(galleryId) => navigate({ name: 'gallery', galleryId })}
                   />
                 </li>
@@ -416,29 +763,32 @@ export function BrowsePage({ view, settings }: BrowsePageProps) {
             </ul>
           )}
 
-          {currentPage > 1 || feed.hasNext ? (
-            <nav className={styles.pagination} aria-label={t('browse.sort')}>
-              <button
-                type="button"
-                className={styles.retry}
-                disabled={currentPage <= 1}
-                onClick={() => gotoPage(currentPage - 1)}
-              >
-                {t('browse.prev')}
-              </button>
-              <span className={styles.pageIndicator}>
-                {feed.hasNext ? t('gallery.pageNumber', { page: currentPage }) : `${currentPage} / ${currentPage}`}
-              </span>
-              <button
-                type="button"
-                className={styles.retry}
-                disabled={!feed.hasNext}
-                onClick={() => gotoPage(currentPage + 1)}
-              >
-                {t('browse.next')}
-              </button>
-            </nav>
-          ) : null}
+          {paginationSlot && (currentPage > 1 || feed.hasNext)
+            ? createPortal(
+                <nav className={styles.pagination} aria-label={t('browse.sort')}>
+                  <button
+                    type="button"
+                    className={styles.retry}
+                    disabled={currentPage <= 1}
+                    onClick={() => gotoPage(currentPage - 1)}
+                  >
+                    {t('browse.prev')}
+                  </button>
+                  <span className={styles.pageIndicator}>
+                    {feed.hasNext ? t('gallery.pageNumber', { page: currentPage }) : `${currentPage} / ${currentPage}`}
+                  </span>
+                  <button
+                    type="button"
+                    className={styles.retry}
+                    disabled={!feed.hasNext}
+                    onClick={() => gotoPage(currentPage + 1)}
+                  >
+                    {t('browse.next')}
+                  </button>
+                </nav>,
+                paginationSlot
+              )
+            : null}
         </>
       )}
     </section>

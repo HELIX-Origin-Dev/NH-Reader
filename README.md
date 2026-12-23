@@ -1,8 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/branding/banners/readme-banner-1280x320-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset=".github/branding/banners/readme-banner-1280x320-light.png" />
-    <img alt="NH Reader Banner" src=".github/branding/banners/readme-banner-1280x320-dark.png" width="100%" />
+    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/HELIX-Origin-Dev/nh-reader/main/.github/branding/banners/readme-banner-1280x320-light.png">
+    <img src="https://raw.githubusercontent.com/HELIX-Origin-Dev/nh-reader/main/.github/branding/banners/readme-banner-1280x320-dark.png" alt="NH Reader Banner" width="100%">
   </picture>
 </p>
 
@@ -11,78 +10,54 @@
 <p>
   <a href="https://github.com/HELIX-Origin-Dev/nh-reader/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/HELIX-Origin-Dev/nh-reader/ci.yml?branch=main&amp;label=CI&amp;style=plastic&amp;labelColor=090b12" alt="CI" height="22" /></a>
   <a href="https://nh-reader.helix-origin.club/"><img src="https://img.shields.io/github/actions/workflow/status/HELIX-Origin-Dev/nh-reader/pages.yml?branch=main&amp;label=Docs&amp;style=plastic&amp;labelColor=090b12" alt="Docs" height="22" /></a>
-  <a href="https://github.com/HELIX-Origin-Dev/nh-reader/releases"><img src="https://img.shields.io/github/v/release/HELIX-Origin-Dev/nh-reader?display_name=tag&amp;label=Release&amp;style=plastic&amp;labelColor=090b12&amp;color=f43f5e" alt="Release" height="22" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-38bdf8?style=plastic&amp;labelColor=090b12" alt="License: MIT" height="22" /></a>
+  <a href="https://github.com/HELIX-Origin-Dev/nh-reader/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-38bdf8?style=plastic&amp;labelColor=090b12" alt="License: MIT" height="22" /></a>
 </p>
 
-A desktop doujin reader for nhentai.net — clean catalog browser,
-hard-filtering, account sync, and an offline CBZ library, local-first
-and quiet by design.
+Cross-platform nhentai reader for [nhentai.net](https://nhentai.net/), built with [Taurifier](https://github.com/HELIX-Origin-Dev/taurifier) (Tauri v2 native webviews + React).
 
-**Platforms:** Windows, macOS, and Linux (Electron + React + TypeScript).
+NH Reader replaces browser tab-hopping with a purpose-built reader: a device-themed dashboard (Popular hero, Continue Reading, favourites wall, collections sidebar, latest rail), dynamic grids that size to any display, and a library with favourites, collections, history, and offline downloads. The whole interface follows your system at runtime — colors derive from the OS palette (with a dimmed light mode), type from system fonts, and every grid paginates at the size your display actually fits.
 
-- **Documentation:** [nh-reader.helix-origin.club](https://nh-reader.helix-origin.club/)
-- **HELIX Origin Portal:** [www.helix-origin.club](https://www.helix-origin.club/)
+## Highlights
 
-## Features
+- **Own-site UI** — the React reader (Dashboard, Discover, Browse, Gallery, Reader, Library, Downloads, Settings) runs natively in the platform webview; the login/account card sits at the top of Settings, and signed-out sessions are always blurred with clicks outside Settings routed to login.
+- **System-derived theme** — palettes come from OS system colors (Canvas/CanvasText/AccentColor derivations, WinRT accent on Windows) and fonts from `system-ui`; system light/dark always, with light mode dimmed ~10% to spare your eyes. No hardcoded palette.
+- **Downloads that persist** — manual per-page downloading first, the official nhentai bulk endpoint as automatic fallback, and a queue that survives restarts. Remove works on queued, active, failed, and cancelled jobs (cancelled is not failed).
+- **Library & collections** — unified favourites (local + account, deduped), cover-tile collections (tile art from the first item), read-later lists, and history — all paginated at the dynamic grid cap and persisted in the on-device SQLite cache.
+- **Filters & blacklist** — hard filters and account blacklist applied in the feed engine (hidden items never render), with ghost-autocomplete tag search in Browse and blacklist management in Settings.
+- **Boss key & PIN lock** — instant boss screen (global shortcut) and an optional PIN lock on launch.
 
-- **Home surfaces** — Dashboard (resume reading, downloads, recent
-  favourites, collections), Discover (popular rail + latest uploads,
-  one-click Random), and Browse (paged, filter-shaped search with
-  autocomplete) with feeds that backfill so filtering never leaves
-  ragged grids.
-- **Reader** — single/double/webtoon modes, fit controls, page
-  preloading, HUD, and full-bleed reading. Downloads (CBZ or folder)
-  run on worker threads with a live queue; downloaded galleries read
-  back fully offline.
-- **Library** — local favourites, account favourites, history with
-  resume-at-page, collections (open/remove/move/export/import), and
-  the downloads tab.
-- **Filters & blacklist** — a three-state tag chip cycle
-  (off → filter → block). The account blacklist is a separate,
-  binary-toggle list; local filter blocks never sync. Global
-  two-way sync is the only account-traffic path, and it is always
-  user-initiated.
-- **Privacy** — deny-all web permissions, navigation policy, optional
-  PIN lock, boss key, AdShield blocking, opt-in `nhreader://` deep
-  links, and production logging that stays silent unless you enable
-  debug logging for a bug report.
-- **Appearance** — brand-blended dark theme, light theme, or follow
-  the OS; layout adapts fluidly across window sizes and high-DPI
-  displays.
+## Platforms & installers
 
-## Installation
-
-**Windows:** Download `NH-Reader-setup.exe` and run it — a single portable
-installer (no other files needed). Fresh installs walk through license,
-destination, and shortcuts. If NH Reader is already installed, Setup
-detects it and offers **Update**, **Repair**, or **Uninstall** (with an
-optional remove-all-files-and-data toggle); your settings, library, and
-downloads are preserved unless you check that toggle. Silent installs
-are supported (`NH-Reader-setup.exe /S /DIR="<install-dir>"`).
-
-**macOS:** Open the `.dmg` and drag NH Reader to Applications.
-**Linux:** Install the `.deb`, or extract the portable tarball.
+Windows (NSIS setup + MSI), macOS (DMG), Linux (deb / AppImage / rpm), Android (APK / AAB), and iOS (unsigned ad-hoc IPA, resignable with AltStore/SideStore-class tools), for x64 and arm64 where supported. Releases are publish-first: notes publish with per-platform slots, then Taurifier bundle jobs attach assets as each platform finishes. Asset filenames are version-free (e.g. `nh-reader-windows-x64-setup.exe`, `nh-reader-ios.ipa`).
 
 ## Development
 
-Requires Node.js 20+.
+Prerequisites: Node LTS and npm; Rust is required for standalone Tauri builds (the Taurifier CLI checks/bootstraps a Rust toolchain and builds into `src-tauri/target/build/<channel>/`).
 
+```bash
+npm ci            # all dependencies
+npm run typecheck # tsc --noEmit
+npm run build     # Vite production frontend -> dist/
+npm run tauri dev # Tauri dev shell (src-tauri)
 ```
-npm install
-node scripts/dev/start.mjs   # dev loop (Vite renderer + Electron)
-node scripts/check/typecheck.mjs
-node scripts/check/lint.mjs
+
+Full app build token-free via the Taurifier release tarball (download `taurifier.tgz` from the [latest Taurifier GitHub Release](https://github.com/HELIX-Origin-Dev/taurifier/releases/latest) first):
+
+```bash
+npm install -g ./taurifier.tgz
+npm run build:app # falls back to the global install
+                  # (or set TAURIFIER_CLI to any Taurifier lib/cli.js)
 ```
 
-Builds and packaging are scripted under `scripts/build/`; the
-unpacked app layout is produced per-OS (build on the target OS).
-`npm run package` runs the full ordered pipeline — app build → app
-package → Setup installer (Windows single-file exe; DMG on macOS,
-`.deb`/tarball on Linux) — and `--sign` code-signs the Windows
-installer with the org certificate. The version comes from the root
-`VERSION` file throughout.
+### Package a release build
 
-## License
+- **Standalone Tauri:** `npx tauri build --bundles nsis,msi` (from the repo root; per-platform bundle lists live in `.github/workflows/release.yml`).
+- **Via Taurifier:** `npm run build:app` (`scripts/build-app.mjs`; runtime defaults are stamped into `src-tauri/taurifier-options.json` per build).
 
-MIT — see [LICENSE](LICENSE).
+Layout: React renderer + `window.desktop` bridge in `src/renderer/` (`src/bridge/tauriBridge.ts` implements the contract from `src/shared/ipc.ts` over the Taurifier store and Rust commands in `src-tauri/src/store.rs`), shared types/filter engine in `src/shared/`, Tauri shell in `src-tauri/`, docs site in `portal/`.
+
+Documentation: <https://nh-reader.helix-origin.club/> — source in `portal/_docs/` and `portal/_pages/`.
+
+## Disclaimer
+
+NH Reader is an independent third-party project and is **not associated with nhentai**. For app issues, use [GitHub Issues](https://github.com/HELIX-Origin-Dev/nh-reader/issues).

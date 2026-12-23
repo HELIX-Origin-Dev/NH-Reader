@@ -362,6 +362,26 @@ export function cycleTagChip(
 }
 
 /**
+ * Directly set a tag's filter state (explicit +/− selector buttons):
+ * `filter` = required (+), `block` = excluded (−), `off` = neutral.
+ * Blacklisted tags cannot become required (greyed out in the UI and
+ * a no-op here), matching cycleTagChip.
+ */
+export function setTagFilterState(
+  filters: FilterSettings,
+  tag: NhTagRef,
+  accountBlacklistIds: number[],
+  target: 'filter' | 'block' | 'off'
+): FilterSettings {
+  if (target === 'filter' && isBlacklisted(filters, tag.id, accountBlacklistIds)) return filters;
+  const requiredTags = (filters.requiredTags ?? []).filter((t) => t.id !== tag.id);
+  const excludedTags = (filters.excludedTags ?? []).filter((t) => t.id !== tag.id);
+  if (target === 'filter') return { ...filters, requiredTags: [...requiredTags, tag], excludedTags };
+  if (target === 'block') return { ...filters, requiredTags, excludedTags: [...excludedTags, tag] };
+  return { ...filters, requiredTags, excludedTags };
+}
+
+/**
  * Two-way blacklist sync diff. Push = local blacklist tags missing from
  * the account (`added`) plus locally-removed (exempted) ids still on
  * the account (`removed`). Filter blocks (`excludedTags`) never sync —

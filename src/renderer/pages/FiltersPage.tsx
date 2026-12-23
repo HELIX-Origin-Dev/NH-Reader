@@ -8,15 +8,15 @@ import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n';
 import { syncAccount } from '../app/accountSync';
 import { TagBrowser } from './TagBrowser';
-import { TagChip } from './TagChip';
+import { TagChip, TagSignButtons } from './TagChip';
 import { CommaListField, NumberField, Panel, Row } from './formAtoms';
 import styles from './settings.module.scss';
 
 /**
- * Filters — the hard-filter rules, their tag chips (org click-to-cycle)
- * and named profiles. Hosted by `FiltersWindow`, the child window
- * managed from Settings (there is no filters route/dock destination).
- * Blacklist management also lives in Settings (its own panel + window).
+ * Filters — the hard-filter rules, their tag chips (org click-to-cycle
+ * plus explicit +/− selector buttons) and named profiles. Hosted as a
+ * Settings sub-page (in-window page swap with Back — no child windows,
+ * user direction 2026-12-21). Blacklist has its own Settings sub-page.
  */
 const LANG_KEYS: Record<LanguageFilter, MessageKey> = {
   all: 'settings.filters.langAll',
@@ -28,7 +28,7 @@ const LANG_KEYS: Record<LanguageFilter, MessageKey> = {
 interface FiltersPageProps {
   settings: AppSettings | null;
   onSettings: (next: AppSettings) => void;
-  /** Hosted inside FiltersWindow: drop the page heading, tighten spacing. */
+  /** Hosted in the Settings filters sub-page: drop the page heading, tighten spacing. */
   embedded?: boolean;
 }
 
@@ -38,6 +38,7 @@ export function FiltersPage({ settings, onSettings, embedded = false }: FiltersP
   const [authenticated, setAuthenticated] = useState(false);
   const [syncBusy, setSyncBusy] = useState(false);
   const [syncStatus, setSyncStatus] = useState<string | null>(null);
+  const [sectionTab, setSectionTab] = useState<'rules' | 'tags'>('rules');
 
   // Account blacklist state: chip display precedence + sync diffs.
   useEffect(() => {
@@ -107,6 +108,32 @@ export function FiltersPage({ settings, onSettings, embedded = false }: FiltersP
     >
       {embedded ? null : <h1 className={styles.pageTitle}>{t('settings.filters.title')}</h1>}
 
+      {/* Section tabs (Discover subnav standard): each section is its
+          own sub-page — Rules, then the per-type tag browser. */}
+      <div className={styles.pageTabs} role="tablist" aria-label={t('settings.filters.title')}>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={sectionTab === 'rules'}
+          data-testid="filters-tab-rules"
+          className={`${styles.topTabBtn} ${sectionTab === 'rules' ? styles.topTabBtnActive : ''}`}
+          onClick={() => setSectionTab('rules')}
+        >
+          {t('settings.filters.title')}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={sectionTab === 'tags'}
+          data-testid="filters-tab-tags"
+          className={`${styles.topTabBtn} ${sectionTab === 'tags' ? styles.topTabBtnActive : ''}`}
+          onClick={() => setSectionTab('tags')}
+        >
+          {t('filters.browseTags')}
+        </button>
+      </div>
+
+      {sectionTab === 'rules' ? (
       <div className={styles.cardGrid}>
       <Panel title={t('settings.filters.title')}>
         <Row label={t('settings.filters.active')}>
@@ -223,7 +250,10 @@ export function FiltersPage({ settings, onSettings, embedded = false }: FiltersP
 
         <FilterProfiles settings={settings} onSettings={onSettings} />
       </Panel>
+      </div>
+      ) : null}
 
+      {sectionTab === 'tags' ? (
       <TagBrowser
         filters={filters}
         accountBlacklistIds={accountIds}
@@ -231,7 +261,7 @@ export function FiltersPage({ settings, onSettings, embedded = false }: FiltersP
         className={styles.spanAll}
         onCycle={(next) => patch({ filters: next })}
       />
-      </div>
+      ) : null}
     </section>
   );
 }
@@ -257,13 +287,20 @@ function TagRuleChips({
   return (
     <div className={styles.chipRow}>
       {rules.map((tag) => (
-        <TagChip
-          key={tag.id}
-          tag={tag}
-          filters={filters}
-          accountBlacklistIds={accountBlacklistIds}
-          onFilters={onCycle}
-        />
+        <span key={tag.id} className={styles.tagRow}>
+          <TagChip
+            tag={tag}
+            filters={filters}
+            accountBlacklistIds={accountBlacklistIds}
+            onFilters={onCycle}
+          />
+          <TagSignButtons
+            tag={tag}
+            filters={filters}
+            accountBlacklistIds={accountBlacklistIds}
+            onFilters={onCycle}
+          />
+        </span>
       ))}
     </div>
   );

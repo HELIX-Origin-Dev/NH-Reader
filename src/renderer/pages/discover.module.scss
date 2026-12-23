@@ -15,6 +15,15 @@
   font-weight: t.$font-weight-semibold;
 }
 
+/* Header actions travel as one aligned group (never spread out between
+   the heading and the far edge by space-between). */
+.sectionActions {
+  display: flex;
+  align-items: center;
+  gap: t.$space-2;
+  flex-wrap: wrap;
+}
+
 .bannerWarn {
   display: flex;
   align-items: center;

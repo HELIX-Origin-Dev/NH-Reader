@@ -3,6 +3,7 @@
  * chrome stays small and out of the way. Tag chips are the shared component
  * from chip.module.scss (their state colour is the information).
  */
+@use 'tokens' as t;
 
 .page {
   display: flex;
@@ -17,24 +18,90 @@
   letter-spacing: -0.01em;
 }
 
+/* R34V-pattern top bar: title left, controls grouped right. */
+.browseHeader {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
 .controls {
   display: flex;
   gap: 0.6rem;
   align-items: center;
   flex-wrap: wrap;
+  justify-content: flex-start;
 }
 
-.searchInput {
+/* Ghost-completion field: frame on the wrapper, transparent input
+   over a mirrored text layer showing the completion suffix. */
+.ghostField {
+  position: relative;
+  display: flex;
   background: var(--surface, #0f1320);
   border: 1px solid var(--border-subtle, #23283c);
   border-radius: 0.25rem;
   box-shadow: var(--shadow-inset-pressed);
-  color: var(--text, #e6e9f2);
-  font: inherit;
-  padding: 0.45rem 0.85rem;
   min-width: 18rem;
   flex: 1;
   max-width: 32rem;
+  width: 100%;
+
+  &:focus-within {
+    outline: 2px solid var(--accent, #f43f5e);
+    outline-offset: 2px;
+  }
+
+  @media (max-width: 640px) {
+    min-width: 0;
+    max-width: 100%;
+  }
+}
+
+.ghostText {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  padding: 0.45rem 0.85rem;
+  /* Font must match the input exactly (inherit, no override) or the
+     suffix drifts out of alignment with the typed caret position. */
+  font: inherit;
+  white-space: pre;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.ghostTyped {
+  color: transparent;
+}
+
+.ghostSuffix {
+  appearance: none;
+  background: color-mix(in srgb, var(--accent, #f43f5e) 22%, transparent);
+  border: none;
+  border-radius: 4px;
+  padding: 0 2px;
+  margin-left: -2px;
+  color: var(--text-muted, #8b93a7);
+  font: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+  white-space: pre;
+}
+
+.searchInput {
+  position: relative;
+  background: transparent;
+  border: none;
+  color: var(--text, #e6e9f2);
+  font: inherit;
+  padding: 0.45rem 0.85rem;
+  min-width: 0;
+  flex: 1;
   width: 100%;
 
   @media (max-width: 640px) {
@@ -43,7 +110,7 @@
   }
 }
 
-/* Last-word tag autocomplete dropdown, anchored under the search box. */
+/* Search box wrapper (ghost completion field inside). */
 .searchWrap {
   position: relative;
   flex: 1;
@@ -57,58 +124,28 @@
   }
 }
 
-.suggestionList {
-  position: absolute;
-  top: calc(100% + 4px);
-  left: 0;
-  right: 0;
-  z-index: 30;
-  margin: 0;
-  padding: 4px;
-  list-style: none;
-  background: var(--gradient-panel, #141827);
-  border: 1px solid var(--border, #2e3550);
-  border-radius: 0.5rem;
-  box-shadow: var(--shadow-inset-bevel), var(--shadow-sm);
-  max-height: 16rem;
-  overflow-y: auto;
-}
 
-.suggestionItem {
-  display: flex;
-  align-items: baseline;
-  gap: 0.5rem;
-  width: 100%;
-  padding: 0.35rem 0.6rem;
-  background: none;
-  border: none;
-  border-radius: 0.375rem;
-  color: var(--text, #e6e9f2);
+/* Modern-XP sunken selector frame: engraved bevel edge, flat plastic
+   surface, small corners, custom chevron (not the flat modern box). */
+.select {
+  appearance: none;
+  background-color: var(--color-surface, #0f1320);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238b93a7' stroke-width='1.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.45rem center;
+  background-size: 0.7rem;
+  border: 1px solid var(--bar-edge-dark, rgba(0, 0, 0, 0.55));
+  border-radius: 4px;
+  box-shadow: var(--shadow-inset-pressed), inset 0 1px 0 var(--bar-edge-light, rgba(248, 250, 252, 0.08));
+  color: var(--color-text, #e6e9f2);
   font: inherit;
-  font-size: 0.9rem;
-  text-align: left;
+  padding: 0.45rem 1.6rem 0.45rem 0.55rem;
   cursor: pointer;
 
-  &:hover {
-    background: var(--gradient-gloss), var(--surface-hover, #1a2033);
+  option {
+    background: var(--color-surface, #0f1320);
+    color: var(--color-text, #e6e9f2);
   }
-
-  small {
-    color: var(--text-muted, #8b93a7);
-    font-size: 0.75rem;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-  }
-}
-
-.select {
-  background: var(--surface, #0f1320);
-  border: 1px solid var(--border-subtle, #23283c);
-  border-radius: 0.25rem;
-  box-shadow: var(--shadow-inset-pressed);
-  color: var(--text, #e6e9f2);
-  font: inherit;
-  padding: 0.45rem 0.55rem;
 }
 
 .notice {
@@ -119,6 +156,40 @@
   color: var(--text-muted, #8b93a7);
 }
 
+/* Loading skeletons: card-shaped placeholders in the real grid while
+   the web engine resolves the page — content-shaped from frame one
+   instead of a blank area with a text line. */
+.skeletonGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(10rem, 100%), 1fr));
+  gap: 0.65rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.skeletonCard {
+  aspect-ratio: 250 / 353;
+  border-radius: 0.5rem;
+  border: 1px solid var(--border-subtle, #23283c);
+  background: linear-gradient(110deg, var(--surface, #0f1320) 30%, var(--surface-hover, #1a2033) 50%, var(--surface, #0f1320) 70%);
+  background-size: 200% 100%;
+  animation: skeletonShimmer 1.4s linear infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes skeletonShimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+
 .hidden {
   margin: 0;
   color: var(--text-muted, #8b93a7);
@@ -126,19 +197,31 @@
 }
 
 .retry {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: t.$space-2;
   appearance: none;
-  background: none;
-  border: 1px solid var(--border-subtle, #23283c);
-  border-radius: 0.375rem;
+  background: var(--color-surface, #0f1320);
+  border: 1px solid var(--bar-edge-dark, rgba(0, 0, 0, 0.55));
+  border-radius: 4px;
+  box-shadow: var(--shadow-inset-bevel);
   color: var(--text-muted, #8b93a7);
   cursor: pointer;
   font: inherit;
-  font-size: 0.85rem;
-  padding: 0.3rem 0.75rem;
+  font-size: t.$btn-font-size;
+  height: t.$btn-height;
+  padding: 0 t.$btn-padding-x;
 
   &:hover:not(:disabled) {
+    background: var(--gradient-gloss-strong), linear-gradient(180deg, var(--color-surface-hover, #1a2033), var(--color-surface, #0f1320));
     color: var(--text, #e6e9f2);
-    border-color: var(--border, #2e3550);
+    border-color: var(--accent, #f43f5e);
+  }
+
+  &:active:not(:disabled) {
+    background: linear-gradient(180deg, var(--color-surface, #0f1320) 0%, var(--color-surface-active, #1a2033) 100%);
+    box-shadow: var(--shadow-inset-pressed);
   }
 
   &:disabled {
@@ -147,20 +230,176 @@
   }
 }
 
+/* Filter-category button row (search type scope): flat-plastic recipe
+   like .retry; active = pressed inset + accent edge. */
+
+
+.filterTypeBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: t.$space-2;
+  appearance: none;
+  background: var(--color-surface, #0f1320);
+  border: 1px solid var(--bar-edge-dark, rgba(0, 0, 0, 0.55));
+  border-radius: 4px;
+  box-shadow: var(--shadow-inset-bevel);
+  color: var(--text-muted, #8b93a7);
+  cursor: pointer;
+  font: inherit;
+  font-size: t.$btn-font-size;
+  height: t.$btn-height;
+  padding: 0 t.$btn-padding-x;
+
+  &:hover {
+    color: var(--text, #e6e9f2);
+    border-color: var(--accent, #f43f5e);
+  }
+
+  &[data-active='true'] {
+    background: var(--color-surface-active, #1a2033);
+    box-shadow: var(--shadow-inset-pressed);
+    color: var(--text, #e6e9f2);
+    border-color: var(--accent, #f43f5e);
+  }
+}
+
+.filterTypeRow {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.sortWrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.sortPopover {
+  left: auto;
+  right: 0;
+  width: auto;
+  min-width: 11rem;
+}
+
+.filterPopover {
+  position: absolute;
+  top: calc(100% + 0.4rem);
+  left: 0;
+  z-index: 30;
+  width: min(20rem, 90vw);
+  padding: 0.6rem;
+  background: var(--gradient-panel, #141827);
+  border: 1px solid var(--border-subtle, #23283c);
+  border-radius: 0.75rem;
+  box-shadow: 0 1rem 2.5rem rgba(0, 0, 0, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.filterPanelInput {
+  width: 100%;
+  background: var(--color-surface, #0f1320);
+  border: 1px solid var(--bar-edge-dark, rgba(0, 0, 0, 0.55));
+  border-radius: 4px;
+  box-shadow: var(--shadow-inset-pressed);
+  color: var(--text, #e6e9f2);
+  font: inherit;
+  font-size: 0.9rem;
+  padding: 0.4rem 0.6rem;
+}
+
+.filterOptionList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  max-height: 16rem;
+  overflow-y: auto;
+}
+
+.filterOption {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  background: var(--color-surface, #0f1320);
+  border: 1px solid var(--bar-edge-dark, rgba(0, 0, 0, 0.55));
+  border-radius: 4px;
+  box-shadow: var(--shadow-inset-bevel);
+  color: var(--text, #e6e9f2);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.88rem;
+  padding: 0.35rem 0.6rem;
+  text-align: left;
+
+  &:hover {
+    border-color: var(--accent, #f43f5e);
+  }
+}
+
+.filterOptionRow {
+  display: flex;
+  gap: 0.25rem;
+
+  .filterOption {
+    flex: 1;
+  }
+}
+
+.filterSignBtn {
+  appearance: none;
+  width: t.$btn-height;
+  height: t.$btn-height;
+  background: var(--color-surface, #0f1320);
+  border: 1px solid var(--bar-edge-dark, rgba(0, 0, 0, 0.55));
+  border-radius: 4px;
+  box-shadow: var(--shadow-inset-bevel);
+  color: var(--text-muted, #8b93a7);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.95rem;
+  padding: 0;
+
+  &:hover {
+    color: var(--text, #e6e9f2);
+    border-color: var(--accent, #f43f5e);
+  }
+}
+
+.filterOptionCount {
+  color: var(--text-muted, #8b93a7);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.filterEmpty {
+  margin: 0;
+  color: var(--text-muted, #8b93a7);
+  font-size: 0.85rem;
+}
+
 .grid {
   display: grid;
-  /* Strict org standard on desktop: 8 columns × 4 rows = 32 slots per page. */
-  grid-template-columns: repeat(8, minmax(0, 1fr));
+  /* Dynamic columns at every size (user direction): auto-fit by actual
+     content width — 8 across at 1280px-class desktops, more on wide/4K,
+     fewer on narrow/tall windows. JS (useGridColumns) mirrors this
+     formula for pageSize = cols × 4 rows. */
+  grid-template-columns: repeat(auto-fill, minmax(min(10rem, 100%), 1fr));
   gap: 0.65rem;
   list-style: none;
   margin: 0;
   padding: 0;
 }
 
-/* Popular rail: 1 row of 8 matching Browse/Latest card scale. */
+/* Popular rail: matching card scale, same dynamic columns. */
 .gridRail {
   display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(10rem, 100%), 1fr));
   gap: 0.65rem;
   list-style: none;
   margin: 0;
@@ -169,41 +408,47 @@
 
 /* Card look lives in components/gallerycard.module.scss. */
 
-/* Discover Latest uploads: strict 8 per row × 4 rows (32 per page), matching Browse. */
+/* Discover Latest uploads: same dynamic columns × 4 rows as Browse. */
 .latestGrid {
   display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(10rem, 100%), 1fr));
   gap: 0.65rem;
   list-style: none;
   margin: 0;
   padding: 0;
 }
 
+/* No fixed column tiers anymore: the base auto-fill adapts to every
+   width/ratio/DPI (phones, tablets either orientation, landscape
+   phones, snapped windows, 4K) — see useGridColumns for the JS mirror. */
 @media (max-width: 640px) {
-  .grid,
-  .latestGrid,
-  .gridRail {
-    grid-template-columns: 1fr;
-    gap: 0.65rem;
-  }
-
   .select {
     min-height: 44px;
     flex: 1 1 auto;
   }
 }
 
+/* Sticky bottom pagination (org pattern from LZ): sticks to the bottom
+   of the scroll viewport (just above the dock) so Prev/Next never move
+   between full and short pages. Compact rem-sized bar. */
+/* Pagination lives in the shell footer's slot (portaled from BrowsePage),
+   stacked directly above the dock — never sticky-in-scroll, so it always
+   joins the bottom bar flush. Background comes from the slot container. */
 .pagination {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 0.75rem;
+  justify-content: flex-end;
+  gap: 1rem;
+  padding: 0.35rem 0;
+
+  /* .retry inherits the standard button size above. */
 }
 
 .pageIndicator {
   color: var(--text-muted, #8b93a7);
-  font-size: 0.85rem;
+  font-size: 0.8rem;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 

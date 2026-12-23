@@ -1,6 +1,6 @@
 ---
-title: My Site — Docs
-description: Documentation entry point — a featured guide plus per-project documentation cards.
+title: NH Reader — Docs
+description: NH Reader documentation entry point — installation, guides, and developer reference.
 permalink: /docs/
 layout: entry
 modal: false
@@ -20,15 +20,15 @@ hero:
 # featured card spans the full display width, the catalog grid
 # follows. Replace with your own docs set and docs_sites entries.
 featured:
-  title: Guide Title
-  description: Replace with your own featured documentation set — install, configure, and developer reference pages live behind this card.
+  title: Getting Started & Installation
+  description: Install NH Reader on Windows, macOS, Linux, Android, or iOS, and set up your account, filters, and library.
   icon: /assets/img/logo.svg
-  badge: Node.js
+  badge: NH Reader
   category: Documentation
-  tags: [guide, reference]
+  tags: [install, guide, reference]
   actions:
     - label: Read the docs
-      url: /docs/guide/
+      url: /user/getting-started/
       style: primary
 
 catalog: true

@@ -17,24 +17,26 @@ export type BrowseView =
   | { kind: 'popular' }
   | { kind: 'latest'; page: number }
   | { kind: 'search'; query: string; sort: NhSortOrder; page: number }
-  | { kind: 'tag'; tagId: number; sort: NhSortOrder; page: number };
+  | { kind: 'tag'; tagId: number; slug?: string; sort: NhSortOrder; page: number };
 
 /** Library tabs addressable from the shell's sectioned navigation.
  *  Downloads graduated to its own destination page (route below);
  *  the legacy `?tab=downloads` hash still parses to it. */
-export type LibraryTab = 'favourites' | 'account' | 'history' | 'collections';
+export type LibraryTab = 'favourites' | 'downloaded' | 'history' | 'collections';
 
-const LIBRARY_TABS: readonly LibraryTab[] = ['favourites', 'account', 'history', 'collections'];
+const LIBRARY_TABS: readonly LibraryTab[] = ['favourites', 'downloaded', 'history', 'collections'];
+// Legacy `?tab=account` hashes parse to undefined -> favourites (unified tab).
 
 export type Route =
   | { name: 'dashboard' }
   | { name: 'discover'; page?: number }
   | { name: 'library'; tab?: LibraryTab }
   | { name: 'downloads' }
+  | { name: 'queue' }
   | { name: 'browse'; view: BrowseView }
   | { name: 'gallery'; galleryId: number }
   | { name: 'reader'; galleryId: number; page: number; offline: boolean }
-  | { name: 'settings'; openFilters?: boolean };
+  | { name: 'settings' };
 
 export const LIBRARY_ROUTE: Route = { name: 'library' };
 
@@ -91,12 +93,11 @@ export function parseRoute(hash: string): Route {
     case 'downloads':
       return { name: 'downloads' };
 
+    case 'queue':
+      return { name: 'queue' };
+
     case 'settings':
-      // Filters live in a child window managed from Settings; the
-      // `?filters=1` form deep-links straight into that window.
-      return query.get('filters') === '1'
-        ? { name: 'settings', openFilters: true }
-        : { name: 'settings' };
+      return { name: 'settings' };
 
     case 'gallery': {
       const galleryId = toPositiveInt(segments[1]);
@@ -132,9 +133,10 @@ export function parseRoute(hash: string): Route {
             },
           };
         case 'tag': {
-          const tagId = toPositiveInt(segments[2]);
-          return tagId
-            ? { name: 'browse', view: { kind: 'tag', tagId, sort: sortFrom(query), page: pageFrom(query) } }
+          const tagId = toPositiveInt(segments[2]) ?? 0;
+          const slug = query.get('tslug')?.trim() || undefined;
+          return tagId > 0 || slug
+            ? { name: 'browse', view: { kind: 'tag', tagId, slug, sort: sortFrom(query), page: pageFrom(query) } }
             : DEFAULT_ROUTE;
         }
         default:
@@ -158,8 +160,10 @@ export function routeToHash(route: Route): string {
       return route.tab ? `#/library?tab=${route.tab}` : '#/library';
     case 'downloads':
       return '#/downloads';
+    case 'queue':
+      return '#/queue';
     case 'settings':
-      return route.openFilters ? '#/settings?filters=1' : '#/settings';
+      return '#/settings';
     case 'gallery':
       return `#/gallery/${route.galleryId}`;
     case 'reader': {
@@ -183,6 +187,7 @@ export function routeToHash(route: Route): string {
         }
         case 'tag': {
           const params = new URLSearchParams({ sort: view.sort, page: String(view.page) });
+          if (view.slug) params.set('tslug', view.slug);
           return `#/browse/tag/${view.tagId}?${params.toString()}`;
         }
       }
@@ -211,24 +216,25 @@ export function surfaceKey(route: Route): string {
 }
 
 /**
- * Which sidebar entry is active for a route. Gallery and reader views belong
- * to the browse surface, since that is where galleries are found.
+ * Which dock pane is active for a route. Browse merged into Discover
+ * (Phase 2 five-pane consolidation): browse views, gallery, and reader all
+ * belong to the Discover pane; the `#/browse/...` routes keep working as
+ * Discover sub-views reached via the sub-tabs.
  */
 export function navSectionFor(
   route: Route
-): 'dashboard' | 'discover' | 'library' | 'downloads' | 'browse' | 'settings' {
+): 'dashboard' | 'discover' | 'library' | 'downloads' | 'settings' {
   switch (route.name) {
     case 'dashboard':
       return 'dashboard';
-    case 'discover':
-      return 'discover';
     case 'library':
       return 'library';
     case 'downloads':
+    case 'queue':
       return 'downloads';
     case 'settings':
       return 'settings';
     default:
-      return 'browse';
+      return 'discover';
   }
 }

@@ -32,13 +32,18 @@
 }
 
 .reload {
-  padding: t.$space-2 t.$space-5;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: t.$space-2;
+  height: t.$btn-height;
+  padding: 0 t.$btn-padding-x;
   background: t.$gradient-btn-primary;
   border: 1px solid t.$color-accent-deep;
   border-radius: t.$radius-sm;
   box-shadow: t.$shadow-inset-bevel;
   color: t.$color-on-accent;
-  font-size: t.$font-size-sm;
+  font-size: t.$btn-font-size;
   font-weight: t.$font-weight-semibold;
   cursor: pointer;
 

@@ -1,35 +1,24 @@
 /**
- * Reader — the page takes the whole content area. Three backgrounds (the
- * setting), a thin control bar, and nothing else competing with the page
- * image. Fit modes differ only in the page's sizing rules; webtoon is a
- * vertical flow.
+ * Reader — the page takes the whole content area on a single fixed
+ * background, a thin control bar, and nothing else competing with the
+ * page image. Fit modes differ only in the page's sizing rules;
+ * webtoon is a vertical flow. Windowed pagination lives in the shell
+ * bottom bar's right slot (portaled); fullscreen keeps the custom
+ * controls below.
  */
+@use 'tokens' as t;
 
 .reader {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100%;
   min-height: 0;
-  margin: -0.75rem;
-  border-radius: 0.75rem;
   overflow: hidden;
-
-  @media (max-width: 640px) {
-    margin: -1rem;
-    border-radius: 0;
-  }
 }
 
 .bgObsidian {
   background: #0a0b12;
-}
-
-.bgSlate {
-  background: #1d2233;
-}
-
-.bgBlack {
-  background: #000;
 }
 
 .bar {
@@ -50,18 +39,26 @@
 
 .barButton {
   appearance: none;
-  background: none;
-  border: 1px solid var(--border-subtle, #23283c);
-  border-radius: 0.375rem;
+  background: var(--color-surface, #0f1320);
+  border: 1px solid var(--bar-edge-dark, rgba(0, 0, 0, 0.55));
+  border-radius: 4px;
+  box-shadow: var(--shadow-inset-bevel);
   color: var(--text-muted, #8b93a7);
   cursor: pointer;
   font: inherit;
-  font-size: 0.85rem;
-  padding: 0.25rem 0.7rem;
+  font-size: t.$btn-font-size;
+  height: t.$btn-height;
+  padding: 0 t.$btn-padding-x;
 
   &:hover {
+    background: var(--gradient-gloss-strong), linear-gradient(180deg, var(--color-surface-hover, #1a2033), var(--color-surface, #0f1320));
     color: var(--text, #e6e9f2);
-    border-color: var(--border, #2e3550);
+    border-color: var(--accent, #f43f5e);
+  }
+
+  &:active {
+    background: linear-gradient(180deg, var(--color-surface, #0f1320) 0%, var(--color-surface-active, #1a2033) 100%);
+    box-shadow: var(--shadow-inset-pressed);
   }
 }
 
@@ -72,12 +69,16 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 0.9rem;
+  // Reader chrome always sits on the fixed dark backdrop: light text
+  // regardless of app light/dark (was dark-on-dark in light mode).
+  color: #fff;
 }
 
 .barPage {
-  color: var(--text-muted, #8b93a7);
+  color: #fff;
   font-size: 0.85rem;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 /* In-reader HUD: mode / direction / fit / fullscreen without leaving the page. */
@@ -103,31 +104,40 @@
   display: none;
 }
 
+/* Selected state on the always-dark reader backdrop: fixed light
+   text on a pressed dark fill (var(--text) is near-black in light
+   mode and vanished here), accent border marks the selection. */
 .barButtonActive {
-  color: var(--text, #e6e9f2);
-  border-color: var(--border, #2e3550);
-  background: color-mix(in srgb, #000 25%, transparent);
+  color: #fff;
+  border-color: var(--accent);
+  background: color-mix(in srgb, #000 55%, transparent);
+  box-shadow: var(--shadow-inset-pressed);
 }
 
 .barSelect {
   appearance: none;
-  background: none;
-  border: 1px solid var(--border-subtle, #23283c);
-  border-radius: 0.375rem;
-  color: var(--text-muted, #8b93a7);
+  background-color: var(--color-surface, #0f1320);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238b93a7' stroke-width='1.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.45rem center;
+  background-size: 0.7rem;
+  border: 1px solid var(--bar-edge-dark, rgba(0, 0, 0, 0.55));
+  border-radius: 4px;
+  box-shadow: var(--shadow-inset-pressed), inset 0 1px 0 var(--bar-edge-light, rgba(248, 250, 252, 0.08));
+  color: var(--text, #e6e9f2);
   font: inherit;
   font-size: 0.85rem;
-  padding: 0.25rem 0.5rem;
+  padding: 0.25rem 1.6rem 0.25rem 0.5rem;
   cursor: pointer;
 
   &:hover {
     color: var(--text, #e6e9f2);
-    border-color: var(--border, #2e3550);
+    border-color: var(--accent, #f43f5e);
   }
 
   option {
-    background: var(--surface-raised, #141827);
-    color: var(--text, #e6e9f2);
+    background: var(--color-surface, #0f1320);
+    color: var(--color-text, #e6e9f2);
   }
 }
 
@@ -227,18 +237,62 @@
   color: var(--text-muted, #8b93a7);
 }
 
-.controls {
+/* Windowed pagination portaled into the shell bottom bar's right
+   slot (padding from the global .pad utility). */
+.pagination {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 0.75rem;
-  padding: 0.5rem 0.5rem calc(0.5rem + var(--safe-bottom, 0px));
-  border-top: 1px solid var(--border-subtle, #23283c);
-  background: color-mix(in srgb, #000 35%, transparent);
-  flex: none;
+  justify-content: flex-end;
+  gap: t.$space-4;
+}
 
-  @media (max-width: 640px) {
-    gap: 0.5rem;
-    padding: 0.5rem 0.65rem calc(0.5rem + var(--safe-bottom, 0px));
+.pageIndicator {
+  color: var(--text-muted, #8b93a7);
+  font-size: t.$font-size-sm;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Fullscreen hover pagination: far-edge strips, invisible until
+   hovered, then a dim wash with an arrow glyph. */
+.edgeZone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 40;
+  width: 4.5rem;
+  display: grid;
+  place-items: center;
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: #fff;
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity t.$duration-fast t.$ease-standard, background t.$duration-fast t.$ease-standard;
+
+  svg {
+    fill: currentColor;
+    fill-opacity: 0.18;
+  }
+
+  &:hover {
+    opacity: 0.9;
+  }
+}
+
+.edgeLeft {
+  left: 0;
+
+  &:hover {
+    background: linear-gradient(90deg, rgba(0, 0, 0, 0.45), transparent);
+  }
+}
+
+.edgeRight {
+  right: 0;
+
+  &:hover {
+    background: linear-gradient(270deg, rgba(0, 0, 0, 0.45), transparent);
   }
 }

@@ -107,19 +107,6 @@ export interface NhGalleryListResponse {
   total_hidden?: number;
 }
 
-export interface NhComment {
-  id: number;
-  gallery_id: number;
-  poster: {
-    id: number;
-    username: string;
-    slug: string;
-    avatar_url?: string;
-  };
-  post_date: number;
-  body: string;
-}
-
 // ── CDN ───────────────────────────────────────────────────────────────────
 
 export interface NhCdnConfig {
@@ -143,7 +130,6 @@ export interface AuthState {
   method: 'none' | 'apikey';
   user: NhUserProfile | null;
   accountBlacklistIds: number[];
-  cloudflareRequired: boolean;
 }
 
 // ── Filtering ─────────────────────────────────────────────────────────────
@@ -209,7 +195,8 @@ export interface ReaderSettings {
   fit: ReaderFit;
   preloadPages: number;
   showPageNumbers: boolean;
-  backgroundColor: 'obsidian' | 'black' | 'slate';
+  // Reader background is fixed (no theme picker — the old
+  // obsidian/slate/black options were near-identical imagined schemes).
 }
 
 // ── Localisation ──────────────────────────────────────────────────────────
@@ -341,16 +328,20 @@ export interface LibraryState {
   history: ReadingHistoryItem[];
   collections: CustomCollection[];
   downloads: DownloadedGallery[];
+  /**
+   * Sync journal: gallery ids whose local favourite was removed and
+   * whose removal has not yet been pushed to the account. Without this,
+   * two-way sync cannot distinguish "removed locally" from "exists on
+   * account, not yet pulled" and would resurrect removals. Cleared by
+   * sync after the removal is pushed (or found already absent).
+   */
+  pendingFavouriteRemovals?: number[];
 }
 
 // ── Settings ──────────────────────────────────────────────────────────────
 
 export interface AppSettings {
   locale: SupportedLocale;
-  /** AdShield ad blocking on/off (persisted; applied to the service in main). */
-  adshieldEnabled: boolean;
-  /** Register the `nhreader://` deep-link scheme with the OS (opt-in). */
-  registerDeepLinks: boolean;
   /** Appearance: fixed dark, fixed light, or follow the OS (see styles/_tokens.scss). */
   colorScheme: 'dark' | 'light' | 'system';
   /**
@@ -362,9 +353,22 @@ export interface AppSettings {
    */
   devLogLevel: 'error' | 'warn' | 'info' | 'debug' | null;
   prodLogLevel: 'error' | 'warn' | 'info' | 'debug' | null;
-  sfwBlur: boolean;
   bossKey: string;
   pinEnabled: boolean;
+  /**
+   * The user's own date of birth, used ONLY to pass nhentai's age gate
+   * in the hidden browser window with the real date (never a made-up
+   * one). `null`/absent = not set: the engine leaves the gate untouched
+   * instead of inventing a DOB.
+   */
+  ageGateDob?: { month: number; day: number; year: number } | null;
+  /**
+   * Stay signed in across sessions: when true the verified API key is
+   * persisted (OS-encrypted vault) and restored on launch; when false
+   * login lasts only for the current session. Default OFF (opt-in);
+   * toggling on persists both this setting and the credential.
+   */
+  rememberLogin?: boolean;
   downloadFormat: DownloadFormat;
   downloadDir: string;
   downloadQueue: DownloadQueueSettings;
@@ -385,6 +389,8 @@ export interface NhFeedPageRequest {
   kind: 'latest' | 'search' | 'tag';
   query?: string;
   tagId?: number;
+  /** Tag-page slug for deep links whose tag is not in the local registry yet. */
+  slug?: string;
   sort?: NhSortOrder;
   /** 1-based UI page number. */
   page: number;
@@ -406,15 +412,9 @@ export interface NhFeedPageResponse {
   fetchedUpstreamPages: number;
 }
 
+/** Engine ad-guard stats (blocked ads/trackers in the hidden browser). */
 export interface AdShieldStats {
   enabled: boolean;
-  /**
-   * True only when enabled, attached to a session, and the list engine
-   * loaded (or is still loading — the hard rules are live meanwhile).
-   * The topbar shield is green when working, red when enabled but not
-   * working, and unhighlighted when disabled.
-   */
-  working: boolean;
   blockedCount: number;
   recentBlockedDomains: string[];
 }

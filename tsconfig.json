@@ -16,12 +16,11 @@
     "skipLibCheck": true,
     "noEmit": true,
     "forceConsistentCasingInFileNames": true,
-    // `baseUrl` is deprecated (TS 6+) and unnecessary. Without it, `paths`
-    // targets must be explicitly relative, so they carry a leading `./`.
+    // `paths` targets must be explicitly relative, so they carry a leading `./`.
     "paths": {
       "@/*": ["./src/renderer/*"],
       "@shared/*": ["./src/shared/*"]
     }
   },
-  "include": ["src/renderer", "src/shared"]
+  "include": ["src/renderer", "src/shared", "src/bridge"]
 }

@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Maximize } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { ChevronLeft, ChevronRight, Maximize } from 'lucide-react';
 import type { AppSettings } from '@shared/types';
 import { useI18n } from '../i18n/I18nProvider';
 import { navigateBackOrReplace, navigateReplace } from '../app/useRoute';
 import { readerStepPage, readerVisiblePages } from '../app/readerPaging';
+import { useSignedIn } from '../app/useSignedIn';
+import { matchKeybind } from '../app/keybinds';
 import styles from './reader.module.scss';
 import { MirrorImage } from '../components/MirrorImage';
 
@@ -33,12 +36,29 @@ interface ReaderDoc {
 
 export function ReaderPage({ galleryId, page, offline, settings }: ReaderPageProps) {
   const { t } = useI18n();
+  const signedIn = useSignedIn();
   const [doc, setDoc] = useState<ReaderDoc | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const pageRefs = useRef<Map<number, HTMLImageElement>>(new Map());
   const [hudVisible, setHudVisible] = useState(true);
+  // Fullscreen decides pagination ownership: windowed, the reader
+  // portals Prev/Next into the shell bottom bar's right slot (like
+  // Browse); fullscreen, the reader's own custom controls (with the
+  // scrubber) are the pagination. The shell renders the full-bleed
+  // reader branch only in fullscreen, so the slot only exists when
+  // windowed — re-capture it whenever fullscreen flips.
+  const [isFullscreen, setIsFullscreen] = useState(() => Boolean(document.fullscreenElement));
+  const [paginationSlot, setPaginationSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    const onChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', onChange);
+    return () => document.removeEventListener('fullscreenchange', onChange);
+  }, []);
+  useEffect(() => {
+    setPaginationSlot(isFullscreen ? null : document.getElementById('pagination-slot'));
+  }, [isFullscreen]);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const swipedRef = useRef(false);
   const isAndroid =
@@ -71,6 +91,12 @@ export function ReaderPage({ galleryId, page, offline, settings }: ReaderPagePro
 
   // ── Document fetch (online gallery or offline download) ────────────────
   useEffect(() => {
+    // Login gate: signed-out users cannot read (all Read entry points
+    // are also disabled; this guards direct/deep-linked reader routes).
+    if (signedIn === false) {
+      setLoading(false);
+      return;
+    }
     const desktop = window.desktop;
     if (!desktop) return;
     let cancelled = false;
@@ -104,7 +130,7 @@ export function ReaderPage({ galleryId, page, offline, settings }: ReaderPagePro
     return () => {
       cancelled = true;
     };
-  }, [galleryId, offline]);
+  }, [galleryId, offline, signedIn]);
 
   // ── History (powers "resume at page N" in the Library) ─────────────────
   useEffect(() => {
@@ -145,8 +171,10 @@ export function ReaderPage({ galleryId, page, offline, settings }: ReaderPagePro
     [mode, page, numPages, galleryId, offline]
   );
 
-  // Reading direction decides which arrow advances.
-  const advance = useCallback(() => step(direction !== 'rtl'), [step, direction]);
+  // Book-order advance (page +1): the Next button/edge always moves
+  // forward in the book; reading direction only changes which
+  // PHYSICAL input (left/right click zone, arrows, swipe) maps to it.
+  const advance = useCallback(() => step(true), [step]);
 
   // In-reader preference changes write through the same settings bridge the
   // Settings page uses; App listens for settingsChanged and re-renders.
@@ -173,6 +201,39 @@ export function ReaderPage({ galleryId, page, offline, settings }: ReaderPagePro
   }, []);
 
   useEffect(() => {
+    const runAction = (action: string) => {
+      switch (action) {
+        case 'reader.nextPage':
+          step(true);
+          break;
+        case 'reader.prevPage':
+          step(false);
+          break;
+        case 'reader.modeSingle':
+          patchReader({ mode: 'single' });
+          break;
+        case 'reader.modeDouble':
+          patchReader({ mode: 'double' });
+          break;
+        case 'reader.modeWebtoon':
+          patchReader({ mode: 'webtoon' });
+          break;
+        case 'reader.fullscreen':
+          toggleFullscreen();
+          break;
+        case 'reader.firstPage':
+          navigateReplace({ name: 'reader', galleryId, page: 1, offline });
+          break;
+        case 'reader.lastPage':
+          navigateReplace({ name: 'reader', galleryId, page: numPages, offline });
+          break;
+        case 'reader.exit':
+          navigateBackOrReplace({ name: 'gallery', galleryId });
+          break;
+        default:
+          break;
+      }
+    };
     const onKey = (event: KeyboardEvent) => {
       if (
         event.target instanceof HTMLInputElement ||
@@ -180,52 +241,41 @@ export function ReaderPage({ galleryId, page, offline, settings }: ReaderPagePro
         event.target instanceof HTMLTextAreaElement
       )
         return;
-      switch (event.key) {
-        case 'ArrowRight':
-        case 'd':
-        case 'D':
-          step(direction !== 'rtl');
-          break;
-        case 'ArrowLeft':
-        case 'a':
-        case 'A':
-          step(direction === 'rtl');
-          break;
-        case '1':
-          patchReader({ mode: 'single' });
-          break;
-        case '2':
-          patchReader({ mode: 'double' });
-          break;
-        case '3':
-          patchReader({ mode: 'webtoon' });
-          break;
-        case 'f':
-        case 'F':
-          toggleFullscreen();
-          break;
-        case ' ':
-        case 'PageDown':
-          step(direction !== 'rtl');
-          break;
-        case 'PageUp':
-          step(direction === 'rtl');
-          break;
-        case 'Home':
-          navigateReplace({ name: 'reader', galleryId, page: 1, offline });
-          break;
-        case 'End':
-          navigateReplace({ name: 'reader', galleryId, page: numPages, offline });
-          break;
-        case 'Escape':
-          navigateBackOrReplace({ name: 'gallery', galleryId });
-          break;
-        default:
-          break;
+      let action = matchKeybind(event, 'reader');
+      if (!action) return;
+      // Scroll keys must not also scroll the page behind the turn.
+      if ([' ', 'PageDown', 'PageUp', 'ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown'].includes(event.key)) {
+        event.preventDefault();
       }
+      // Physical direction keys (arrows/a/d) mirror in RTL: Right/a
+      // forward means book-prev there. Book-order actions (Space,
+      // PageDown) never swap.
+      if (
+        direction === 'rtl' &&
+        ['ArrowRight', 'ArrowLeft', 'a', 'd', 'A', 'D'].includes(event.key) &&
+        (action === 'reader.nextPage' || action === 'reader.prevPage')
+      ) {
+        action = action === 'reader.nextPage' ? 'reader.prevPage' : 'reader.nextPage';
+      }
+      runAction(action);
+    };
+    const onPad = (e: Event) => {
+      const detail = (e as CustomEvent<{ id: string; scope: string }>).detail;
+      if (detail?.scope !== 'reader') return;
+      // Gamepad next/prev bindings are directional (d-pad/stick);
+      // mirror them in RTL like the arrow keys.
+      let id = detail.id;
+      if (direction === 'rtl' && (id === 'reader.nextPage' || id === 'reader.prevPage')) {
+        id = id === 'reader.nextPage' ? 'reader.prevPage' : 'reader.nextPage';
+      }
+      runAction(id);
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener('app:keybind', onPad);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('app:keybind', onPad);
+    };
   }, [step, direction, galleryId, numPages, offline, patchReader, toggleFullscreen]);
 
   // ── Webtoon: continuous scroll, position tracked back into the route ──
@@ -280,12 +330,7 @@ export function ReaderPage({ galleryId, page, offline, settings }: ReaderPagePro
     pageRefs.current.get(page)?.scrollIntoView({ block: 'start' });
   }, [mode, doc, page]);
 
-  const backgroundClass =
-    reader?.backgroundColor === 'black'
-      ? styles.bgBlack
-      : reader?.backgroundColor === 'slate'
-        ? styles.bgSlate
-        : styles.bgObsidian;
+  const backgroundClass = styles.bgObsidian;
 
   const fitClass = fit === 'height' ? styles.fitHeight : fit === 'original' ? styles.fitOriginal : styles.fitWidth;
   const visiblePages = readerVisiblePages(mode, page, numPages);
@@ -294,16 +339,37 @@ export function ReaderPage({ galleryId, page, offline, settings }: ReaderPagePro
       ? `${visiblePages[0]}-${visiblePages[1]}`
       : String(page);
 
+  if (signedIn === false) {
+    return (
+      <div className={styles.reader}>
+        <p className={styles.notice}>{t('gallery.signInRequired')}</p>
+        {/* Windowed, the bottom-bar back is the one canonical back
+            affordance; HUD back exists only in fullscreen. */}
+        {isFullscreen ? (
+          <button
+            type="button"
+            className={styles.barButton}
+            onClick={() => navigateBackOrReplace({ name: 'gallery', galleryId })}
+          >
+            {t('reader.backToGallery')}
+          </button>
+        ) : null}
+      </div>
+    );
+  }
+
   return (
     <div className={`${styles.reader} ${backgroundClass}`}>
       <header className={`${styles.bar} ${hudVisible ? '' : styles.hudHidden}`}>
-        <button
-          type="button"
-          className={styles.barButton}
-          onClick={() => navigateBackOrReplace({ name: 'gallery', galleryId })}
-        >
-          {t('reader.backToGallery')}
-        </button>
+        {isFullscreen ? (
+          <button
+            type="button"
+            className={styles.barButton}
+            onClick={() => navigateBackOrReplace({ name: 'gallery', galleryId })}
+          >
+            {t('reader.backToGallery')}
+          </button>
+        ) : null}
         <span className={styles.barTitle}>{doc?.title ?? ''}</span>
 
         <div className={styles.hudGroup}>
@@ -455,32 +521,61 @@ export function ReaderPage({ galleryId, page, offline, settings }: ReaderPagePro
         </div>
       ) : null}
 
-      {mode !== 'webtoon' && doc ? (
-        <nav className={`${styles.controls} ${hudVisible ? '' : styles.hudHidden}`}>
-          <button type="button" className={styles.barButton} onClick={() => step(false)}>
-            {t('browse.prev')}
+      {!isFullscreen && mode !== 'webtoon' && doc && paginationSlot
+        ? createPortal(
+            <nav className={`${styles.pagination} pad`} aria-label={pageLabel}>
+              <button
+                type="button"
+                className={styles.barButton}
+                data-testid="reader-prev"
+                disabled={page <= 1}
+                onClick={() => step(false)}
+              >
+                {t('browse.prev')}
+              </button>
+              <span className={styles.pageIndicator}>
+                {pageLabel} / {numPages || '—'}
+              </span>
+              <button
+                type="button"
+                className={styles.barButton}
+                data-testid="reader-next"
+                disabled={page >= numPages}
+                onClick={advance}
+              >
+                {t('browse.next')}
+              </button>
+            </nav>,
+            paginationSlot
+          )
+        : null}
+
+      {/* Fullscreen pagination: hover strips on the far left/right
+          edges — hidden until hovered, then a dim wash + arrow glyph.
+          Mouse click-zones, keyboard, and swipe stay primary. */}
+      {isFullscreen && mode !== 'webtoon' && doc ? (
+        <>
+          <button
+            type="button"
+            className={`${styles.edgeZone} ${styles.edgeLeft}`}
+            data-testid="reader-edge-prev"
+            aria-label={t('browse.prev')}
+            title={t('browse.prev')}
+            onClick={() => step(direction === 'rtl')}
+          >
+            <ChevronLeft size={28} aria-hidden="true" />
           </button>
-          <input
-            type="range"
-            className={styles.scrubber}
-            min={1}
-            max={numPages || 1}
-            value={page}
-            aria-label={pageLabel}
-            onChange={(event) =>
-              navigateReplace({
-                name: 'reader',
-                galleryId,
-                page: Number(event.target.value),
-                offline,
-              })
-            }
-          />
-          {reader?.showPageNumbers ? <span className={styles.barPage}>{pageLabel}</span> : null}
-          <button type="button" className={styles.barButton} onClick={advance}>
-            {t('browse.next')}
+          <button
+            type="button"
+            className={`${styles.edgeZone} ${styles.edgeRight}`}
+            data-testid="reader-edge-next"
+            aria-label={t('browse.next')}
+            title={t('browse.next')}
+            onClick={() => step(direction !== 'rtl')}
+          >
+            <ChevronRight size={28} aria-hidden="true" />
           </button>
-        </nav>
+        </>
       ) : null}
     </div>
   );

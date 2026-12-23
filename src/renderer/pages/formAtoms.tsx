@@ -27,7 +27,7 @@ export function Panel({
 
 export function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className={styles.row}>
+    <div className={label ? styles.row : `${styles.row} ${styles.rowFull}`}>
       <span className={styles.rowLabel}>{label}</span>
       <div className={styles.rowControl}>{children}</div>
     </div>

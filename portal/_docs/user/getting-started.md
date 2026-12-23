@@ -1,73 +1,60 @@
 ---
 title: "Getting Started"
-description: "Install NH Reader on Windows, update or repair an existing installation, and uninstall cleanly — your settings and library are preserved unless you choose otherwise."
+description: "Getting Started & Installation"
 slug: "user/getting-started"
 category: "User"
 weight: 1
 ---
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="/assets/img/readme-banner-1280x320-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="/assets/img/readme-banner-1280x320-light.png" />
-    <img alt="NH Reader Banner" src="/assets/img/readme-banner-1280x320-dark.png" width="100%" />
-  </picture>
-</p>
+# Getting Started & Installation
 
-## Requirements
+NH Reader is a cross-platform nhentai reader built for [nhentai.net](https://nhentai.net/). It works without an account — browsing, reading, and downloading are available immediately — while your library, collections, history, and settings stay strictly on your own device. Signing in (Settings → Account, top of the page) is needed to view covers: signed-out sessions are always blurred as an age gate, and clicking outside Settings while signed out takes you straight to the login section. Signing in lifts the blur (the boss key still forces it instantly).
 
-- Windows 10 or later (64-bit)
-- macOS and Linux builds are produced by the same pipeline (DMG / `.deb` + tarball) — see the repository releases for your platform
-- **Android 8.0+ (API 26+):** standalone Capacitor APK (`nh-reader-android.apk`) with offline CBZ downloads and touch/swipe reader controls
+---
 
-## Install (Windows)
+## System Requirements
 
-Download `NH-Reader-setup.exe` and run it. The setup wizard walks you through:
+| Platform | Minimum OS Version | Notes |
+| --- | --- | --- |
+| **Windows** | Windows 10 (64-bit) or Windows 11 | NSIS Setup or MSI installer, x64 and arm64 |
+| **macOS** | macOS 15 Sequoia or newer | DMG installer, x64 and arm64 |
+| **Linux** | Modern 64-bit distro (Ubuntu 22.04+, Fedora, Arch) | `.deb`, AppImage, or `.rpm` package, x64 and arm64 |
+| **Android** | Android 8.0 (API 26)+ | APK or AAB from GitHub Releases |
+| **iOS** | iOS 16+ | Unsigned ad-hoc IPA — resign with AltStore/SideStore-class tools before installing |
 
-1. **Welcome** — what will be installed, and where.
-2. **License** — read and accept the MIT License to continue.
-3. **Destination** — choose the install folder (per-user default under `%LOCALAPPDATA%\Programs\NH Reader`), or click **Browse…**.
-4. **Additional tasks** — optionally create a desktop shortcut.
-5. **Ready → Install** — progress is shown while files are installed, then **Finish** (optionally launching NH Reader).
+---
 
-## Update, repair, or uninstall
+## Installing the App
 
-If NH Reader is already installed, Setup detects the existing version and shows a **Maintenance** page instead of the license screen, with three choices:
+Download the latest release package for your platform from the [GitHub Releases](https://github.com/HELIX-Origin-Dev/nh-reader/releases) page. Asset filenames are version-free:
 
-- **Update existing installation** — installs the new version in place over the old one, keeping the same folder and uninstall entry.
-- **Repair existing installation** — reinstalls the same version in place (useful if an install was interrupted).
-- **Uninstall existing installation** — removes the app. Tick **“Also remove all NH Reader files and data”** only if you also want your settings, library, and downloads deleted; otherwise they are kept.
+### Windows
 
-> [!NOTE]
-> Update and repair never touch your settings, library, or downloads. Uninstall keeps them too unless the remove-all option above is checked — so reinstalling later picks your library back up.
+- **Setup Installer (Recommended)**: Run `nh-reader-windows-x64-setup.exe` or `nh-reader-windows-arm64-setup.exe`. It installs cleanly into your per-user local directory without requiring Administrator elevation and creates Start Menu and optional Desktop shortcuts.
+- **MSI**: Run `nh-reader-windows-x64.msi` (or the arm64 equivalent) for standard MSI deployment.
+- Updates install in place over the existing copy; your settings, library, and downloads are preserved (the app identifier is stable across releases).
 
-You can also uninstall any time from **Settings → Apps → NH Reader** in Windows.
+### macOS
 
-## Install (Android)
+- **DMG**: Open `nh-reader-macos-x64.dmg` (or `nh-reader-macos-arm64.dmg`), then drag NH Reader into your Applications folder.
 
-Download `nh-reader-android.apk` from GitHub Releases and sideload it on Android 8.0+. The standalone mobile app stores your API key and privacy PIN in AndroidKeyStore hardware-backed storage, handles Cloudflare checks in an isolated built-in browser view when needed, packs downloaded galleries directly into offline CBZ files, and adapts navigation to a 5-tab mobile dock with touch/swipe reader controls.
+### Linux
 
-## Silent installs
+- **Debian/Ubuntu**: Install `nh-reader-linux-x64.deb` with your package manager.
+- **AppImage**: Run `nh-reader-linux-x64.AppImage` directly (make it executable first if needed).
+- **Fedora/RHEL**: Install `nh-reader-linux-x64.rpm`.
 
-For scripting and enterprise deployment, the installer supports silent mode:
+### Android
 
-```powershell
-# Silent install to the default location
-.\NH-Reader-setup.exe /S
+- **APK**: Sideload `nh-reader-android.apk` (allow installs from your browser/file manager when prompted).
+- **AAB**: For managed deployment via MDM/stores that accept bundles.
 
-# Silent install to a specific folder, with desktop shortcut
-.\NH-Reader-setup.exe /S /DIR="D:\Apps\NH Reader" /TASKS=desktopicon
-```
+### iOS
 
-Common Inno-style flags (`/VERYSILENT`, `/DIR=`, `/TASKS=`) are accepted and translated. Exit code `0` means success.
+- **IPA**: Download `nh-reader-ios.ipa`, then sign and install it with AltStore, SideStore, or a similar resigning tool using your own Apple ID. The package ships unsigned (ad-hoc style) and must be resigned before iOS will install it.
 
-## First steps in the app
+---
 
-1. Open **Settings** (bottom dock) to choose your appearance (dark/light/system), reader defaults, and privacy options.
-2. Optionally sign in with your nhentai API key to sync favourites and blacklist — see the [User Guide](/user/guide/).
-3. Browse **Discover**, open any gallery, and start reading. Downloaded galleries are available offline in **Library → Downloads**.
+## Portable mode
 
-## Next steps
-
-- [User Guide](/user/guide/) — filters, blacklist sync, reader modes, library, downloads, and privacy features.
-- [Architecture](/developer/architecture/) — how the app is put together.
+Run the installer and choose the **Portable** option on the maintenance page (also offered on fresh installs), or place a `.portable` marker file next to the executable — the app then keeps all data (settings, library, downloads index, caches) inside that folder instead of your user profile folders.

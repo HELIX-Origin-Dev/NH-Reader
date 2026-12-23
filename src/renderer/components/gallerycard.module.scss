@@ -18,8 +18,7 @@
     border-color: t.$color-accent;
   }
 
-  &:hover .cover,
-  &:hover .coverBlur {
+  &:hover .cover {
     filter: none;
   }
 
@@ -39,7 +38,7 @@
 }
 
 .cover,
-.coverBlur {
+.coverLocked {
   position: absolute;
   inset: 0;
   display: block;
@@ -49,9 +48,10 @@
   transition: filter t.$duration-base t.$ease-standard;
 }
 
-/* SFW blur: previews stay dimmed until hovered deliberately. */
-.coverBlur {
-  filter: blur(12px) saturate(0.8);
+/* Signed-out lock: no hover reveal (deliberately absent from the
+   &:hover filter:none rule above) — sign-in required to view. */
+.coverLocked {
+  filter: blur(16px) saturate(0.55) brightness(0.75);
 }
 
 .topBadges {
@@ -126,6 +126,31 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
   word-break: break-word;
+}
+
+/* Favourite toggle — same flat squared button recipe as app buttons. */
+.favToggle {
+  display: inline-flex;
+  align-items: center;
+  appearance: none;
+  background: var(--color-surface, #0f1320);
+  border: 1px solid var(--bar-edge-dark, rgba(0, 0, 0, 0.55));
+  border-radius: 4px;
+  box-shadow: var(--shadow-inset-bevel);
+  color: var(--text-muted, #8b93a7);
+  cursor: pointer;
+  font: inherit;
+  padding: 0.1rem 0.35rem;
+  line-height: 1;
+
+  &:hover {
+    color: var(--text, #e6e9f2);
+    border-color: var(--accent, #f43f5e);
+  }
+
+  &[aria-pressed='true'] {
+    color: var(--accent, #f43f5e);
+  }
 }
 
 .metaRow {

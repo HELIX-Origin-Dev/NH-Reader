@@ -2,6 +2,7 @@
  * Library page styles — list-first, quiet chrome (the reader's identity):
  * rows over cards, small type, minimal colour outside state.
  */
+@use 'tokens' as t;
 
 .page {
   display: flex;
@@ -16,52 +17,52 @@
   letter-spacing: -0.01em;
 }
 
+/* Segmented top tabs (Discover subnav pattern — the org tab standard). */
 .tabs {
   display: flex;
-  gap: 0.25rem;
-  border-bottom: 1px solid var(--border-subtle, #23283c);
-
-  @media (max-width: 640px) {
-    overflow-x: auto;
-    flex-wrap: nowrap;
-    scrollbar-width: none;
-
-    &::-webkit-scrollbar {
-      display: none;
-    }
-  }
+  align-items: stretch;
+  gap: t.$space-2;
 }
 
 .tab {
-  appearance: none;
-  background: none;
-  border: none;
-  border-bottom: 2px solid transparent;
-  color: var(--text-muted, #8b93a7);
-  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: t.$space-2;
+  flex: 1 1 0;
+  min-width: 0;
+  height: t.$btn-height;
+  padding: t.$space-1 t.$space-2;
+  border-radius: t.$radius-sm;
+  border: 1px solid t.$color-bar-edge-dark;
+  background: t.$gradient-btn;
+  box-shadow: t.$shadow-inset-bevel;
+  color: t.$color-text-muted;
   font: inherit;
-  padding: 0.5rem 0.9rem;
+  font-size: t.$font-size-xs;
+  font-weight: t.$font-weight-semibold;
+  text-align: center;
   white-space: nowrap;
-  flex-shrink: 0;
-
-  @media (max-width: 640px) {
-    min-height: 44px;
-  }
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
 
   &:hover {
-    color: var(--text, #e6e9f2);
+    color: t.$color-text;
   }
 }
 
 .tabActive {
-  border-bottom-color: var(--accent, #38bdf8);
-  color: var(--text, #e6e9f2);
+  background: t.$gradient-btn-pressed;
+  box-shadow: t.$shadow-inset-pressed;
+  border-color: t.$color-accent;
+  color: t.$color-accent-text;
 }
 
 /* Account-favourites grid (GalleryCard covers) */
 .cardGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(10rem, 100%), 1fr));
   gap: 0.75rem;
   list-style: none;
   margin: 0;
@@ -70,6 +71,190 @@
   @media (max-width: 640px) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.65rem;
+  }
+}
+
+/* Bottom-bar pagination (portaled into the shell footer slot, same
+   pattern as Browse): right-aligned in the bar's right slot. */
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: t.$space-4;
+}
+
+.pageIndicator {
+  color: var(--text-muted, #8b93a7);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Collection overview tile: cover = first doujin in the collection.
+   Anatomy mirrors GalleryCard (panel, bevel, accent hover edge). */
+.collectionTile {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  border-radius: t.$radius-lg;
+  border: 1px solid t.$color-border-strong;
+  background: t.$gradient-panel;
+  box-shadow: t.$shadow-inset-bevel;
+  overflow: hidden;
+  color: inherit;
+}
+
+.collectionCoverBtn {
+  appearance: none;
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  display: block;
+  width: 100%;
+}
+
+.collectionCoverWrap {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 250 / 353;
+  overflow: hidden;
+  border-bottom: 1px solid t.$color-border;
+  background: t.$gradient-gloss, t.$color-surface;
+}
+
+.collectionCover,
+.collectionCoverLocked {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.collectionCoverLocked {
+  filter: blur(16px) saturate(0.55) brightness(0.75);
+}
+
+.collectionTile:hover .collectionCover {
+  filter: none;
+}
+
+.collectionCoverFallback {
+  position: absolute;
+  inset: 0;
+  display: block;
+  background: t.$gradient-gloss, t.$color-surface;
+}
+
+.collectionCountBadge {
+  position: absolute;
+  inset: 0.25rem 0.25rem auto auto;
+  padding: 0.04rem 0.26rem;
+  border-radius: t.$radius-sm;
+  font-size: 0.62rem;
+  line-height: 1.2;
+  font-weight: t.$font-weight-semibold;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.62);
+  font-variant-numeric: tabular-nums;
+}
+
+.collectionBody {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: t.$space-1;
+}
+
+.collectionNameBtn {
+  appearance: none;
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  text-align: start;
+  font-size: 0.78rem;
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+
+  &:hover {
+    color: t.$color-accent-text;
+  }
+}
+
+.collectionMeta {
+  color: t.$color-text-muted;
+  font-size: 0.68rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Collection contents tile: ONE panel per item — GalleryCard on top,
+   reorder/remove actions in a footer inside the same card. The tile
+   owns the panel chrome; the card flexes to fill the row height so
+   footers align exactly across a grid row. */
+.collectionItemTile {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  border-radius: t.$radius-lg;
+  border: 1px solid t.$color-border-strong;
+  background: t.$gradient-panel;
+  box-shadow: t.$shadow-inset-bevel;
+  overflow: hidden;
+  color: inherit;
+  transition: border-color t.$duration-fast t.$ease-standard;
+
+  &:hover {
+    border-color: t.$color-accent;
+  }
+
+  /* GalleryCard renders its own bordered card; inside this tile it is
+     the card's top section, so strip its panel chrome (class+element
+     specificity beats its single class) and let the tile own it. */
+  > article {
+    flex: 1;
+    height: auto;
+    min-height: 0;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+
+    &:hover {
+      border-color: transparent;
+    }
+  }
+}
+
+/* Tile footer actions: inset by the spacing tokens on every side so
+   buttons never ride the tile/card edges; wraps instead of clipping
+   at the grid's minimum column width. Pinned to the tile bottom. */
+.tileActions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: t.$space-1;
+  flex: none;
+  flex-wrap: wrap;
+  margin-top: auto;
+  border-top: 1px solid t.$color-border;
+
+  /* Same glyph treatment as the bottom-bar dock icons: soft-filled
+     Lucide instead of thin strokes. */
+  svg {
+    fill: currentColor;
+    fill-opacity: 0.18;
   }
 }
 
@@ -116,7 +301,8 @@
   padding: 0.25rem 0;
 }
 
-.thumb {
+.thumb,
+.thumbLocked {
   width: 2.75rem;
   height: 3.75rem;
   object-fit: cover;
@@ -126,13 +312,9 @@
   transition: filter 0.15s ease;
 }
 
-/* SFW blur — previews dimmed until hovered deliberately. */
-.thumbBlur {
-  filter: blur(8px) saturate(0.8);
-
-  &:hover {
-    filter: none;
-  }
+/* Signed-out lock: no hover reveal — sign-in required to view. */
+.thumbLocked {
+  filter: blur(10px) saturate(0.55) brightness(0.8);
 }
 
 .rowTitle {
@@ -157,48 +339,60 @@
 }
 
 .queueButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: t.$space-2;
   appearance: none;
-  background: var(--gradient-gloss), var(--surface-raised, #141827);
-  border: 1px solid var(--bar-edge-dark, #23283c);
-  border-radius: 0.25rem;
+  background: var(--color-surface, #0f1320);
+  border: 1px solid var(--bar-edge-dark, rgba(0, 0, 0, 0.55));
+  border-radius: 4px;
   box-shadow: var(--shadow-inset-bevel);
   color: var(--text-muted, #8b93a7);
   cursor: pointer;
   font: inherit;
-  font-size: 0.85rem;
-  padding: 0.25rem 0.65rem;
+  font-size: t.$btn-font-size;
+  height: t.$btn-height;
+  padding: 0 t.$btn-padding-x;
 
   &:hover {
-    background: var(--gradient-gloss-strong), var(--surface-raised, #141827);
+    background: var(--gradient-gloss-strong), linear-gradient(180deg, var(--color-surface-hover, #1a2033), var(--color-surface, #0f1320));
     color: var(--text, #e6e9f2);
     border-color: var(--accent, #f43f5e);
   }
 
   &:active {
+    background: linear-gradient(180deg, var(--color-surface, #0f1320) 0%, var(--color-surface-active, #1a2033) 100%);
     box-shadow: var(--shadow-inset-pressed);
   }
 }
 
 .rowAction {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: t.$space-2;
   appearance: none;
-  background: var(--gradient-gloss), var(--surface-raised, #141827);
-  border: 1px solid var(--bar-edge-dark, #23283c);
-  border-radius: 0.25rem;
+  background: var(--color-surface, #0f1320);
+  border: 1px solid var(--bar-edge-dark, rgba(0, 0, 0, 0.55));
+  border-radius: 4px;
   box-shadow: var(--shadow-inset-bevel);
   color: var(--text-muted, #8b93a7);
   cursor: pointer;
   font: inherit;
-  font-size: 0.85rem;
-  padding: 0.25rem 0.65rem;
+  font-size: t.$btn-font-size;
+  height: t.$btn-height;
+  padding: 0 t.$btn-padding-x;
   flex: none;
 
   &:hover {
-    background: var(--gradient-gloss-strong), var(--surface-raised, #141827);
+    background: var(--gradient-gloss-strong), linear-gradient(180deg, var(--color-surface-hover, #1a2033), var(--color-surface, #0f1320));
     color: var(--text, #e6e9f2);
     border-color: var(--accent, #f43f5e);
   }
 
   &:active {
+    background: linear-gradient(180deg, var(--color-surface, #0f1320) 0%, var(--color-surface-active, #1a2033) 100%);
     box-shadow: var(--shadow-inset-pressed);
   }
 
@@ -206,6 +400,11 @@
     opacity: 0.5;
     cursor: default;
   }
+}
+
+/* Fixed-width row actions pushed to the right edge where alignment helps. */
+.rowActionEnd {
+  margin-left: auto;
 }
 
 .input {
@@ -224,4 +423,197 @@
   border: 1px dashed var(--border-subtle, #23283c);
   border-radius: 0.75rem;
   color: var(--text-muted, #8b93a7);
+}
+
+/* Downloads management page (LZ anatomy): header + subtitle, statistics
+   cards, filter tabs (reuse .tabs), bulk actions, job cards. */
+.dlHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.dlSubtitle {
+  margin: 0.25rem 0 0;
+  color: var(--text-muted, #8b93a7);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.dlHeaderActions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.dlStats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(8.5rem, 100%), 1fr));
+  gap: 0.65rem;
+}
+
+.dlStat {
+  padding: 0.7rem 0.9rem;
+  background: var(--gradient-panel, #141827);
+  border: 1px solid var(--border-subtle, #23283c);
+  border-radius: 0.65rem;
+  box-shadow: var(--shadow-inset-bevel);
+}
+
+.dlStatLabel {
+  display: block;
+  color: var(--text-muted, #8b93a7);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.dlStatValue {
+  display: block;
+  margin-top: 0.15rem;
+  font-size: 1.25rem;
+  font-weight: 650;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.dlBulkBar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.dlCard {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.6rem 0.75rem;
+  background: var(--gradient-panel, #141827);
+  border: 1px solid var(--border-subtle, #23283c);
+  border-radius: 0.65rem;
+  box-shadow: var(--shadow-inset-bevel);
+}
+
+.dlCardTop {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.dlStatsRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  color: var(--text-muted, #8b93a7);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.dlDetails {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr));
+  gap: 0.35rem 1rem;
+  border-top: 1px solid var(--border-subtle, #23283c);
+  padding-top: 0.5rem;
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+
+.dlDetailLabel {
+  color: var(--text-muted, #8b93a7);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.dlProgressBarFailed {
+  background: linear-gradient(180deg, var(--danger, #f87171), color-mix(in srgb, var(--danger, #f87171) 70%, black));
+}
+
+.dlThumbFallback {
+  width: 2.75rem;
+  height: 3.75rem;
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: 0.25rem;
+  border: 1px solid var(--border-subtle, #23283c);
+  background: var(--surface, #0f1320);
+  color: var(--text-muted, #8b93a7);
+}
+
+.dlMain {
+  appearance: none;
+  background: none;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  flex: 1;
+  min-width: 0;
+  text-align: start;
+  font: inherit;
+  padding: 0;
+}
+
+.dlTitle {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dlMeta {
+  color: var(--text-muted, #8b93a7);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dlProgressTrack {
+  display: block;
+  height: 6px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle, #23283c);
+  background: var(--color-surface, #0f1320);
+  box-shadow: var(--shadow-inset-pressed);
+  overflow: hidden;
+}
+
+.dlProgressBar {
+  display: block;
+  height: 100%;
+  background: linear-gradient(180deg, var(--color-accent-hover, #fb7185), var(--color-accent, #f43f5e));
+}
+
+.dlBadge {
+  flex: none;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  padding: 0.15rem 0.5rem;
+  border-radius: 4px;
+  border: 1px solid var(--bar-edge-dark, rgba(0, 0, 0, 0.55));
+  background: var(--color-surface, #0f1320);
+  box-shadow: var(--shadow-inset-bevel);
+  color: var(--text-muted, #8b93a7);
+  white-space: nowrap;
+}
+
+.dlBadgeFailed {
+  color: var(--danger, #f87171);
+  border-color: var(--danger, #f87171);
 }

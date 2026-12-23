@@ -3,6 +3,7 @@
 
 // ── Frame ──────────────────────────────────────────────────────────────────
 .shell {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -10,29 +11,20 @@
 }
 
 // ── Top bar ────────────────────────────────────────────────────────────────
-// Brand + back + global search + status pills + window controls. The bar
-// itself is the window-drag region; every interactive cluster opts out.
+// Plain app header (brand + back + status pills). No custom titlebar:
+// the OS window frame (native decorations) owns the title and window
+// controls, so this bar is not a drag region.
 .topbar {
   display: flex;
   align-items: center;
   gap: t.$space-3;
   height: calc(t.$titlebar-height + var(--safe-top, 0px));
-  // Right padding is 0: the window-controls group sits flush with the
-  // window edge there (Windows/Linux convention). The pill cluster keeps
-  // its own right padding.
-  padding: var(--safe-top, 0px) 0 0 t.$space-3;
+  padding: var(--safe-top, 0px) t.$space-3 0 t.$space-3;
   background: t.$gradient-bar-top;
   box-shadow: inset 0 1px 0 t.$color-bar-edge-light, inset 0 -2px 0 t.$color-bar-edge-dark;
   border-bottom: 1px solid t.$color-border-strong;
   flex-shrink: 0;
-  -webkit-app-region: drag;
   user-select: none;
-}
-
-// macOS: the OS traffic lights overlay the top-left corner
-// (titleBarStyle: hiddenInset) — inset the bar content clear of them.
-.topbarMac {
-  padding-left: 5rem;
 }
 
 .topLeft {
@@ -40,7 +32,6 @@
   align-items: center;
   gap: t.$space-2;
   flex-shrink: 0;
-  -webkit-app-region: no-drag;
 }
 
 .brand {
@@ -115,18 +106,14 @@
   }
 }
 
-.pillWarn {
-  border-color: t.$color-warning;
-  color: t.$color-warning;
-}
-
 // Compact custom-chrome buttons — deliberately NOT the Windows caption size
 // (46px wide, full title-bar height), which reads as oversized slabs here.
+// Height matches the caption keys (28px) so all title-bar keys align.
 .chromeButton {
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 24px;
+  width: t.$btn-height;
+  height: t.$btn-height;
   border-radius: t.$radius-sm;
   border: 1px solid t.$color-bar-edge-dark;
   background: t.$gradient-btn;
@@ -172,6 +159,38 @@
 }
 
 // ── Bottom bar (org standard, ELECTRON-STANDARDS.md §6) ────────────────────
+// Shared footer container: optional pagination slot stacked directly
+// above the dock so both bars join flush as one unit. The slot carries
+// the dock's bar gradient; empty slots collapse away.
+/* Single-row bottom bar: back slot (left) · dock nav (centered) ·
+   pagination slot (right). Side slots are equal flex shares even when
+   empty, so the centered nav never drifts off-center. */
+.footerBar {
+  display: flex;
+  align-items: stretch;
+  flex: none;
+  background: t.$gradient-bar-bottom;
+  box-shadow: inset 0 2px 0 t.$color-bar-edge-dark, inset 0 1px 0 t.$color-bar-edge-light;
+  border-top: 1px solid t.$color-border-strong;
+}
+
+.dockBack {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  padding-left: t.$space-3;
+  min-width: 0;
+}
+
+.paginationSlot {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: t.$space-3;
+  min-width: 0;
+}
+
 // Full-width bar in flow at the shell bottom: icon-only buttons centered
 // (44×36px, 20px icons, names in tooltips/aria-labels), count badges on
 // destinations. 53px total height — identical across all apps.
@@ -181,9 +200,6 @@
   justify-content: center;
   gap: t.$space-2;
   padding: t.$space-2 t.$space-2 calc(t.$space-2 + var(--safe-bottom, 0px));
-  background: t.$gradient-bar-bottom;
-  box-shadow: inset 0 2px 0 t.$color-bar-edge-dark, inset 0 1px 0 t.$color-bar-edge-light;
-  border-top: 1px solid t.$color-border-strong;
   flex: none;
 }
 
@@ -257,6 +273,7 @@
 
 // ── Mobile 5-tab dock & Browse switcher ────────────────────────────────────
 .mobileDock {
+  flex: 1;
   justify-content: space-around;
   gap: t.$space-1;
   padding: t.$space-1 t.$space-2 calc(t.$space-1 + var(--safe-bottom, 0px));
@@ -307,9 +324,13 @@
 }
 
 .mobileSubnavBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: t.$space-2;
   flex: 1 1 0;
   min-width: 0;
-  min-height: 36px;
+  height: t.$btn-height;
   padding: t.$space-1 t.$space-2;
   border-radius: t.$radius-sm;
   border: 1px solid t.$color-bar-edge-dark;
@@ -342,6 +363,12 @@
   @media (max-width: 640px) {
     padding: t.$space-4;
   }
+}
+
+// Windowed reader: page image has the whole content area (no letterbox
+// padding); fullscreen reader uses the full-bleed shell branch anyway.
+.contentReader {
+  padding: 0;
 }
 
 .hero {
@@ -416,27 +443,44 @@
 }
 
 .select {
+  appearance: none;
   min-width: 12rem;
-  padding: t.$space-2 t.$space-3;
+  padding: t.$space-2 1.6rem t.$space-2 t.$space-3;
   background-color: t.$color-surface;
-  border: 1px solid t.$color-border-strong;
-  border-radius: t.$radius-md;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238b93a7' stroke-width='1.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.45rem center;
+  background-size: 0.7rem;
+  border: 1px solid var(--bar-edge-dark, rgba(0, 0, 0, 0.55));
+  border-radius: t.$radius-sm;
+  box-shadow: t.$shadow-inset-pressed, inset 0 1px 0 var(--bar-edge-light, rgba(248, 250, 252, 0.08));
   color: t.$color-text;
   font-size: t.$font-size-sm;
+  cursor: pointer;
 
   &:hover {
     border-color: t.$color-accent;
   }
+
+  option {
+    background-color: t.$color-surface;
+    color: t.$color-text;
+  }
 }
 
 .secondaryButton {
-  padding: t.$space-2 t.$space-5;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: t.$space-2;
+  height: t.$btn-height;
+  padding: 0 t.$btn-padding-x;
   background: t.$gradient-btn;
   border: 1px solid t.$color-bar-edge-dark;
   border-radius: t.$radius-sm;
   box-shadow: t.$shadow-inset-bevel;
   color: t.$color-text-muted;
-  font-size: t.$font-size-sm;
+  font-size: t.$btn-font-size;
   font-weight: t.$font-weight-medium;
   transition: background t.$duration-fast t.$ease-standard, border-color t.$duration-fast t.$ease-standard, color t.$duration-fast t.$ease-standard;
 

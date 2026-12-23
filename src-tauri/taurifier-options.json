@@ -1,0 +1,9 @@
+{
+  "targetUrl": "https://nhentai.net",
+  "name": "NH Reader",
+  "width": 1280,
+  "height": 800,
+  "tray": "true",
+  "zoom": 1.0,
+  "disableDevTools": true
+}

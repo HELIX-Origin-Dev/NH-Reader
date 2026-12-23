@@ -2,11 +2,11 @@ import { parseDeepLink } from '@shared/deepLink';
 import { navigate } from './useRoute';
 
 /**
- * Shared deep-link navigation (OS `nhreader://` links and pasted
- * nhentai.net URLs in the Browse search field): gallery → gallery
+ * Shared pasted-URL navigation (nhentai.net URLs pasted into the
+ * Browse search field): gallery → gallery
  * page, search → browse search, tag slug → tag view (numeric slugs
- * are ids already; others resolve through cached autocomplete with
- * a search fallback).
+ * are ids already; others resolve through the local tag catalogue, or
+ * carry the slug into the tag view to resolve via the web tag page).
  */
 export function navigateForDeepLink(url: string): void {
   const target = parseDeepLink(url);
@@ -25,18 +25,24 @@ export function navigateForDeepLink(url: string): void {
     return;
   }
   const desktop = window.desktop;
-  if (!desktop) return;
+  const bySlug = () =>
+    navigate({ name: 'browse', view: { kind: 'tag', tagId: 0, slug: target.slug, sort: 'date', page: 1 } });
+  if (!desktop) {
+    bySlug();
+    return;
+  }
+  // Local catalogue first (no network): a harvested tag resolves by id.
+  // Otherwise the tag view carries the slug and resolves it by loading the
+  // web tag page itself — still no content API call.
   void desktop.api
     .autocompleteTags(target.slug, 'tag', 10)
     .then((tags) => {
-      const hit = tags.find((tag) => tag.slug === target.slug) ?? tags[0];
+      const hit = tags.find((tag) => tag.slug === target.slug);
       if (hit) {
         navigate({ name: 'browse', view: { kind: 'tag', tagId: hit.id, sort: 'date', page: 1 } });
       } else {
-        navigate({ name: 'browse', view: { kind: 'search', query: target.slug, sort: 'date', page: 1 } });
+        bySlug();
       }
     })
-    .catch(() =>
-      navigate({ name: 'browse', view: { kind: 'search', query: target.slug, sort: 'date', page: 1 } })
-    );
+    .catch(() => bySlug());
 }

@@ -47,6 +47,7 @@
   background-color: t.$color-surface;
   border: 1px solid t.$color-border-strong;
   border-radius: t.$radius-md;
+  box-shadow: t.$shadow-inset-pressed;
   color: t.$color-text;
   font: inherit;
   text-align: center;
@@ -60,18 +61,29 @@
 }
 
 .button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: t.$space-2;
   width: 100%;
-  padding: t.$space-2 t.$space-5;
-  background-color: t.$color-accent;
-  border: 1px solid transparent;
-  border-radius: t.$radius-md;
-  color: t.$color-text;
-  font-size: t.$font-size-sm;
+  height: t.$btn-height;
+  padding: 0 t.$btn-padding-x;
+  background: t.$gradient-btn-primary;
+  border: 1px solid t.$color-accent-deep;
+  border-radius: t.$radius-sm;
+  box-shadow: t.$shadow-inset-bevel;
+  color: t.$color-on-accent;
+  font-size: t.$btn-font-size;
   font-weight: t.$font-weight-semibold;
   cursor: pointer;
 
   &:hover:not(:disabled) {
-    background-color: t.$color-accent-hover;
+    background: t.$gradient-btn-primary-hover;
+  }
+
+  &:active:not(:disabled) {
+    background: t.$gradient-btn-primary;
+    box-shadow: t.$shadow-inset-pressed;
   }
 
   &:disabled {

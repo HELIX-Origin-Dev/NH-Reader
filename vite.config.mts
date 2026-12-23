@@ -8,11 +8,13 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const RENDERER_ROOT = path.resolve(__dirname, 'src/renderer');
 
 export default defineConfig({
-  // The renderer is its own sub-project; Vite is rooted there so index.html,
-  // main.tsx and public/ all sit together and only renderer code is bundled.
+  // The renderer is its own sub-project (ported verbatim from the backup
+  // Electron app); Vite is rooted there so index.html, main.tsx and
+  // public/ sit together and only renderer code is bundled.
   root: RENDERER_ROOT,
 
-  // Relative base so the built index.html loads over file:// in the packaged app.
+  // Relative base so the built index.html loads over the Tauri asset
+  // protocol in the packaged app.
   base: './',
 
   plugins: [react()],
@@ -27,16 +29,17 @@ export default defineConfig({
   css: {
     preprocessorOptions: {
       scss: {
-        // Token/mixin partials are importable as `_tokens` / `_mixins` from
-        // any stylesheet without a relative path.
+        // Token/mixin partials are importable as `_tokens` from any
+        // stylesheet without a relative path.
         loadPaths: [path.resolve(RENDERER_ROOT, 'styles')],
         api: 'modern-compiler',
       },
     },
   },
 
+  clearScreen: false,
   server: {
-    port: 5174,
+    port: 1420,
     strictPort: true,
   },
 

@@ -5,31 +5,45 @@
  */
 @use 'tokens' as t;
 
+// Shared settings metrics — one place to change (panels/rows/controls
+// must not hand-duplicate these per element; cross-file values belong
+// in styles/_tokens.scss, settings-local metrics live here).
+$panel-radius: 0.75rem;
+$panel-pad-x: 1rem;
+$panel-body-pad: 0.9rem 1rem 1.1rem;
+$panel-gap: 0.65rem;
+$row-gap: 0.6rem;
+$control-pad-y: 0.35rem;
+$control-pad-x: 0.65rem;
+$control-radius: 4px;
+
 .page {
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
+  gap: t.$space-5;
 }
 
 .pageTitle {
   margin: 0;
+  width: 100%;
   font-size: 1.5rem;
   font-weight: 650;
   letter-spacing: -0.01em;
 }
 
 .panel {
+  display: flex;
+  flex-direction: column;
   background: var(--gradient-panel, #141827);
   border: 1px solid var(--color-border-strong, #23283c);
-  border-radius: 0.75rem;
+  border-radius: $panel-radius;
   box-shadow: var(--shadow-inset-bevel);
   overflow: hidden;
-  break-inside: avoid;
 }
 
 .panelHeading {
   margin: 0;
-  padding: 0.65rem 1rem;
+  padding: 0.65rem $panel-pad-x;
   background: var(--surface-raised, #141827);
   font-size: 0.95rem;
   font-weight: 600;
@@ -38,16 +52,74 @@
 .panelBody {
   display: flex;
   flex-direction: column;
-  gap: 0.65rem;
-  padding: 0.9rem 1rem 1.1rem;
+  /* Rows distribute to fill the stretched card height (space-between):
+   * paired cards share one height with no dead clump at the bottom. */
+  flex: 1;
+  justify-content: space-between;
+  gap: $panel-gap;
+  padding: $panel-body-pad;
 }
 
 /**
- * Settings card layout — panels flow into as many columns as the width
- * allows instead of a stack of screen-width cards. CSS multi-column
- * (masonry) packing is deliberate: cards fill the vertical space in
- * their column, so there are no empty row/column gaps under shorter
- * cards the way a rigid grid would leave.
+ * Settings sections — aligned card grid: full-width cards (Account
+ * first, Filters, About) mixed with height-matched half-width pairs
+ * (Reader+Downloads, Privacy+Accessibility) sharing column tracks so
+ * every card edge lines up. Below 900px everything collapses to one
+ * column.
+ */
+/* Settings layout (redesigned 2026-12-23): full-width cards mixed
+   with height-matched half-width pairs on a 2-column grid. Rows
+   stretch so card edges align on all sides; panel bodies distribute
+   their rows to fill (space-between) — absolutely no empty space. */
+.sections {
+  display: flex;
+  flex-direction: column;
+  gap: t.$space-5;
+  width: 100%;
+}
+
+/* Masonry columns for half-width cards: the page deals cards
+   shortest-column-first by content height, so columns balance with
+   no dangling empty space. */
+.masonry {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: t.$space-5;
+  /* Columns stretch to the tallest; each column's last card flexes
+     to fill so both column bottoms land flush — no gap at the
+     bottom of the masonry, ever. */
+  align-items: stretch;
+  width: 100%;
+}
+
+.masonryCol {
+  display: flex;
+  flex-direction: column;
+  gap: t.$space-5;
+  min-width: 0;
+}
+
+.masonryCol > *:last-child {
+  flex: 1;
+}
+
+.sections > * {
+  min-width: 0;
+}
+
+.spanFull {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 900px) {
+  .masonry {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/**
+ * Legacy card-grid kept for the filters child window's embedded page
+ * (`.pageEmbedded` below scopes it to one column there).
  */
 .cardGrid {
   column-width: 24rem;
@@ -62,73 +134,32 @@
   column-span: all;
 }
 
-/* Stacked label-over-control rows: readable inside narrower cards. */
+/* Label/control rows: label column left, control beside it — the
+   professional settings rhythm. Empty-label rows (checkbox groups) span
+   full width. Stacks back to one column on narrow windows. */
 .row {
   display: grid;
+  grid-template-columns: minmax(10rem, 15rem) 1fr;
+  gap: 0.5rem 1rem;
+  align-items: center;
+}
+
+.rowFull {
   grid-template-columns: 1fr;
-  gap: 0.35rem;
-  align-items: start;
 }
 
-/* Child window (modal overlay) — blacklist management lives here so
-   the settings page itself stays uncluttered. */
-.windowOverlay {
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 1rem;
-  background: rgba(0, 0, 0, 0.55);
+@media (max-width: 640px) {
+  .row {
+    grid-template-columns: 1fr;
+    align-items: start;
+  }
 }
 
-.windowPanel {
-  display: flex;
-  flex-direction: column;
-  width: min(56rem, 100%);
-  max-height: calc(100vh - 2rem);
-  overflow: hidden;
-  background: var(--surface-raised, #141827);
-  border: 1px solid var(--border, #2e3550);
-  border-radius: 0.75rem;
-  box-shadow: 0 1.5rem 3rem rgba(0, 0, 0, 0.45);
-}
-
-.windowHeader {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 0.65rem 1rem;
-  border-bottom: 1px solid var(--border-subtle, #23283c);
-}
-
-.windowTitle {
-  margin: 0;
-  font-size: 1rem;
-  font-weight: 600;
-}
-
-.windowBody {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  overflow-y: auto;
-  padding: 1rem;
-}
-
-/* Filters window needs more width than the blacklist window: its
-   rules panel + tag browser stack vertically at a readable measure. */
-.windowPanelWide {
-  width: min(64rem, 100%);
-}
 
 /**
- * FiltersPage embedded in its child window (no route/page chrome):
- * single-column stack with two-column label/control rows at window
- * width, tighter gaps, and no nested scroll region for the tag grid
- * (the window body scrolls as one).
+ * FiltersPage embedded in its Settings sub-page (no route/page chrome):
+ * single-column stack with two-column label/control rows, tighter
+ * gaps, and no nested scroll region for the tag grid.
  */
 .pageEmbedded {
   gap: 0.75rem;
@@ -154,6 +185,63 @@
   overflow-y: visible;
 }
 
+/* Tag chip + explicit +/− selector row (Filters/Blacklist pages). */
+.tagRow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
+/* Top tabs (Discover subnav pattern): full-width segmented bar, one
+   tab per type/category — bleeds to the panel edges like the shell bar. */
+.topTabs {
+  display: flex;
+  align-items: stretch;
+  gap: t.$space-2;
+  margin: -0.9rem -1rem 0.75rem;
+  padding: t.$space-2 t.$space-3;
+  background: t.$color-surface;
+  border-bottom: 1px solid t.$color-border-strong;
+}
+
+.topTabBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: t.$space-2;
+  flex: 1 1 0;
+  min-width: 0;
+  height: t.$btn-height;
+  padding: t.$space-1 t.$space-2;
+  border-radius: t.$radius-sm;
+  border: 1px solid t.$color-bar-edge-dark;
+  background: t.$gradient-btn;
+  box-shadow: t.$shadow-inset-bevel;
+  color: t.$color-text-muted;
+  font-size: t.$font-size-xs;
+  font-weight: t.$font-weight-semibold;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+/* Page-level section tabs (same segmented look, no edge bleed). */
+.pageTabs {
+  display: flex;
+  align-items: stretch;
+  gap: t.$space-2;
+}
+
+.topTabBtnActive {
+  background: t.$gradient-btn-pressed;
+  box-shadow: t.$shadow-inset-pressed;
+  border-color: t.$color-accent;
+  color: t.$color-accent-text;
+}
+
 .rowLabel {
   color: var(--text-muted, #8b93a7);
   font-size: 0.9rem;
@@ -162,13 +250,44 @@
 .rowControl {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: $row-gap;
   flex-wrap: wrap;
   min-width: 0;
+
+  /* Controls span the control column instead of hugging the label. */
+  .select,
+  .input {
+    width: 100%;
+    min-width: 0;
+  }
+}
+
+/* Fixed-width action buttons right-align in settings cards (visibility
+   at the panel edge, not clustered under the label). */
+.btnEnd {
+  margin-left: auto;
+}
+
+.btnGroupEnd {
+  display: inline-flex;
+  align-items: center;
+  gap: $row-gap;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+
+/* Download-folder path box: shares the row with the Browse button. */
+.rowControl .pathInput {
+  width: auto;
+  flex: 1 1 auto;
 }
 
 .plain {
   color: var(--text, #e6e9f2);
+  /* Shrinkable flex item: long values (download paths) ellipsize
+     instead of blowing out the row past the panel edge. */
+  min-width: 0;
+  flex: 1 1 auto;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -178,6 +297,21 @@
   margin: 0.25rem 0 0;
   color: var(--text-muted, #8b93a7);
   font-size: 0.85rem;
+}
+
+/* Hint text sharing a row with its actions (no wasted vertical line). */
+.hintInline {
+  color: var(--text-muted, #8b93a7);
+  font-size: 0.85rem;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.inlineRow {
+  display: flex;
+  align-items: center;
+  gap: $row-gap;
+  flex-wrap: wrap;
 }
 
 .subheading {
@@ -190,22 +324,34 @@
 .input {
   background: var(--surface, #0f1320);
   border: 1px solid var(--border-subtle, #23283c);
-  border-radius: 0.25rem;
+  border-radius: $control-radius;
   box-shadow: var(--shadow-inset-pressed);
   color: var(--text, #e6e9f2);
   font: inherit;
-  padding: 0.35rem 0.65rem;
+  padding: $control-pad-y $control-pad-x;
   min-width: 12rem;
 }
 
+/* Modern-XP sunken selector frame (see browse.select). */
 .select {
-  background: var(--surface, #0f1320);
-  border: 1px solid var(--border-subtle, #23283c);
-  border-radius: 0.25rem;
-  box-shadow: var(--shadow-inset-pressed);
-  color: var(--text, #e6e9f2);
+  appearance: none;
+  background-color: var(--color-surface, #0f1320);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238b93a7' stroke-width='1.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.45rem center;
+  background-size: 0.7rem;
+  border: 1px solid var(--bar-edge-dark, rgba(0, 0, 0, 0.55));
+  border-radius: $control-radius;
+  box-shadow: var(--shadow-inset-pressed), inset 0 1px 0 var(--bar-edge-light, rgba(248, 250, 252, 0.08));
+  color: var(--color-text, #e6e9f2);
   font: inherit;
-  padding: 0.35rem 0.5rem;
+  padding: $control-pad-y 1.6rem $control-pad-y 0.5rem;
+  cursor: pointer;
+
+  option {
+    background: var(--color-surface, #0f1320);
+    color: var(--color-text, #e6e9f2);
+  }
 }
 
 .checkLabel {
@@ -224,24 +370,37 @@
 }
 
 .secondaryButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: t.$space-2;
   appearance: none;
-  background: none;
-  border: 1px solid var(--border-subtle, #23283c);
-  border-radius: 0.375rem;
+  background: var(--color-surface, #0f1320);
+  border: 1px solid var(--bar-edge-dark, rgba(0, 0, 0, 0.55));
+  border-radius: 4px;
+  box-shadow: var(--shadow-inset-bevel);
   color: var(--text-muted, #8b93a7);
   cursor: pointer;
   font: inherit;
-  font-size: 0.85rem;
-  padding: 0.3rem 0.75rem;
+  font-size: t.$btn-font-size;
+  height: t.$btn-height;
+  padding: 0 t.$btn-padding-x;
 
-  &:hover {
+  &:hover:not(:disabled) {
+    background: var(--gradient-gloss-strong), linear-gradient(180deg, var(--color-surface-hover, #1a2033), var(--color-surface, #0f1320));
     color: var(--text, #e6e9f2);
-    border-color: var(--border, #2e3550);
+    border-color: var(--accent, #f43f5e);
+  }
+
+  &:active:not(:disabled) {
+    background: linear-gradient(180deg, var(--color-surface, #0f1320) 0%, var(--color-surface-active, #1a2033) 100%);
+    box-shadow: var(--shadow-inset-pressed);
   }
 
   &:disabled {
-    opacity: 0.5;
-    cursor: default;
+    opacity: 0.45;
+    filter: grayscale(1);
+    cursor: not-allowed;
   }
 }
 
@@ -250,6 +409,71 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.4rem;
+}
+
+/* Blacklist ghost-search field (same pattern as Browse tag search):
+   frame on the wrapper, transparent input over a mirrored text layer
+   showing the completion suffix. Font must match the input exactly. */
+.ghostField {
+  position: relative;
+  display: flex;
+  background: var(--surface, #0f1320);
+  border: 1px solid var(--border-subtle, #23283c);
+  border-radius: 4px;
+  box-shadow: var(--shadow-inset-pressed);
+  width: 100%;
+
+  &:focus-within {
+    outline: 2px solid var(--accent, #f43f5e);
+    outline-offset: 2px;
+  }
+}
+
+.ghostText {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  padding: 0.45rem 0.85rem;
+  font: inherit;
+  white-space: pre;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.ghostTyped {
+  color: transparent;
+}
+
+.ghostSuffix {
+  appearance: none;
+  background: color-mix(in srgb, var(--accent, #f43f5e) 22%, transparent);
+  border: none;
+  border-radius: 4px;
+  padding: 0 2px;
+  margin-left: -2px;
+  color: var(--text-muted, #8b93a7);
+  font: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+  white-space: pre;
+}
+
+.blacklistSearchInput {
+  position: relative;
+  background: transparent;
+  border: none;
+  color: var(--text, #e6e9f2);
+  font: inherit;
+  padding: 0.45rem 0.85rem;
+  min-width: 0;
+  flex: 1;
+  width: 100%;
+
+  &:focus {
+    outline: none;
+  }
 }
 
 /* Filter profiles */
@@ -300,7 +524,9 @@
   margin-left: 0.5rem;
   padding: 0.05rem 0.45rem;
   border: 1px solid var(--accent, #38bdf8);
-  border-radius: 999px;
+  border-radius: 4px;
+  background: var(--color-surface, #0f1320);
+  box-shadow: var(--shadow-inset-bevel);
   color: var(--accent-text, #7dd3fc);
   font-size: 0.68rem;
   font-weight: 600;
@@ -315,6 +541,8 @@
   align-items: center;
   gap: 0.5rem;
   flex-wrap: wrap;
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .pinOk {
@@ -403,23 +631,6 @@
   .cardGrid {
     column-width: auto;
     columns: 1;
-  }
-
-  .windowOverlay {
-    padding: var(--safe-top, 0px) 0 var(--safe-bottom, 0px);
-  }
-
-  .windowPanel,
-  .windowPanelWide {
-    width: 100%;
-    height: 100%;
-    max-height: 100%;
-    border-radius: 0;
-    border: none;
-  }
-
-  .pageEmbedded .row {
-    grid-template-columns: 1fr;
   }
 
   .input {

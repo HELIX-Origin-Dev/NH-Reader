@@ -15,7 +15,6 @@
  * Isomorphic: no `electron`, no `node:*`, no DOM.
  */
 import type {
-  AdShieldStats,
   AppInfo,
   AppSettings,
   AuthState,
@@ -24,7 +23,6 @@ import type {
   DownloadProgress,
   LibraryState,
   NhCdnConfig,
-  NhComment,
   NhFeedPageRequest,
   NhFeedPageResponse,
   NhGalleryDetail,
@@ -58,12 +56,12 @@ export const IpcChannel = {
     feedPage: 'api:feedPage',
     gallery: 'api:gallery',
     related: 'api:related',
-    comments: 'api:comments',
     random: 'api:random',
     tagsAutocomplete: 'api:tags:autocomplete',
     tagsByType: 'api:tags:byType',
     tagsByIds: 'api:tags:byIds',
     cacheStats: 'api:cacheStats',
+    cacheRefresh: 'api:cacheRefresh',
   },
 
   auth: {
@@ -75,7 +73,6 @@ export const IpcChannel = {
     favoriteToggle: 'auth:favorite:toggle',
     blacklistSync: 'auth:blacklist:sync',
     blacklistUpdate: 'auth:blacklist:update',
-    cloudflareVerifyWindow: 'cf:verifyWindow',
   },
 
   settings: {
@@ -94,6 +91,8 @@ export const IpcChannel = {
   library: {
     get: 'library:get',
     toggleLocalFav: 'library:toggleLocalFav',
+    recordFavRemoval: 'library:recordFavRemoval',
+    clearPendingFavRemovals: 'library:clearPendingFavRemovals',
     recordHistory: 'library:recordHistory',
     clearHistory: 'library:clearHistory',
     createCollection: 'library:createCollection',
@@ -116,35 +115,26 @@ export const IpcChannel = {
     openOffline: 'download:openOffline',
     active: 'download:active',
   },
-
-  adshield: {
-    stats: 'adshield:stats',
-    toggle: 'adshield:toggle',
-  },
 } as const;
 
 /** Channels the main process pushes to the renderer without being asked. */
 export const IpcEvent = {
   downloadProgress: 'evt:download:progress',
   authChanged: 'evt:auth:changed',
-  cloudflareRequired: 'evt:cloudflare:required',
-  adshieldUpdated: 'evt:adshield:updated',
   bossKey: 'evt:bossKey',
   settingsChanged: 'evt:settings:changed',
   libraryChanged: 'evt:library:changed',
-  deepLink: 'evt:deep-link',
+  syncNowRequested: 'evt:app:syncNow',
 } as const;
 
 /** Maps each event channel to the payload it broadcasts. */
 export interface IpcEventMap {
   [IpcEvent.downloadProgress]: DownloadProgress;
   [IpcEvent.authChanged]: AuthState;
-  [IpcEvent.cloudflareRequired]: void;
-  [IpcEvent.adshieldUpdated]: AdShieldStats;
   [IpcEvent.bossKey]: void;
   [IpcEvent.settingsChanged]: AppSettings;
   [IpcEvent.libraryChanged]: LibraryState;
-  [IpcEvent.deepLink]: string;
+  [IpcEvent.syncNowRequested]: void;
 }
 
 export type EventChannel = keyof IpcEventMap;
@@ -177,12 +167,12 @@ export interface DesktopBridge {
     getFeedPage: (req: NhFeedPageRequest) => Promise<NhFeedPageResponse>;
     getGallery: (id: number) => Promise<NhGalleryDetail>;
     getRelated: (id: number) => Promise<NhGallerySummary[]>;
-    getComments: (id: number, page?: number) => Promise<NhComment[]>;
     getRandom: () => Promise<NhGalleryDetail>;
     autocompleteTags: (query: string, type?: NhTagType | null, limit?: number) => Promise<NhTag[]>;
     getTagsByType: (tagType: NhTagType, sort?: 'popular' | 'name', page?: number) => Promise<NhTag[]>;
     getTagsByIds: (ids: number[]) => Promise<NhTag[]>;
     getCacheStats: () => Promise<CacheStats>;
+    refreshCache: () => Promise<void>;
   };
 
   auth: {
@@ -194,7 +184,6 @@ export interface DesktopBridge {
     toggleFavorite: (galleryId: number, favorite: boolean) => Promise<boolean>;
     syncBlacklist: () => Promise<NhTag[]>;
     updateAccountBlacklist: (added: number[], removed: number[]) => Promise<number[]>;
-    openCloudflareVerify: () => Promise<{ verified: boolean }>;
   };
 
   settings: {
@@ -218,6 +207,8 @@ export interface DesktopBridge {
       thumbnailUrl: string;
       numPages: number;
     }) => Promise<LibraryState>;
+    recordFavouriteRemoval: (galleryId: number) => Promise<LibraryState>;
+    clearPendingFavouriteRemovals: (ids: number[]) => Promise<LibraryState>;
     recordHistory: (item: {
       galleryId: number;
       title: string;
@@ -247,12 +238,9 @@ export interface DesktopBridge {
     openFolder: (galleryId: number) => Promise<void>;
     listOfflinePages: (galleryId: number) => Promise<string[]>;
     openOfflineGallery: (galleryId: number) => Promise<NhGalleryDetail | null>;
+    /** Blob URL for a downloaded gallery's on-disk cover file ('' when missing). */
+    coverUrl: (coverPath: string) => Promise<string>;
     getActive: () => Promise<DownloadProgress[]>;
-  };
-
-  adshield: {
-    getStats: () => Promise<AdShieldStats>;
-    toggle: (enabled: boolean) => Promise<AdShieldStats>;
   };
 
   /**
@@ -262,12 +250,10 @@ export interface DesktopBridge {
   on: {
     downloadProgress: (cb: (progress: DownloadProgress) => void) => () => void;
     authChanged: (cb: (state: AuthState) => void) => () => void;
-    cloudflareRequired: (cb: () => void) => () => void;
-    adshieldUpdated: (cb: (stats: AdShieldStats) => void) => () => void;
     bossKey: (cb: () => void) => () => void;
+    syncNowRequested: (cb: () => void) => () => void;
     settingsChanged: (cb: (settings: AppSettings) => void) => () => void;
     libraryChanged: (cb: (library: LibraryState) => void) => () => void;
-    deepLink: (cb: (url: string) => void) => () => void;
   };
 }
 

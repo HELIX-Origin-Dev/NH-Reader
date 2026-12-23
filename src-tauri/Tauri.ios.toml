@@ -1,0 +1,6 @@
+# NH Reader — iOS platform config (merged over tauri.conf.json).
+# The .ipa package is produced by `tauri ios build` (Xcode export),
+# not bundle.targets — this file carries the icon set only.
+# bundleVersion derives from tauri.conf.json > version by default.
+[bundle]
+icon = ["icons/ios/AppIcon-512@2x.png"]

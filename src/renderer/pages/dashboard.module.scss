@@ -30,13 +30,18 @@
 // three-stop body gradient, deep border, strong inset top
 // highlight; hover lightens, pressed darkens + sinks (no translate).
 .primaryButton {
-  padding: t.$space-2 t.$space-4;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: t.$space-2;
+  height: t.$btn-height;
+  padding: 0 t.$btn-padding-x;
   background: t.$gradient-btn-primary;
   border: 1px solid t.$color-accent-deep;
   border-radius: t.$radius-sm;
   box-shadow: t.$shadow-inset-bevel;
   color: t.$color-on-accent;
-  font-size: t.$font-size-sm;
+  font-size: t.$btn-font-size;
   font-weight: t.$font-weight-semibold;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
   cursor: pointer;
@@ -55,7 +60,7 @@
 
 .stats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr));
   gap: t.$space-3;
 
   @media (max-width: 640px) {
@@ -114,20 +119,20 @@
   }
 }
 
-/* Purpose-sized panels on a 6-column grid: Continue and Recent
-   Favourites get the wide spans their content needs (resume rows /
-   cover grid); Downloads and Collections are compact lists. Rows are
-   content-height, so empty states stay compact — no dead space. */
-.split {
+/* Dashboard widget grid: 12 columns, multi-width purpose-built cards
+   whose outer edges align to the container; tops aligned, heights
+   natural (capped lists/tiles per widget — no stretched filler). */
+.dashGrid {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(12, 1fr);
   gap: t.$space-4;
-  /* Stretch: row-mates share the tallest height, so slots keep their
-     designed size whether populated or showing the empty state. */
-  align-items: stretch;
+  /* Natural heights, tops aligned: sparse cards (e.g. one collection)
+     stay compact instead of stretching with dead space. Outer edges
+     align to the container; row-mates do not force equal heights. */
+  align-items: start;
 }
 
-.panel {
+.widget {
   display: flex;
   flex-direction: column;
   padding: t.$space-4;
@@ -135,81 +140,58 @@
   border: 1px solid t.$color-border-strong;
   border-radius: t.$radius-lg;
   box-shadow: t.$shadow-inset-bevel;
+  min-width: 0;
 }
 
-/* Fixed slot sizes (minimums): widgets don't shrink when unused —
-   populated content can grow beyond them, empty ones hold size. */
-.panelContinue {
-  grid-column: span 4;
-  min-height: 12.5rem;
+.widgetWide {
+  grid-column: span 7;
 }
 
-.panelDownloads {
-  grid-column: span 2;
-  min-height: 12.5rem;
+.widgetNarrow {
+  grid-column: span 5;
 }
 
-.panelFavourites {
-  grid-column: span 4;
-  min-height: 24rem;
-}
+.widgetHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: t.$space-3;
+  margin-bottom: t.$space-3;
 
-.panelCollections {
-  grid-column: span 2;
-  min-height: 24rem;
-}
-
-@media (max-width: 1100px) {
-  .panelContinue,
-  .panelDownloads,
-  .panelFavourites,
-  .panelCollections {
-    grid-column: span 3;
+  h2 {
+    display: inline-flex;
+    align-items: center;
+    gap: t.$space-2;
+    margin: 0;
+    font-size: t.$font-size-md;
+    font-weight: t.$font-weight-semibold;
+    white-space: nowrap;
   }
 }
 
-@media (max-width: 720px) {
-  .panelContinue,
-  .panelDownloads,
-  .panelFavourites,
-  .panelCollections {
+@media (max-width: 1100px) {
+  .widgetWide,
+  .widgetNarrow {
     grid-column: span 6;
   }
 }
 
-@media (max-width: 640px) {
-  .header {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .split {
-    grid-template-columns: 1fr;
-  }
-
-  .panelContinue,
-  .panelDownloads,
-  .panelFavourites,
-  .panelCollections {
-    grid-column: auto;
-    min-height: 0;
-  }
-
-  .continueGrid {
-    grid-template-columns: 1fr;
-  }
-
-  .favGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: t.$space-2;
+@media (max-aspect-ratio: 4/3) {
+  .widgetWide,
+  .widgetNarrow {
+    grid-column: span 6;
   }
 }
 
-/* Continue rows in two columns at wide span, one at narrow. */
-.continueGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
-  gap: t.$space-1;
+@media (max-width: 720px) {
+  .dashGrid {
+    grid-auto-rows: auto;
+  }
+
+  .widgetWide,
+  .widgetNarrow {
+    grid-column: span 12;
+  }
 }
 
 .headerActions {
@@ -220,19 +202,31 @@
 }
 
 .secondaryButton {
-  padding: t.$space-2 t.$space-4;
-  background: none;
-  border: 1px solid t.$color-border;
-  border-radius: t.$radius-md;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: t.$space-2;
+  height: t.$btn-height;
+  padding: 0 t.$btn-padding-x;
+  background: t.$gradient-btn;
+  border: 1px solid t.$color-bar-edge-dark;
+  border-radius: t.$radius-sm;
+  box-shadow: t.$shadow-inset-bevel;
   color: t.$color-text-muted;
-  font-size: t.$font-size-sm;
+  font-size: t.$btn-font-size;
   font-weight: t.$font-weight-medium;
   cursor: pointer;
   white-space: nowrap;
 
   &:hover:not(:disabled) {
+    background: t.$gradient-btn-hover;
+    border-color: t.$color-accent;
     color: t.$color-text;
-    border-color: t.$color-border-strong;
+  }
+
+  &:active:not(:disabled) {
+    background: t.$gradient-btn-pressed;
+    box-shadow: t.$shadow-inset-pressed;
   }
 
   &:disabled {
@@ -250,6 +244,9 @@
 
   h2 {
     margin: 0;
+    display: flex;
+    align-items: center;
+    gap: t.$space-2;
     font-size: t.$font-size-md;
     font-weight: t.$font-weight-semibold;
   }
@@ -300,43 +297,7 @@
   color: t.$color-accent-text;
 }
 
-/* Recent Favourites cover grid inside its wide panel. */
-.favGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
-  gap: t.$space-3;
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.rows {
-  display: flex;
-  flex-direction: column;
-  gap: t.$space-1;
-}
-
-.row {
-  display: flex;
-  align-items: center;
-  gap: t.$space-3;
-  width: 100%;
-  padding: t.$space-2;
-  background: none;
-  border: 1px solid transparent;
-  border-radius: t.$radius-md;
-  color: inherit;
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
-
-  &:hover {
-    background-color: t.$color-surface-hover;
-  }
-}
-
-.thumb,
-.thumbBlur {
+.thumb {
   width: 3rem;
   height: 4rem;
   object-fit: cover;
@@ -347,12 +308,9 @@
   flex: none;
 }
 
-.thumbBlur {
-  filter: blur(8px) saturate(0.8);
-
-  .row:hover & {
-    filter: none;
-  }
+/* Signed-out lock: no hover reveal — sign-in required to view. */
+.thumbLocked {
+  filter: blur(10px) saturate(0.55) brightness(0.8);
 }
 
 .thumbFallback {
@@ -369,7 +327,7 @@
   flex: none;
 }
 
-.rowMeta {
+.meta {
   display: flex;
   flex-direction: column;
   gap: 0.1rem;
@@ -389,6 +347,171 @@
   }
 }
 
+.rowChevron {
+  flex: none;
+  color: t.$color-text-subtle;
+}
+
+.resumeList,
+.miniList,
+.collList {
+  display: flex;
+  flex-direction: column;
+  gap: t.$space-1;
+}
+
+.resumeRow,
+.miniRow,
+.collRow {
+  display: flex;
+  align-items: center;
+  gap: t.$space-3;
+  width: 100%;
+  // Row height fits the 4rem thumb plus global-padding insets —
+  // a fixed button height here squeezed thumbs into the next row.
+  min-height: calc(4rem + t.$space-2 * 2);
+  padding: t.$space-2 t.$space-3;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: t.$radius-md;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  &:hover {
+    background-color: t.$color-surface-hover;
+  }
+}
+
+.collRow {
+  min-height: calc(5rem + t.$space-2 * 2);
+
+  img,
+  .thumbFallback {
+    width: 3.75rem;
+    height: 5rem;
+  }
+}
+
+.favGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(7.5rem, 100%), 1fr));
+  gap: t.$space-3;
+}
+
+.favTile,
+.stripTile {
+  display: flex;
+  flex-direction: column;
+  gap: t.$space-1;
+  padding: 0;
+  background: none;
+  border: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+
+  img {
+    width: 100%;
+    aspect-ratio: 3 / 4;
+    object-fit: cover;
+    border-radius: t.$radius-md;
+    border: 1px solid t.$color-border;
+  }
+
+  strong {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    font-size: t.$font-size-sm;
+    line-height: t.$line-height-tight;
+  }
+
+  span {
+    color: t.$color-text-muted;
+    font-size: t.$font-size-xs;
+  }
+}
+
+/* Continue Reading carousel (Mihon/ShinKu pattern): wide resume
+   cards in a horizontal snap rail under the hero/stats. */
+.resumeRail {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(19rem, 24rem);
+  gap: t.$space-3;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  padding-bottom: t.$space-1;
+}
+
+.resumeCard {
+  display: flex;
+  align-items: center;
+  gap: t.$space-3;
+  padding: t.$space-3;
+  background: t.$color-surface;
+  border: 1px solid t.$color-border;
+  border-radius: t.$radius-md;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  scroll-snap-align: start;
+
+  img {
+    width: 4rem;
+    height: 5.5rem;
+    object-fit: cover;
+    border-radius: t.$radius-sm;
+    border: 1px solid t.$color-border-strong;
+    flex: none;
+  }
+
+  &:hover {
+    background-color: t.$color-surface-hover;
+  }
+}
+
+/* Content column + stacked sidebar (downloads over collections).
+   The stack stretches to the content column's height; both sidebar
+   widgets flex equally so their combined outer edges align flush
+   with the favourites card — no dangling gap or excess space. */
+.dashCols {
+  display: grid;
+  grid-template-columns: 7fr 5fr;
+  gap: t.$space-4;
+  align-items: stretch;
+}
+
+.sideStack {
+  display: flex;
+  flex-direction: column;
+  gap: t.$space-4;
+  min-width: 0;
+  height: 100%;
+
+  .widget {
+    flex: 1;
+  }
+}
+
+@media (max-width: 1100px) {
+  .dashCols {
+    grid-template-columns: 1fr;
+  }
+}
+
+.stripGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(9rem, 100%), 1fr));
+  gap: t.$space-3;
+}
+
 .progressTrack {
   display: block;
   height: 4px;
@@ -403,4 +526,220 @@
   display: block;
   height: 100%;
   background: t.$gradient-gloss, t.$color-accent;
+}
+
+/* Popular spotlight: one wide auto-cycling featured card (LZ dashboard
+   pattern), replacing the static popular strip. Cover fills the slot;
+   title/meta ride a bottom scrim; dots jump slides. */
+.popularHero {
+  position: relative;
+  height: 16rem;
+
+  /* Short landscape viewports (flipped phones): hero shrinks so the
+     stats/latest rows stay reachable without a long scroll. */
+  @media (max-height: 500px) {
+    height: 10rem;
+  }
+  border-radius: t.$radius-lg;
+  border: 1px solid t.$color-border-strong;
+  background: t.$gradient-panel;
+  box-shadow: t.$shadow-inset-bevel;
+  overflow: hidden;
+
+  @media (max-width: 640px) {
+    height: 12rem;
+  }
+}
+
+.popularHeroCard {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.popularHeroCover,
+.popularHeroCoverLocked {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Signed-out lock: no hover reveal — sign-in required to view. */
+.popularHeroCoverLocked {
+  filter: blur(14px) saturate(0.55) brightness(0.8);
+}
+
+.popularHeroOverlay {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: t.$space-1;
+  padding: t.$space-4;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.78));
+  color: #fff;
+}
+
+.popularHeroTitle {
+  font-size: t.$font-size-xl;
+  font-weight: t.$font-weight-semibold;
+  line-height: t.$line-height-tight;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.popularHeroMeta {
+  display: flex;
+  align-items: center;
+  gap: t.$space-3;
+  font-size: t.$font-size-xs;
+
+  span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+  }
+}
+
+.popularHeroDots {
+  position: absolute;
+  top: t.$space-3;
+  right: t.$space-3;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: t.$space-1;
+  max-width: 70%;
+}
+
+/* Overlay chips on cover art must contrast against ANY art, light or
+   dark: solid dark scrim + white text (same pattern as GalleryCard's
+   language/page badges), never a translucent tint over the image. */
+.popularHeroBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  align-self: flex-start;
+  padding: 0.15rem t.$space-2;
+  border-radius: t.$radius-full;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(0, 0, 0, 0.62);
+  color: #fff;
+  font-size: t.$font-size-xs;
+  font-weight: t.$font-weight-semibold;
+}
+
+/* Latest rail under the stats row: dynamic columns at every size —
+   auto-fill by actual content width (JS useGridColumns mirrors this
+   so the sliced item count always matches the rendered columns). */
+.latestRow {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(10rem, 100%), 1fr));
+  /* Gap matches Browse grids (0.65rem) so the JS column formula and
+     CSS auto-fill always agree on the count, boundary widths included. */
+  gap: 0.65rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+
+  @media (max-width: 640px) {
+    gap: t.$space-2;
+  }
+}
+
+.popularHeroDot {
+  width: 0.55rem;
+  height: 0.55rem;
+  padding: 0;
+  border-radius: t.$radius-full;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  background: rgba(0, 0, 0, 0.5);
+  cursor: pointer;
+}
+
+.popularHeroDotActive {
+  background: t.$color-accent;
+  border-color: t.$color-on-accent;
+}
+
+/* Prev/next rails are mobile/tall-only (single-slot auto-cycling rail);
+   desktop jumps via dots. Hidden at desktop widths. */
+.popularHeroNav {
+  display: none;
+}
+
+@media (max-width: 640px), (max-aspect-ratio: 4/5) {
+  .popularHeroNav {
+    display: grid;
+    place-items: center;
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 2;
+    width: 2.25rem;
+    height: 2.25rem;
+    padding: 0;
+    border-radius: 4px;
+    border: 1px solid t.$color-bar-edge-dark;
+    background: t.$gradient-btn;
+    box-shadow: t.$shadow-inset-bevel;
+    color: t.$color-text;
+    cursor: pointer;
+
+    &:active {
+      background: t.$gradient-btn-pressed;
+      box-shadow: t.$shadow-inset-pressed;
+    }
+  }
+
+  .popularHeroPrev {
+    left: t.$space-2;
+  }
+
+  .popularHeroNext {
+    right: t.$space-2;
+  }
+
+  /* Touch-sized dot targets (visual dot stays small via ::after). */
+  .popularHeroDot {
+    width: 2rem;
+    height: 2rem;
+    background: transparent;
+    border: none;
+    position: relative;
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      margin: auto;
+      width: 0.55rem;
+      height: 0.55rem;
+      border-radius: t.$radius-full;
+      border: 1px solid rgba(255, 255, 255, 0.65);
+      background: rgba(0, 0, 0, 0.35);
+    }
+  }
+
+  .popularHeroDotActive {
+    background: transparent;
+    border: none;
+
+    &::after {
+      background: t.$color-accent;
+      border-color: t.$color-on-accent;
+    }
+  }
 }

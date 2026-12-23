@@ -1,15 +1,29 @@
 {
+  "$schema": "https://health.helix-origin.club/hub.schema.json",
   "exclude": false,
-  "display_name": "My Project",
+  "display_name": "NH Reader",
+  "abbreviation": "NHR",
   "category": "Apps",
-  "fallback_description": "What this project does.",
+  "fallback_description": "Cross-platform nhentai reader with library, collections, offline downloads, and account sync.",
   "featured": false,
-  "docs_title": "My Project Docs",
-  "docs_url": "https://example.com/",
-  "icon": ".github/branding/logo/png/my-project-256x256-dark.png",
-  "icon_light": ".github/branding/logo/png/my-project-256x256-light.png",
+  "docs_title": "NH Reader Docs",
+  "docs_url": "https://nh-reader.helix-origin.club/",
+  "icon": ".github/branding/logo/png/nh-reader-256x256.png",
   "preview_image": ".github/branding/social/github-social-preview-1280x640-dark.png",
   "preview_image_light": ".github/branding/social/github-social-preview-1280x640-light.png",
-  "platforms": ["Windows", "macOS", "Linux"],
-  "topics": ["helix-origin"]
+  "platforms": [
+    "Windows",
+    "macOS",
+    "Linux",
+    "Android",
+    "iOS"
+  ],
+  "topics": [
+    "helix-origin",
+    "tauri",
+    "react",
+    "typescript",
+    "rust",
+    "manga-reader"
+  ]
 }

@@ -4,7 +4,7 @@
 # and at runtime by assets/js/site-config.js (no defaults elsewhere).
 
 title: "NH Reader Documentation"
-description: "User and developer documentation for NH Reader — desktop doujin reader, hard-filtering catalog browser, account sync, and offline CBZ library for nhentai.net."
+description: "Comprehensive user and developer documentation for NH Reader — cross-platform nhentai reader with library, collections, offline downloads, and account sync."
 logo: /assets/img/logo.svg
 color_scheme: dark
 
@@ -42,7 +42,7 @@ discussions:
   repo_id: R_kgDOWCsWNg
   category: General
   category_id: DIC_kwDOWCsWNs4DMY99
-  # Optional overrides (defaults exist in assets/js/config.js):
+  # Optional overrides:
   # threads: [{key: announcements, category: Announcements, listAll: true, limit: 20}]
   # topics: [{name: Help & Support, keywords: [help, question]}]
   # seeded_threads: [{category: General, title: Instructions}]

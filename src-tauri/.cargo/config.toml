@@ -1,0 +1,6 @@
+# App binaries land in src-tauri/target/build/{release,debug}
+# (Cargo layout under this target-dir) for standalone `tauri build`
+# runs; Taurifier-builder builds set CARGO_TARGET_DIR to the same
+# directory explicitly.
+[build]
+target-dir = "target/build"

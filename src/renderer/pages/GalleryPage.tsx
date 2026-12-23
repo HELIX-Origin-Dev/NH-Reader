@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { filterGalleries } from '@shared/filterEngine';
 import type {
   AppSettings,
@@ -7,25 +8,25 @@ import type {
   DownloadProgress,
   DownloadStatus,
   LibraryState,
-  NhComment,
   NhGalleryDetail,
   NhGallerySummary,
   NhTag,
   NhTagType,
   ReadingHistoryItem,
 } from '@shared/types';
-import { Heart } from 'lucide-react';
+import { Check, Clock, Heart, Plus } from 'lucide-react';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n';
 import { navigate } from '../app/useRoute';
+import { useGridColumns } from '../app/useGridColumns';
 import { TagChip } from './TagChip';
 import { GalleryCard } from '../components/GalleryCard';
 import { MirrorImage } from '../components/MirrorImage';
 import styles from './gallery.module.scss';
 
 /**
- * Gallery detail — cover, metadata, tag chips, comments and the download
- * action.
+ * Gallery detail — cover, metadata, tag chips and the download action.
+ * (No comments section: this is a reader, and comments have no reader value.)
  *
  * Tag chips follow the org-standard cycle (filter → block → off) and are
  * grouped by tag type like the site. The download action tracks the live
@@ -67,7 +68,6 @@ const STATUS_KEYS: Record<DownloadStatus, MessageKey> = {
   cancelled: 'library.downloads.status.cancelled',
 };
 
-const COMMENTS_PAGE_SIZE = 25;
 const PREVIEW_PAGE_LIMIT = 24;
 
 export function GalleryPage({ galleryId, settings }: GalleryPageProps) {
@@ -77,11 +77,6 @@ export function GalleryPage({ galleryId, settings }: GalleryPageProps) {
   const [error, setError] = useState(false);
   const [progress, setProgress] = useState<DownloadProgress | null>(null);
   const [downloaded, setDownloaded] = useState(false);
-  const [comments, setComments] = useState<NhComment[]>([]);
-  const [commentsPage, setCommentsPage] = useState(1);
-  const [commentsRequested, setCommentsRequested] = useState(false);
-  const [commentsError, setCommentsError] = useState(false);
-  const [commentsLoading, setCommentsLoading] = useState(false);
   const [retryNonce, setRetryNonce] = useState(0);
   const [blacklistIds, setBlacklistIds] = useState<number[]>([]);
   const [localFavourite, setLocalFavourite] = useState(false);
@@ -90,8 +85,18 @@ export function GalleryPage({ galleryId, settings }: GalleryPageProps) {
   const [collections, setCollections] = useState<CustomCollection[]>([]);
   const [historyItem, setHistoryItem] = useState<ReadingHistoryItem | null>(null);
   const [related, setRelated] = useState<NhGallerySummary[]>([]);
+  // Related-grid pagination: same dynamic device cap as Browse/Library
+  // (cols × 4 rows via the shared hook), bottom-bar right slot.
+  const { pageSize: relatedPageSize } = useGridColumns();
+  const [relatedPage, setRelatedPage] = useState(1);
+  const [paginationSlot, setPaginationSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    setPaginationSlot(document.getElementById('pagination-slot'));
+  }, []);
   const [previewExpanded, setPreviewExpanded] = useState(false);
   const [newCollectionName, setNewCollectionName] = useState('');
+  const [addMenuOpen, setAddMenuOpen] = useState(false);
+  const addMenuRef = useRef<HTMLDivElement | null>(null);
 
   // ── Account state (blacklist ids for chips + favourite toggle) ───────
   useEffect(() => {
@@ -122,10 +127,7 @@ export function GalleryPage({ galleryId, settings }: GalleryPageProps) {
 
     setPreviewExpanded(false);
     setRelated([]);
-    setComments([]);
-    setCommentsPage(1);
-    setCommentsRequested(false);
-    setCommentsError(false);
+    setRelatedPage(1);
     void desktop.api
       .getGallery(galleryId)
       .then((detail) => {
@@ -154,33 +156,6 @@ export function GalleryPage({ galleryId, settings }: GalleryPageProps) {
       cancelled = true;
     };
   }, [galleryId, retryNonce]);
-
-  // ── Comments (loaded on demand to avoid unnecessary API calls) ─────────
-  useEffect(() => {
-    const desktop = window.desktop;
-    if (!desktop || !commentsRequested) return;
-    let cancelled = false;
-    setCommentsLoading(true);
-    setCommentsError(false);
-
-    void desktop.api
-      .getComments(galleryId, commentsPage)
-      .then((page) => {
-        if (cancelled) return;
-        setComments((prev) => (commentsPage === 1 ? page : [...prev, ...page]));
-        setCommentsLoading(false);
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setCommentsError(true);
-          setCommentsLoading(false);
-        }
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [galleryId, commentsPage, commentsRequested]);
 
   // ── Library + download state for this gallery ─────────────────────────
   const applyLibrary = useCallback(
@@ -236,9 +211,48 @@ export function GalleryPage({ galleryId, settings }: GalleryPageProps) {
     void window.desktop?.library.toggleLocalFavorite(item).then(applyLibrary);
   }, [libraryItem, applyLibrary]);
 
-  const toggleAccountFavourite = useCallback(() => {
-    void window.desktop?.auth.toggleFavorite(galleryId, !accountFavourite).then(setAccountFavourite);
-  }, [galleryId, accountFavourite]);
+  // ONE favourite state (app-wide no local/account separation): a
+  // gallery is favourited when it is in the local library OR on the
+  // account. Toggling off an account-only favourite records a removal
+  // tombstone (sync pushes it later) instead of adding it locally.
+  const favourite = localFavourite || accountFavourite;
+  const toggleFavourite = useCallback(() => {
+    const item = libraryItem();
+    if (!item) return;
+    const desktop = window.desktop;
+    if (!desktop) return;
+    if (favourite && !localFavourite) {
+      setAccountFavourite(false);
+      void desktop.library.recordFavouriteRemoval(galleryId).then(applyLibrary);
+      return;
+    }
+    toggleLocalFavourite();
+  }, [favourite, localFavourite, galleryId, libraryItem, applyLibrary, toggleLocalFavourite]);
+
+  // Read Later is a find-or-create builtin collection (local-only; the
+  // explicit two-way Sync in Settings → Account is the ONLY path by
+  // which local changes reach the account — no immediate API writes).
+  const readLaterName = t('gallery.readLater');
+  const readLaterCollection = collections.find((c) => c.name === readLaterName);
+  const readLaterMember = readLaterCollection?.galleryIds.includes(galleryId) ?? false;
+
+  useEffect(() => {
+    if (!addMenuOpen) return;
+    const onPointerDown = (event: MouseEvent) => {
+      if (addMenuRef.current && !addMenuRef.current.contains(event.target as Node)) {
+        setAddMenuOpen(false);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setAddMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [addMenuOpen]);
 
   const toggleCollectionItem = useCallback(
     (collectionId: string) => {
@@ -248,6 +262,21 @@ export function GalleryPage({ galleryId, settings }: GalleryPageProps) {
     },
     [libraryItem, applyLibrary]
   );
+
+  const toggleReadLater = useCallback(async () => {
+    const item = libraryItem();
+    if (!item) return;
+    if (readLaterCollection) {
+      toggleCollectionItem(readLaterCollection.id);
+      return;
+    }
+    const desktop = window.desktop;
+    if (!desktop) return;
+    const library = await desktop.library.createCollection(readLaterName);
+    applyLibrary(library);
+    const created = library.collections.find((c) => c.name === readLaterName);
+    if (created) toggleCollectionItem(created.id);
+  }, [libraryItem, readLaterCollection, readLaterName, applyLibrary, toggleCollectionItem]);
 
   const createCollectionAndAdd = useCallback(async () => {
     const desktop = window.desktop;
@@ -272,6 +301,23 @@ export function GalleryPage({ galleryId, settings }: GalleryPageProps) {
     () =>
       settings ? filterGalleries(related, settings.filters, blacklistIds).visible : related,
     [related, settings, blacklistIds]
+  );
+
+  const relatedTotalPages = Math.max(1, Math.ceil(filteredRelated.length / relatedPageSize));
+  const clampedRelatedPage = Math.min(relatedPage, relatedTotalPages);
+  const pagedRelated = filteredRelated.slice(
+    (clampedRelatedPage - 1) * relatedPageSize,
+    clampedRelatedPage * relatedPageSize
+  );
+
+  const gotoRelatedPage = useCallback(
+    (page: number) => {
+      setRelatedPage(Math.max(1, page));
+      document
+        .getElementById('gallery-related-section')
+        ?.scrollIntoView({ block: 'start' });
+    },
+    []
   );
 
   const tagGroups = groupTags(gallery?.tags ?? []);
@@ -299,7 +345,7 @@ export function GalleryPage({ galleryId, settings }: GalleryPageProps) {
         <>
           <div className={styles.header}>
             <MirrorImage
-              className={settings?.sfwBlur ? styles.coverBlur : styles.cover}
+              className={authenticated ? styles.cover : styles.coverLocked}
               src={gallery.coverUrl}
               relPath={gallery.cover.path}
               galleryId={gallery.id}
@@ -327,6 +373,8 @@ export function GalleryPage({ galleryId, settings }: GalleryPageProps) {
                   type="button"
                   className={styles.primaryAction}
                   data-testid="gallery-read"
+                  disabled={!authenticated}
+                  title={authenticated ? undefined : t('gallery.signInRequired')}
                   onClick={() =>
                     navigate({
                       name: 'reader',
@@ -341,27 +389,90 @@ export function GalleryPage({ galleryId, settings }: GalleryPageProps) {
                     : t('gallery.read')}
                 </button>
 
-                <button
-                  type="button"
-                  className={`${styles.action} ${localFavourite ? styles.favActive : ''}`}
-                  data-testid="gallery-local-favourite"
-                  aria-pressed={localFavourite}
-                  onClick={toggleLocalFavourite}
-                >
-                  <Heart size={14} aria-hidden="true" fill={localFavourite ? 'currentColor' : 'none'} /> {t('gallery.localFavourite')}
-                </button>
-
-                {authenticated ? (
+                {/* Unified + dropdown: local favourite, Read Later,
+                    collections, inline create. Local-only — account sync
+                    is explicit from Settings → Account (never per-click). */}
+                <div className={styles.addMenu} ref={addMenuRef}>
                   <button
                     type="button"
-                    className={`${styles.action} ${accountFavourite ? styles.favActive : ''}`}
-                    data-testid="gallery-account-favourite"
-                    aria-pressed={accountFavourite}
-                    onClick={toggleAccountFavourite}
+                    className={styles.action}
+                    data-testid="gallery-add"
+                    aria-haspopup="menu"
+                    aria-expanded={addMenuOpen}
+                    onClick={() => setAddMenuOpen((open) => !open)}
                   >
-                    <Heart size={14} aria-hidden="true" fill={accountFavourite ? 'currentColor' : 'none'} /> {t('gallery.accountFavourite')}
+                    <Plus size={14} aria-hidden="true" /> {t('gallery.addTo')}
                   </button>
-                ) : null}
+                  {addMenuOpen ? (
+                    <div className={styles.addMenuPanel} role="menu" aria-label={t('gallery.addTo')}>
+                      <button
+                        type="button"
+                        role="menuitemcheckbox"
+                        aria-checked={favourite}
+                        className={styles.addMenuItem}
+                        data-testid="gallery-favourite"
+                        onClick={toggleFavourite}
+                      >
+                        <Heart size={14} aria-hidden="true" fill={favourite ? 'currentColor' : 'none'} />
+                        {t('library.tab.favourites')}
+                        {favourite ? <Check size={14} aria-hidden="true" className={styles.addMenuCheck} /> : null}
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitemcheckbox"
+                        aria-checked={readLaterMember}
+                        className={styles.addMenuItem}
+                        data-testid="gallery-read-later"
+                        onClick={() => void toggleReadLater()}
+                      >
+                        <Clock size={14} aria-hidden="true" />
+                        {t('gallery.readLater')}
+                        {readLaterMember ? <Check size={14} aria-hidden="true" className={styles.addMenuCheck} /> : null}
+                      </button>
+                      {collections
+                        .filter((collection) => collection.name !== readLaterName)
+                        .map((collection) => {
+                          const member = collection.galleryIds.includes(galleryId);
+                          return (
+                            <button
+                              key={collection.id}
+                              type="button"
+                              role="menuitemcheckbox"
+                              aria-checked={member}
+                              className={styles.addMenuItem}
+                              data-testid={`gallery-collection-${collection.id}`}
+                              onClick={() => toggleCollectionItem(collection.id)}
+                            >
+                              {collection.name}
+                              {member ? <Check size={14} aria-hidden="true" className={styles.addMenuCheck} /> : null}
+                            </button>
+                          );
+                        })}
+                      <div className={styles.addMenuDivider} />
+                      <div className={styles.collectionCreate}>
+                        <input
+                          className={styles.collectionInput}
+                          data-testid="gallery-collection-name"
+                          value={newCollectionName}
+                          placeholder={t('gallery.collectionNamePlaceholder')}
+                          onChange={(event) => setNewCollectionName(event.target.value)}
+                          onKeyDown={(event) => {
+                            if (event.key === 'Enter') void createCollectionAndAdd();
+                          }}
+                        />
+                        <button
+                          type="button"
+                          className={styles.action}
+                          data-testid="gallery-collection-create"
+                          disabled={!newCollectionName.trim()}
+                          onClick={() => void createCollectionAndAdd()}
+                        >
+                          {t('gallery.createCollection')}
+                        </button>
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
 
                 {downloaded ? (
                   <>
@@ -369,6 +480,8 @@ export function GalleryPage({ galleryId, settings }: GalleryPageProps) {
                     <button
                       type="button"
                       className={styles.action}
+                      disabled={!authenticated}
+                      title={authenticated ? undefined : t('gallery.signInRequired')}
                       onClick={() =>
                         navigate({ name: 'reader', galleryId, page: 1, offline: true })
                       }
@@ -429,49 +542,6 @@ export function GalleryPage({ galleryId, settings }: GalleryPageProps) {
             </div>
           </div>
 
-          {/* Collections picker + inline create */}
-          <section className={styles.collections}>
-            <h2 className={styles.sectionTitle}>{t('gallery.collections')}</h2>
-            <div className={styles.collectionRow}>
-              {collections.map((collection) => {
-                const member = collection.galleryIds.includes(galleryId);
-                return (
-                  <button
-                    key={collection.id}
-                    type="button"
-                    className={`${styles.action} ${member ? styles.favActive : ''}`}
-                    data-testid={`gallery-collection-${collection.id}`}
-                    aria-pressed={member}
-                    onClick={() => toggleCollectionItem(collection.id)}
-                  >
-                    {collection.name}
-                  </button>
-                );
-              })}
-            </div>
-            <div className={styles.collectionCreate}>
-              <input
-                className={styles.collectionInput}
-                data-testid="gallery-collection-name"
-                value={newCollectionName}
-                placeholder={t('gallery.collectionNamePlaceholder')}
-                onChange={(event) => setNewCollectionName(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') void createCollectionAndAdd();
-                }}
-              />
-              <button
-                type="button"
-                className={styles.action}
-                data-testid="gallery-collection-create"
-                disabled={!newCollectionName.trim()}
-                onClick={() => void createCollectionAndAdd()}
-              >
-                {t('gallery.createCollection')}
-              </button>
-            </div>
-          </section>
-
           {/* Tag groups — each chip cycles filter → block → off. */}
           <section className={styles.tags}>
             <h2 className={styles.sectionTitle}>{t('gallery.tags')}</h2>
@@ -517,6 +587,8 @@ export function GalleryPage({ galleryId, settings }: GalleryPageProps) {
                       type="button"
                       className={styles.previewItem}
                       data-testid={`gallery-page-preview-${page.number}`}
+                      disabled={!authenticated}
+                      title={authenticated ? undefined : t('gallery.signInRequired')}
                       aria-label={t('gallery.pageNumber', { page: page.number })}
                       onClick={() =>
                         navigate({ name: 'reader', galleryId, page: page.number, offline: downloaded })
@@ -549,14 +621,14 @@ export function GalleryPage({ galleryId, settings }: GalleryPageProps) {
 
           {/* Related galleries (filtered through active hard-filter/blacklist) */}
           {filteredRelated.length > 0 ? (
-            <section className={styles.related}>
+            <section className={styles.related} id="gallery-related-section">
               <h2 className={styles.sectionTitle}>{t('gallery.related')}</h2>
               <ul className={styles.relatedGrid} data-testid="gallery-related">
-                {filteredRelated.map((item) => (
+                {pagedRelated.map((item) => (
                   <li key={item.id}>
                     <GalleryCard
                       gallery={item}
-                      blur={settings?.sfwBlur ?? false}
+                      locked={!authenticated}
                       onOpen={(relatedId) => navigate({ name: 'gallery', galleryId: relatedId })}
                     />
                   </li>
@@ -565,54 +637,37 @@ export function GalleryPage({ galleryId, settings }: GalleryPageProps) {
             </section>
           ) : null}
 
-          {/* Comments (loaded on demand) */}
-          <section className={styles.comments}>
-            <h2 className={styles.sectionTitle}>{t('gallery.comments')}</h2>
-            {!commentsRequested ? (
-              <button
-                type="button"
-                className={styles.action}
-                onClick={() => setCommentsRequested(true)}
-              >
-                {t('gallery.comments')}
-              </button>
-            ) : (
-              <>
-                {commentsError ? <p className={styles.notice}>{t('gallery.commentsError')}</p> : null}
-                {commentsLoading && comments.length === 0 ? (
-                  <p className={styles.notice}>{t('browse.loading')}</p>
-                ) : null}
-                {comments.length === 0 && !commentsLoading && !commentsError ? (
-                  <p className={styles.notice}>{t('gallery.commentsEmpty')}</p>
-                ) : null}
-
-                <ul className={styles.commentList}>
-                  {comments.map((comment) => (
-                    <li key={comment.id} className={styles.comment}>
-                      <div className={styles.commentHead}>
-                        <span className={styles.commentAuthor}>{comment.poster.username}</span>
-                        <span className={styles.commentDate}>
-                          {new Date(comment.post_date * 1000).toLocaleDateString(locale)}
-                        </span>
-                      </div>
-                      <p className={styles.commentBody}>{comment.body}</p>
-                    </li>
-                  ))}
-                </ul>
-
-                {comments.length >= COMMENTS_PAGE_SIZE ? (
+          {paginationSlot && relatedTotalPages > 1
+            ? createPortal(
+                <nav className={`${styles.pagination} pad`} aria-label={t('gallery.related')}>
                   <button
                     type="button"
                     className={styles.action}
-                    disabled={commentsLoading}
-                    onClick={() => setCommentsPage((p) => p + 1)}
+                    data-testid="gallery-related-prev"
+                    disabled={clampedRelatedPage <= 1}
+                    onClick={() => gotoRelatedPage(clampedRelatedPage - 1)}
                   >
-                    {t('gallery.more')}
+                    {t('browse.prev')}
                   </button>
-                ) : null}
-              </>
-            )}
-          </section>
+                  <span className={styles.pageIndicator}>
+                    {clampedRelatedPage < relatedTotalPages
+                      ? t('gallery.pageNumber', { page: clampedRelatedPage })
+                      : `${clampedRelatedPage} / ${relatedTotalPages}`}
+                  </span>
+                  <button
+                    type="button"
+                    className={styles.action}
+                    data-testid="gallery-related-next"
+                    disabled={clampedRelatedPage >= relatedTotalPages}
+                    onClick={() => gotoRelatedPage(clampedRelatedPage + 1)}
+                  >
+                    {t('browse.next')}
+                  </button>
+                </nav>,
+                paginationSlot
+              )
+            : null}
+
         </>
       ) : null}
     </section>

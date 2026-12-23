@@ -1,0 +1,28 @@
+// Per-page back button — standard icon-button size/type (button tokens).
+@use 'tokens' as t;
+
+.backButton {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: t.$btn-height;
+  height: t.$btn-height;
+  border-radius: t.$radius-sm;
+  border: 1px solid t.$color-bar-edge-dark;
+  background: t.$gradient-btn;
+  box-shadow: t.$shadow-inset-bevel;
+  color: t.$color-text-muted;
+  line-height: 1;
+  cursor: pointer;
+  transition: background t.$duration-fast t.$ease-standard, color t.$duration-fast t.$ease-standard;
+
+  &:hover {
+    background: t.$gradient-btn-hover;
+    color: t.$color-text;
+  }
+
+  &:active {
+    background: t.$gradient-btn-pressed;
+    box-shadow: t.$shadow-inset-pressed;
+  }
+}

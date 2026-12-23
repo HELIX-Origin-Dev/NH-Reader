@@ -17,11 +17,13 @@ import type { FilterSettings, NhGallerySummary, NhTag } from '@shared/types';
  *     list (account objects win); pulled tags leave the filter lists
  *     (blacklisted tags are unselectable as filters); exemptions for
  *     tags no longer on the account are pruned.
- *  3. Favourites union-merge both ways: local favourites missing on the
- *     account are pushed; account favourites missing locally are added
- *     as local favourites. Removals are deliberately not propagated —
- *     a missing local favourite can't be distinguished from an
- *     account-side favourite not yet pulled.
+ *  3. Favourites two-way with a removal journal: local removals are
+ *     tombstoned at toggle time (`pendingFavouriteRemovals`), pushed
+ *     to the account first, and only then cleared; pulls skip
+ *     tombstoned ids so a removal can never resurrect. Additions push
+ *     (local not on account); pulls add (account not local, not
+ *     tombstoned). Removing everything locally therefore syncs the
+ *     removals account-side instead of re-adding them all back.
  *
  * Collections, reading history and offline downloads have no account
  * counterpart and stay local-only. Throws `Error('not-signed-in')` when
@@ -34,11 +36,21 @@ export interface AccountSyncResult {
   accountTagCount: number;
   favouritesPushed: number;
   favouritesPulled: number;
+  favouritesRemoved: number;
 }
 
 type SyncBridge = Pick<DesktopBridge, 'auth' | 'library'>;
 
 const MAX_FAVORITE_PAGES = 20;
+
+/**
+ * Sync pacing (user direction 2026-12-20): explicit sync must not flood
+ * the API — favourite page pulls and per-item pushes are spaced 600ms
+ * apart so a large account syncs lazily instead of bursting every
+ * page/item back-to-back.
+ */
+const SYNC_PACE_MS = 600;
+const pace = () => new Promise<void>((resolve) => setTimeout(resolve, SYNC_PACE_MS));
 
 export async function syncAccount(
   bridge: SyncBridge,
@@ -71,6 +83,7 @@ export async function syncAccount(
   // ── Favourites: union-merge both ways ────────────────────────────────
   const accountFavourites: NhGallerySummary[] = [];
   for (let page = 1; page <= MAX_FAVORITE_PAGES; page++) {
+    if (page > 1) await pace();
     const res = await bridge.auth.getFavorites(page);
     accountFavourites.push(...(res.result ?? []));
     if (page >= (res.num_pages ?? 1)) break;
@@ -79,18 +92,41 @@ export async function syncAccount(
 
   const library = await bridge.library.get();
   const localFavIds = new Set(library.localFavorites.map((f) => f.galleryId));
+  const tombstones = new Set(library.pendingFavouriteRemovals ?? []);
 
+  // 3a. Push removals first: tombstoned ids still on the account are
+  // removed there; tombstones for already-absent ids simply clear.
+  // Only cleared after a successful push (a failed push keeps the
+  // tombstone for the next sync).
+  let favouritesRemoved = 0;
+  const clearedTombstones: number[] = [];
+  for (const id of tombstones) {
+    if (accountFavIds.has(id)) {
+      await pace();
+      await bridge.auth.toggleFavorite(id, false);
+      favouritesRemoved++;
+    }
+    clearedTombstones.push(id);
+  }
+  if (clearedTombstones.length > 0) {
+    await bridge.library.clearPendingFavouriteRemovals(clearedTombstones);
+  }
+
+  // 3b. Push additions: local favourites the account doesn't have.
   let favouritesPushed = 0;
   for (const fav of library.localFavorites) {
-    if (!accountFavIds.has(fav.galleryId)) {
+    if (!accountFavIds.has(fav.galleryId) && !tombstones.has(fav.galleryId)) {
+      await pace();
       await bridge.auth.toggleFavorite(fav.galleryId, true);
       favouritesPushed++;
     }
   }
 
+  // 3c. Pull additions: account favourites not local — except
+  // tombstoned ids, whose removal was just pushed (never resurrect).
   let favouritesPulled = 0;
   for (const summary of accountFavourites) {
-    if (!localFavIds.has(summary.id)) {
+    if (!localFavIds.has(summary.id) && !tombstones.has(summary.id)) {
       await bridge.library.toggleLocalFavorite({
         galleryId: summary.id,
         title: summary.english_title || summary.japanese_title || `#${summary.id}`,
@@ -106,5 +142,6 @@ export async function syncAccount(
     accountTagCount: pulledIds.size,
     favouritesPushed,
     favouritesPulled,
+    favouritesRemoved,
   };
 }
