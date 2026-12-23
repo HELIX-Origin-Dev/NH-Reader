@@ -48,10 +48,17 @@ const INTERNAL_URLS =
 // Defaults (no flags) = host platform/arch with Tauri default bundles
 // for that OS. Desktop bundles land in OUT/bundle/<kind>/, Android
 // APK/AAB and iOS .app bundles land directly in OUT.
-function forwardFlag(flag) {
+function forwardFlag(flag, mapValue) {
   const i = process.argv.indexOf(flag);
-  return i >= 0 && process.argv[i + 1] ? [flag, process.argv[i + 1]] : [];
+  if (!(i >= 0 && process.argv[i + 1])) return [];
+  const value = mapValue ? mapValue(process.argv[i + 1]) : process.argv[i + 1];
+  return [flag, value];
 }
+
+// Release-leg matrix vocabulary -> builder vocabulary: the Taurifier
+// CLI accepts darwin/mac/osx for macOS but not "macos" (arg-validation
+// kill before any build work; hit via the lab Test Matrix macOS job).
+const platformValue = (v) => (v === 'macos' ? 'darwin' : v);
 
 const args = process.argv.includes('--help')
   ? ['--help']
@@ -75,8 +82,8 @@ const args = process.argv.includes('--help')
       '--identifier',
       identifier,
       '--overwrite',
-      ...forwardFlag('-p'),
-      ...forwardFlag('--platform'),
+      ...forwardFlag('-p', platformValue),
+      ...forwardFlag('--platform', platformValue),
       ...forwardFlag('-a'),
       ...forwardFlag('--arch'),
       ...forwardFlag('--bundle-targets'),
