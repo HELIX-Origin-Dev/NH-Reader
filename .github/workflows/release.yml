@@ -339,24 +339,7 @@ jobs:
         with:
           path: dist
           key: frontend-dist-${{ steps.frontend-hash.outputs.hash }}
-      - name: Compute frontend hash
-        id: frontend-hash
-        run: echo "hash=$(node scripts/build-frontend.mjs --print-hash)" >> "$GITHUB_OUTPUT"
 
-      - name: Restore built frontend (hash-gated skip)
-        uses: actions/cache@v6
-        with:
-          path: dist
-          key: frontend-dist-${{ steps.frontend-hash.outputs.hash }}
-      - name: Compute frontend hash
-        id: frontend-hash
-        run: echo "hash=$(node scripts/build-frontend.mjs --print-hash)" >> "$GITHUB_OUTPUT"
-
-      - name: Restore built frontend (hash-gated skip)
-        uses: actions/cache@v6
-        with:
-          path: dist
-          key: frontend-dist-${{ steps.frontend-hash.outputs.hash }}
       - name: Cache Rust build
         uses: actions/cache@v6
         with:
@@ -520,6 +503,16 @@ jobs:
         with:
           targets: ${{ matrix.rust_target }}
 
+      - name: Compute frontend hash
+        id: frontend-hash
+        run: echo "hash=$(node scripts/build-frontend.mjs --print-hash)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore built frontend (hash-gated skip)
+        uses: actions/cache@v6
+        with:
+          path: dist
+          key: frontend-dist-${{ steps.frontend-hash.outputs.hash }}
+
       - name: Cache Rust build
         uses: actions/cache@v6
         with:
@@ -622,6 +615,16 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.rust_target }}
+
+      - name: Compute frontend hash
+        id: frontend-hash
+        run: echo "hash=$(node scripts/build-frontend.mjs --print-hash)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore built frontend (hash-gated skip)
+        uses: actions/cache@v6
+        with:
+          path: dist
+          key: frontend-dist-${{ steps.frontend-hash.outputs.hash }}
 
       - name: Cache Rust build
         uses: actions/cache@v6
