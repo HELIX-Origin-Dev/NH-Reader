@@ -3,7 +3,9 @@
 //! Svelte shell is build-time fallback only), with navigation and
 //! new-window (popup) routing via `navigation::NavRules`.
 
+#[cfg(desktop)]
 use std::sync::atomic::{AtomicI64, Ordering};
+#[cfg(desktop)]
 use std::sync::Arc;
 
 use tauri::{
@@ -13,6 +15,7 @@ use tauri::{
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
 
+#[cfg(desktop)]
 fn parse_counter(title: &str) -> Option<i64> {
     let mut digits = String::new();
     for ch in title.chars() {
@@ -196,10 +199,6 @@ pub fn create_main_window<R: tauri::Runtime>(
         f64::from(options.width.unwrap_or(1280)),
         f64::from(options.height.unwrap_or(800)),
     )
-    .maximized(options.maximize)
-    .fullscreen(options.full_screen)
-    .always_on_top(options.always_on_top)
-    .decorations(!options.hide_window_frame)
     .visible(!start_in_tray)
     .initialization_script(build_init_script(options))
     .on_navigation(move |url: &Url| {
@@ -342,6 +341,8 @@ pub fn create_main_window<R: tauri::Runtime>(
 
     // Counter badge (--counter / --bounce): dock badge from the first
     // number in the document title; bounce the dock icon when it grows.
+    // Desktop-only (dock badges have no mobile surface).
+    #[cfg(desktop)]
     if options.counter {
         let last_count = Arc::new(AtomicI64::new(-1));
         let bounce = options.bounce;
@@ -362,6 +363,17 @@ pub fn create_main_window<R: tauri::Runtime>(
                 let _ = window.set_badge_count(None);
             }
         });
+    }
+
+    // Maximized/fullscreen/always-on-top/decorations are desktop-only
+    // (no such builder methods on mobile).
+    #[cfg(desktop)]
+    {
+        builder = builder
+            .maximized(options.maximize)
+            .fullscreen(options.full_screen)
+            .always_on_top(options.always_on_top)
+            .decorations(!options.hide_window_frame);
     }
 
     let window = builder.build()?;
