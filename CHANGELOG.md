@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-23
+
+### Fixed
+
+- **Release packaging (Linux/macOS):** the first `0.9.0` release run failed its Linux/macOS desktop legs instantly because the Taurifier builder resolved npm's CLI using the Windows Node install layout, which does not exist on POSIX runners (`MODULE_NOT_FOUND` before compilation). Taurifier `53.2.1` probes the platform-correct npm locations; this release locks to it. The `0.9.0` notes-only release stays published as-is; `0.9.1` is the fix-forward with full platform assets.
+
+### Changed
+
+- **Dependencies:** sass `^2.2.0`, TypeScript `^7.1.2`, lucide-react `^1.94.0`, `@types/react` `^19.3.4` (vite lock at 8.4.5), applied directly on the rebuilt tree; dependabot patch-release automation now derives versions from the higher of `VERSION`/`package.json` so automated patch bumps can never regress stamps.
+
 ## [0.9.0] - 2026-12-23
 
 ### Added
