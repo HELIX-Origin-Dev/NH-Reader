@@ -48,7 +48,7 @@
     "@types/react-dom": "^19.1.0",
     "@vitejs/plugin-react": "^6.3.1",
     "7zip-bin": "^5.2.0",
-    "electron": "^45.6.2",
+    "electron": "^45.8.2",
     "eslint": "^10.17.0",
     "globals": "^17.15.0",
     "resedit": "^3.1.1",
