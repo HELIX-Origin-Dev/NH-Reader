@@ -76,6 +76,7 @@ jobs:
       matrix_macos: ${{ steps.check.outputs.matrix_macos }}
       matrix_android: ${{ steps.check.outputs.matrix_android }}
       matrix_ios: ${{ steps.check.outputs.matrix_ios }}
+      matrix_mobile: ${{ steps.check.outputs.matrix_mobile }}
     steps:
       - name: Resolve target release and build missing-leg matrix
         id: check
@@ -141,6 +142,7 @@ jobs:
           echo "matrix_macos=$(echo "$LEGS" | jq -c '{include: [.[] | select(.platform=="macos")]}')" >> "$GITHUB_OUTPUT"
           echo "matrix_android=$(echo "$LEGS" | jq -c '{include: [.[] | select(.platform=="android")]}')" >> "$GITHUB_OUTPUT"
           echo "matrix_ios=$(echo "$LEGS" | jq -c '{include: [.[] | select(.platform=="ios")]}')" >> "$GITHUB_OUTPUT"
+          echo "matrix_mobile=$(echo "$LEGS" | jq -c '{include: [.[] | select(.platform=="android" or .platform=="ios")]}')" >> "$GITHUB_OUTPUT"
           echo "matrix=$MATRIX" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
@@ -1105,32 +1107,23 @@ jobs:
           fi
 
 
-  build-android:
-    name: Build Android (${{ matrix.label }})
+  build-mobile:
+    name: Build Mobile (${{ matrix.label }})
     needs: [check]
-    if: needs.check.outputs.need_android == 'true'
+    if: needs.check.outputs.need_android == 'true' || needs.check.outputs.need_ios == 'true'
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 90
+    timeout-minutes: 120
     env:
       RUSTFLAGS: -D warnings
     strategy:
       fail-fast: false
-      matrix: ${{ fromJSON(needs.check.outputs.matrix_android) }}
+      matrix: ${{ fromJSON(needs.check.outputs.matrix_mobile) }}
     steps:
       - name: Checkout release tag
         uses: actions/checkout@v7
         with:
           ref: ${{ needs.check.outputs.tag }}
           token: ${{ secrets.PAT_TOKEN || secrets.GITHUB_TOKEN }}
-
-      - name: Check Android project presence on tag
-        id: has_android
-        run: |
-          if [ -f src-tauri/tauri.conf.json ]; then
-            echo "present=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "present=false" >> "$GITHUB_OUTPUT"
-          fi
 
       - name: Setup Node.js
         if: steps.has_android.outputs.present == 'true'
@@ -1164,6 +1157,24 @@ jobs:
           if [ -n "$SDKMANAGER" ]; then
             yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
           fi
+
+      - name: Setup Rust (Tauri v2, iOS target)
+        if: matrix.platform == 'ios'
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust_target }}
+
+      - name: Cache Rust build
+        if: matrix.platform == 'ios'
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            src-tauri/target
+          key: ${{ runner.os }}-${{ matrix.label }}-cargo-${{ hashFiles('src-tauri/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ matrix.label }}-cargo-
 
       - name: Install dependencies
         if: steps.has_android.outputs.present == 'true'
@@ -1210,6 +1221,37 @@ jobs:
           cp "$(find src-tauri/gen/android/app/build/outputs/bundle -name '*.aab' | head -n 1)" release-assets/nh-reader-android.aab
           ls -la release-assets
 
+      - name: Init iOS project if needed
+        if: matrix.platform == 'ios'
+        shell: bash
+        run: '[ -d src-tauri/gen/apple ] || npx tauri ios init'
+
+      # Ad-hoc/no-sign like macOS signingIdentity "-": the IPA ships
+      # unsigned for external resigning (AltStore/SideStore) — no paid
+      # Apple team required. tauri ios build --no-sign archives an
+      # unsigned device .app; package it as a standard Payload .ipa
+      # when the CLI did not already produce one.
+
+      - name: Build & Package iOS IPA (ad-hoc, resignable)
+        if: matrix.platform == 'ios'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p release-assets
+          npx tauri ios build --target aarch64 --no-sign
+          IPA=$(find src-tauri/gen/apple src-tauri/target -name '*.ipa' 2>/dev/null | head -n 1 || true)
+          if [ -n "$IPA" ]; then
+            cp "$IPA" release-assets/nh-reader-ios.ipa
+          else
+            APP=$(find src-tauri/gen/apple -name '*.app' -type d 2>/dev/null | head -n 1)
+            test -n "$APP" || { echo "::error::no .ipa or .app produced by tauri ios build"; find src-tauri/gen/apple -maxdepth 4 2>/dev/null | head -n 100; exit 1; }
+            rm -rf Payload
+            mkdir -p Payload
+            cp -R "$APP" Payload/
+            zip -qr release-assets/nh-reader-ios.ipa Payload
+          fi
+          ls -la release-assets
+
       - name: Upload Android Artifacts
         if: steps.has_android.outputs.present == 'true'
         uses: actions/upload-artifact@v7
@@ -1218,9 +1260,16 @@ jobs:
           path: release-assets/*
           if-no-files-found: error
 
+      - name: Upload iOS Artifacts
+        if: matrix.platform == 'ios'
+        uses: actions/upload-artifact@v7
+        with:
+          name: ios-${{ matrix.label }}
+          path: release-assets/*
+          if-no-files-found: error
   attach-android:
     name: Attach Android assets and fill android slots
-    needs: [check, build-android]
+    needs: [check, build-mobile]
     if: always() && needs.check.outputs.need_android == 'true'
     runs-on: ubuntu-latest
     steps:
@@ -1344,89 +1393,9 @@ jobs:
           PYEOF
           gh release edit "$TAG" -R "${{ github.repository }}" --notes-file current-notes.md
 
-  build-ios:
-    name: Build iOS (${{ matrix.label }}, ad-hoc/no-sign IPA)
-    needs: [check]
-    if: needs.check.outputs.need_ios == 'true'
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 120
-    env:
-      RUSTFLAGS: -D warnings
-    strategy:
-      fail-fast: false
-      matrix: ${{ fromJSON(needs.check.outputs.matrix_ios) }}
-    steps:
-      - name: Checkout release tag
-        uses: actions/checkout@v7
-        with:
-          ref: ${{ needs.check.outputs.tag }}
-          token: ${{ secrets.PAT_TOKEN || secrets.GITHUB_TOKEN }}
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: lts/*
-          cache: npm
-
-      - name: Setup Rust (Tauri v2, iOS target)
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: ${{ matrix.rust_target }}
-
-      - name: Cache Rust build
-        uses: actions/cache@v6
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            src-tauri/target
-          key: ${{ runner.os }}-${{ matrix.label }}-cargo-${{ hashFiles('src-tauri/Cargo.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-${{ matrix.label }}-cargo-
-
-      - name: Install dependencies
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NODE_AUTH_TOKEN }}
-        run: npm ci
-
-      - name: Init iOS project if needed
-        shell: bash
-        run: '[ -d src-tauri/gen/apple ] || npx tauri ios init'
-
-      # Ad-hoc/no-sign like macOS signingIdentity "-": the IPA ships
-      # unsigned for external resigning (AltStore/SideStore) — no paid
-      # Apple team required. tauri ios build --no-sign archives an
-      # unsigned device .app; package it as a standard Payload .ipa
-      # when the CLI did not already produce one.
-      - name: Build & Package iOS IPA (ad-hoc, resignable)
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p release-assets
-          npx tauri ios build --target aarch64 --no-sign
-          IPA=$(find src-tauri/gen/apple src-tauri/target -name '*.ipa' 2>/dev/null | head -n 1 || true)
-          if [ -n "$IPA" ]; then
-            cp "$IPA" release-assets/nh-reader-ios.ipa
-          else
-            APP=$(find src-tauri/gen/apple -name '*.app' -type d 2>/dev/null | head -n 1)
-            test -n "$APP" || { echo "::error::no .ipa or .app produced by tauri ios build"; find src-tauri/gen/apple -maxdepth 4 2>/dev/null | head -n 100; exit 1; }
-            rm -rf Payload
-            mkdir -p Payload
-            cp -R "$APP" Payload/
-            zip -qr release-assets/nh-reader-ios.ipa Payload
-          fi
-          ls -la release-assets
-
-      - name: Upload iOS Artifacts
-        uses: actions/upload-artifact@v7
-        with:
-          name: ios-${{ matrix.label }}
-          path: release-assets/*
-          if-no-files-found: error
-
   attach-ios:
     name: Attach iOS assets and fill ios slots
-    needs: [check, build-ios]
+    needs: [check, build-mobile]
     if: always() && needs.check.outputs.need_ios == 'true'
     runs-on: ubuntu-latest
     steps:
