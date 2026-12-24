@@ -52,19 +52,46 @@ if (!xml.includes('android.permission.INTERNET')) {
 // ── Gradle warnings-as-errors config ────────────────────────────────────
 const androidRoot = path.join(repoRoot, 'src-tauri', 'gen', 'android');
 const gradlePropsPath = path.join(androidRoot, 'gradle.properties');
-const GRADLE_PROPS = [
-  'android.sync.suppressAgpWarnings=JAVA_COMPILE_DEPRECATED_SOURCE_TARGET',
-  'android.javaCompile.suppressSourceTargetDeprecationWarning=true',
+// AGP warnings from the generated template, suppressed via the keys
+// each warning itself names (comma-merged, idempotent):
+// - JAVA_COMPILE_DEPRECATED_SOURCE_TARGET: JDK 21 vs source/target 8
+//   (our Java 17 bump below removes most; AGP still warns somewhere).
+// - UNSUPPORTED_PROJECT_OPTION_USE: template deliberately sets
+//   android.proguard.failOnMissingFiles=false (missing
+//   consumer-rules.pro workaround), android.builtInKotlin=false and
+//   android.newDsl=false (Gradle 9 compatibility shims, "remove in
+//   v3" per the template) — all deprecated options in AGP 9.
+// - DEPRECATED_DSL: legacy variant APIs (applicationVariants etc.)
+//   re-enabled by android.newDsl=false above.
+// Kotlin `android {}`-accessor deprecation warnings in Tauri/plugin
+// LIBRARY build scripts (cargo registry sources) and generated
+// RustWebView.kt are upstream-owned: documented last-resort case
+// (cannot fix registry code from here; reopens when Tauri moves
+// its template to the new DSL). Rust workspace warnings stay hard
+// errors via -D warnings in the build lanes.
+const SUPPRESS_KEYS = [
+  'JAVA_COMPILE_DEPRECATED_SOURCE_TARGET',
+  'UNSUPPORTED_PROJECT_OPTION_USE',
+  'DEPRECATED_DSL',
 ];
 if (fs.existsSync(gradlePropsPath)) {
   let props = fs.readFileSync(gradlePropsPath, 'utf8');
-  for (const line of GRADLE_PROPS) {
-    if (!props.includes(line.split('=')[0])) {
-      props += (props.endsWith('\n') ? '' : '\n') + line + '\n';
-      console.log('gradle.properties patched: ' + line);
-    }
+  const parseKey = (key) => {
+    const m = props.match(new RegExp('^' + key + '=(.*)$', 'm'));
+    return m ? m[1].split(',').map((s) => s.trim()).filter(Boolean) : null;
+  };
+  const setKey = (key, tokens) => {
+    const line = key + '=' + tokens.join(',');
+    if (parseKey(key)) props = props.replace(new RegExp('^' + key + '=.*$', 'm'), line);
+    else props += (props.endsWith('\n') ? '' : '\n') + line + '\n';
+  };
+  const merged = [...new Set([...(parseKey('android.sync.suppressAgpWarnings') || []), ...SUPPRESS_KEYS])];
+  setKey('android.sync.suppressAgpWarnings', merged);
+  if (!parseKey('android.javaCompile.suppressSourceTargetDeprecationWarning')) {
+    setKey('android.javaCompile.suppressSourceTargetDeprecationWarning', ['true']);
   }
   fs.writeFileSync(gradlePropsPath, props);
+  console.log('gradle.properties patched: suppressAgpWarnings=' + merged.join(','));
 } else {
   console.log('gradle.properties not found — skipping AGP warning config');
 }
