@@ -32,7 +32,7 @@ Windows (NSIS setup + MSI), macOS (DMG), Linux (deb / AppImage / rpm), Android (
 
 ## Development
 
-Prerequisites: Node LTS and npm; Rust is required for standalone Tauri builds (the Taurifier CLI checks/bootstraps a Rust toolchain and builds into `src-tauri/target/build/<channel>/`).
+Prerequisites: Node LTS and npm; Rust is required for standalone Tauri builds (the Taurifier CLI checks/bootstraps a Rust toolchain and builds into `src-tauri/target/<channel>/`).
 
 ```bash
 npm ci            # all dependencies
