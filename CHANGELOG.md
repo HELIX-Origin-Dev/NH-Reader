@@ -4,6 +4,13 @@ All notable changes to **NH Reader** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.9.2] - 2026-12-24
+
+### Fixed
+
+- **Builder bundle dir resolved by search:** desktop legs copied bundles from a guessed `<Product With Spaces>-tauri` path, but the builder strips spaces on Linux (`NHReader-tauri`), failing the copy after a successful build. The bundle directory is now located with `find` over the builder output.
+- **Assets table hidden until filled:** publish emits only the heading and invisible slot markers; the table header and each platform's rows appear only when that platform's attach fill edits its dedicated slot (previously pending rows rendered as broken raw text around the markers).
+
 ## [0.9.1] - 2026-12-24
 
 ### Changed
