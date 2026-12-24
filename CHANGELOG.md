@@ -6,16 +6,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-## [0.9.1] - 2026-12-23
-
-### Fixed
-
-- **Release packaging (Linux/macOS):** the first `0.9.0` release run failed its Linux/macOS desktop legs instantly because the Taurifier builder resolved npm's CLI using the Windows Node install layout, which does not exist on POSIX runners (`MODULE_NOT_FOUND` before compilation). Taurifier `53.2.1` probes the platform-correct npm locations; this release locks to it. The `0.9.0` notes-only release stays published as-is; `0.9.1` is the fix-forward with full platform assets.
-
-### Changed
-
-- **Dependencies:** sass `^2.2.0`, TypeScript `^7.1.2`, lucide-react `^1.94.0`, `@types/react` `^19.3.4` (vite lock at 8.4.5), applied directly on the rebuilt tree; dependabot patch-release automation now derives versions from the higher of `VERSION`/`package.json` so automated patch bumps can never regress stamps.
-
 ## [0.9.0] - 2026-12-23
 
 ### Added
@@ -34,11 +24,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Login is the gate:** there is no SFW toggle. Signed-out sessions are always blurred and show no local content; clicks outside Settings route to the login section. Settings order is login/account first, with Language in Accessibility.
 - **Settings layout:** balanced masonry card grid with the account card full-width on top; debug-logging toggle removed (devtools disabled in the template config).
 - **Bottom bar:** back button left, dock navigation centered, pagination right — one flush row.
+- **Dependencies:** sass `^2.2.0`, TypeScript `^7.1.2`, lucide-react `^1.94.0`, `@types/react` `^19.3.4` (vite lock at 8.4.5), applied directly on the rebuilt tree; dependabot patch-release automation now derives versions from the higher of `VERSION`/`package.json` so automated patch bumps can never regress stamps.
 
 ### Fixed
 
 - **Local covers:** downloaded and collection covers render from the bridge cover URLs (no Electron protocol), and `MirrorImage` no longer blanks locally-constructed summaries that carry only a resolved thumbnail URL.
 - **Random:** the random endpoint returns only a gallery id; the app now fetches that gallery directly instead of re-drawing from Latest.
+
+- **Release packaging:** the first `0.9.0` release attempts failed without attaching any assets (builder npm-path resolution on POSIX, a builder workspace peer-dependency install error, ungated desktop-only Rust surfaces breaking mobile compiles, a `.cargo/config` target redirect breaking mobile library lookup, and a stale macOS title-bar API import). All are fixed in Taurifier `53.2.1`–`53.2.3` and NH itself (cfg gates, mobile module merge, warnings-as-errors), verified through the lab's per-platform build workflow before re-release.
 
 ## [0.8.0] - 2026-12-18
 
