@@ -21,10 +21,12 @@ pub fn apply_title_bar_style<'a, R: tauri::Runtime, M: Manager<R>>(
     builder: WebviewWindowBuilder<'a, R, M>,
     style: Option<&str>,
 ) -> WebviewWindowBuilder<'a, R, M> {
-    use tauri::window::TitleBarStyle;
+    use tauri::TitleBarStyle;
+    // Tauri 2.13 renamed the variants: old `hidden` is now
+    // Transparent, old `hiddenInset` is now Overlay.
     match style {
-        Some("hidden") => builder.title_bar_style(TitleBarStyle::Hidden),
-        Some("hiddenInset") => builder.title_bar_style(TitleBarStyle::HiddenInset),
+        Some("hidden") => builder.title_bar_style(TitleBarStyle::Transparent),
+        Some("hiddenInset") => builder.title_bar_style(TitleBarStyle::Overlay),
         _ => builder,
     }
 }
