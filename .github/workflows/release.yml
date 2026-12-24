@@ -309,6 +309,8 @@ jobs:
     if: needs.check.outputs.need_windows == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
+    env:
+      RUSTFLAGS: -D warnings
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.check.outputs.matrix_windows) }}
@@ -482,6 +484,8 @@ jobs:
     if: needs.check.outputs.need_linux == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
+    env:
+      RUSTFLAGS: -D warnings
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.check.outputs.matrix_linux) }}
@@ -595,6 +599,8 @@ jobs:
     if: needs.check.outputs.need_macos == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
+    env:
+      RUSTFLAGS: -D warnings
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.check.outputs.matrix_macos) }}
@@ -1181,6 +1187,8 @@ jobs:
     if: needs.check.outputs.need_android == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
+    env:
+      RUSTFLAGS: -D warnings
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.check.outputs.matrix_android) }}
@@ -1381,6 +1389,8 @@ jobs:
     if: needs.check.outputs.need_ios == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
+    env:
+      RUSTFLAGS: -D warnings
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.check.outputs.matrix_ios) }}
