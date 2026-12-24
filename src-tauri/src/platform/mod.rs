@@ -58,3 +58,54 @@ pub fn apply_title_bar_style<'a, R: tauri::Runtime, M: Manager<R>>(
         builder
     }
 }
+
+/// Load today's holiday-variant icon image for the runtime
+/// window/tray swap (see holiday.rs). Windows reads the variant
+/// icon resource embedded in the exe; other desktop platforms
+/// decode the bundled PNG master.
+#[cfg(desktop)]
+pub fn load_holiday_icon(
+    variant: crate::holiday::Variant,
+) -> Option<tauri::image::Image<'static>> {
+    #[cfg(target_os = "windows")]
+    {
+        windows::load_holiday_icon(variant)
+    }
+    #[cfg(target_os = "macos")]
+    {
+        macos::load_holiday_icon(variant)
+    }
+    #[cfg(target_os = "linux")]
+    {
+        linux::load_holiday_icon(variant)
+    }
+    #[cfg(any(target_os = "android", target_os = "ios"))]
+    {
+        mobile::load_holiday_icon(variant)
+    }
+    #[cfg(not(any(
+        target_os = "windows",
+        target_os = "macos",
+        target_os = "linux",
+        target_os = "android",
+        target_os = "ios"
+    )))]
+    {
+        let _ = variant;
+        None
+    }
+}
+
+/// Point this app's shortcuts at the given exe icon index
+/// (Windows only; no-op elsewhere).
+#[cfg(desktop)]
+pub fn update_shortcut_icon(app_name: &str, icon_index: i32) {
+    #[cfg(target_os = "windows")]
+    {
+        windows::update_shortcut_icon(app_name, icon_index)
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = (app_name, icon_index);
+    }
+}

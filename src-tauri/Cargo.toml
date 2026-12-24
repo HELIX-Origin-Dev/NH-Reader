@@ -1,6 +1,6 @@
 [package]
 name = "nh-reader"
-version = "0.9.8"
+version = "0.9.9"
 description = "NH Reader — nhentai desktop reader (Tauri v2 + React)"
 authors = ["HELIX Origin"]
 license = "MIT"
@@ -34,7 +34,8 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 regex = "1"
 rusqlite = { version = "0.32", features = ["bundled"] }
+chrono = "0.4"
 
 [target.'cfg(target_os = "windows")'.dependencies]
 winreg = "0.52"
-windows = { version = "0.62", features = ["UI_ViewManagement"] }
+windows = { version = "0.62", features = ["UI_ViewManagement", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_Storage_FileSystem"] }
