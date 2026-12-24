@@ -228,12 +228,12 @@ pub async fn secure_delete(state: State<'_, CacheWorker>, key: String) -> Result
 ///   system blue) — `None`; the webview's CSS `AccentColor` system
 ///   keyword supplies the system accent there instead.
 #[tauri::command]
-pub async fn system_accent(light: bool) -> Option<String> {
+pub async fn system_accent(_light: bool) -> Option<String> {
     #[cfg(target_os = "windows")]
     {
         use windows::UI::ViewManagement::{UIColorType, UISettings};
         if let Ok(settings) = UISettings::new() {
-            let ty = if light {
+            let ty = if _light {
                 UIColorType::AccentDark1
             } else {
                 UIColorType::AccentLight1
@@ -277,7 +277,7 @@ pub async fn system_accent(light: bool) -> Option<String> {
             6 => ("#FF2D55", "#FF375F"),  // pink
             _ => ("#007AFF", "#0A84FF"),  // 4 / -2 / absent: blue
         };
-        Some(if light { light_hex } else { dark_hex }.to_string())
+        Some(if _light { light_hex } else { dark_hex }.to_string())
     }
     #[cfg(target_os = "linux")]
     {
@@ -304,7 +304,6 @@ pub async fn system_accent(light: bool) -> Option<String> {
     }
     #[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "linux")))]
     {
-        let _ = light;
         None
     }
 }
