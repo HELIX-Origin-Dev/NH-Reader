@@ -75,10 +75,14 @@ for (const name of ['build.gradle.kts', 'build.gradle']) {
   let gradle = fs.readFileSync(buildPath, 'utf8');
   const before = gradle;
   // Java 8 source/target is obsolete under JDK 21 (AGP deprecation flood).
+  // Kotlin jvmTarget must move with Java or AGP fails the build on
+  // inconsistent JVM-target compatibility (17 vs 1.8, lab-verified).
   gradle = gradle
     .replace(/JavaVersion\.VERSION_1_8/g, 'JavaVersion.VERSION_17')
     .replace(/sourceCompatibility\s*=\s*['"]1\.8['"]/g, "sourceCompatibility = '17'")
-    .replace(/targetCompatibility\s*=\s*['"]1\.8['"]/g, "targetCompatibility = '17'");
+    .replace(/targetCompatibility\s*=\s*['"]1\.8['"]/g, "targetCompatibility = '17'")
+    .replace(/JvmTarget\.JVM_1_8/g, 'JvmTarget.JVM_17')
+    .replace(/jvmTarget\s*=\s*['"]1\.8['"]/g, "jvmTarget = '17'");
   // Kotlin warnings as errors where the generated DSL exposes kotlinOptions.
   if (/kotlinOptions\s*\{/.test(gradle) && !gradle.includes('allWarningsAsErrors')) {
     gradle = gradle.replace(/kotlinOptions\s*\{/, (m) => m + '\n        allWarningsAsErrors = true');
