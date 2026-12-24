@@ -265,28 +265,35 @@ pub fn create_main_window<R: tauri::Runtime>(
     // Browser extensions (--browser-extensions): Windows/WebView2
     // best-effort via the Chromium --load-extension flag against the
     // bundled resources; other platforms have no equivalent surface.
+    // Computed as a value (not a cfg-gated push into `args`) so
+    // non-Windows builds need no unused_mut suppression.
     if let Some(names) = &options.browser_extensions {
         if !names.is_empty() {
-            #[cfg(target_os = "windows")]
-            {
-                if let Ok(resource_dir) = app.path().resource_dir() {
-                    let dirs: Vec<String> = names
-                        .iter()
-                        .filter_map(|name| {
-                            let p = resource_dir.join("extensions").join(name);
-                            p.exists().then(|| p.to_string_lossy().into_owned())
-                        })
-                        .collect();
-                    if !dirs.is_empty() {
-                        args.push(format!("--load-extension={}", dirs.join(",")));
-                    }
+            let extension_flag: Option<String> = {
+                #[cfg(target_os = "windows")]
+                {
+                    app.path().resource_dir().ok().and_then(|resource_dir| {
+                        let dirs: Vec<String> = names
+                            .iter()
+                            .filter_map(|name| {
+                                let p = resource_dir.join("extensions").join(name);
+                                p.exists().then(|| p.to_string_lossy().into_owned())
+                            })
+                            .collect();
+                        (!dirs.is_empty())
+                            .then(|| format!("--load-extension={}", dirs.join(",")))
+                    })
                 }
-            }
-            #[cfg(not(target_os = "windows"))]
-            {
-                eprintln!(
-                    "taurifier: --browser-extensions is Windows/WebView2 best-effort only; ignored on this platform"
-                );
+                #[cfg(not(target_os = "windows"))]
+                {
+                    eprintln!(
+                        "taurifier: --browser-extensions is Windows/WebView2 best-effort only; ignored on this platform"
+                    );
+                    None
+                }
+            };
+            if let Some(flag) = extension_flag {
+                args.push(flag);
             }
         }
     }

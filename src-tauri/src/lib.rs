@@ -101,6 +101,7 @@ fn install_crash_hook(endpoint: Option<String>) {
 
 /// Convert a Taurifier shortcut key string ("ctrl+shift+enter") to a
 /// Tauri accelerator ("Ctrl+Shift+Enter").
+#[cfg(desktop)]
 fn to_accelerator(key: &str) -> String {
     key.split('+')
         .map(|part| {
@@ -310,9 +311,9 @@ pub fn run() {
                     .collect();
                 app.manage(menu::BookmarkUrls(map));
             }
-            let window = window::create_main_window(app.handle(), &options)?;
+            let _window = window::create_main_window(app.handle(), &options)?;
             #[cfg(desktop)]
-            menu::attach_menu(app, &window, &options)?;
+            menu::attach_menu(app, &_window, &options)?;
             #[cfg(desktop)]
             if tray_enabled {
                 tray::create_tray(app, &options.app_name())?;
