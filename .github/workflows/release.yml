@@ -236,6 +236,16 @@ jobs:
       need_macos: ${{ steps.check.outputs.need_macos }}
       need_android: ${{ steps.check.outputs.need_android }}
       need_ios: ${{ steps.check.outputs.need_ios }}
+      need_windows_x64: ${{ steps.check.outputs.need_windows_x64 }}
+      need_windows_arm64: ${{ steps.check.outputs.need_windows_arm64 }}
+      need_linux_x64: ${{ steps.check.outputs.need_linux_x64 }}
+      need_linux_arm64: ${{ steps.check.outputs.need_linux_arm64 }}
+      need_macos_x64: ${{ steps.check.outputs.need_macos_x64 }}
+      need_macos_arm64: ${{ steps.check.outputs.need_macos_arm64 }}
+      build_platforms: ${{ steps.check.outputs.build_platforms }}
+      build_arch_windows: ${{ steps.check.outputs.build_arch_windows }}
+      build_arch_linux: ${{ steps.check.outputs.build_arch_linux }}
+      build_arch_macos: ${{ steps.check.outputs.build_arch_macos }}
       matrix_windows: ${{ steps.check.outputs.matrix_windows }}
       matrix_linux: ${{ steps.check.outputs.matrix_linux }}
       matrix_macos: ${{ steps.check.outputs.matrix_macos }}
@@ -286,6 +296,23 @@ jobs:
           MAC=$(echo "$LEGS" | jq -r '[.[] | select(.platform=="macos")] | length > 0')
           AND=$(echo "$LEGS" | jq -r '[.[] | select(.platform=="android")] | length > 0')
           IOS=$(echo "$LEGS" | jq -r '[.[] | select(.platform=="ios")] | length > 0')
+          # Per-arch needs: skipping is per-arch, never per-platform
+          # (a platform with one arch present still builds the other).
+          W64=$( { has '-windows-x64-setup\.exe$' && has '-windows-x64\.msi$'; } && echo false || echo true )
+          WARM=$( { has '-windows-arm64-setup\.exe$' && has '-windows-arm64\.msi$'; } && echo false || echo true )
+          L64=$( { has '-linux-x64\.deb$' && has '-linux-x64\.AppImage$' && has '-linux-x64\.rpm$'; } && echo false || echo true )
+          LARM=$( { has '-linux-arm64\.deb$' && has '-linux-arm64\.AppImage$' && has '-linux-arm64\.rpm$'; } && echo false || echo true )
+          M64=$( has '-macos-x64\.dmg$' && echo false || echo true )
+          MARM=$( has '-macos-arm64\.dmg$' && echo false || echo true )
+          arch_for() { # $1=x64-need $2=arm64-need -> all|x64|arm64|""
+            if [ "$1" = 'true' ] && [ "$2" = 'true' ]; then echo all;
+            elif [ "$1" = 'true' ]; then echo x64;
+            elif [ "$2" = 'true' ]; then echo arm64;
+            else echo ""; fi;
+          }
+          WIN_ARCH=$(arch_for "$W64" "$WARM")
+          LIN_ARCH=$(arch_for "$L64" "$LARM")
+          MAC_ARCH=$(arch_for "$M64" "$MARM")
           if [ "$(echo "$LEGS" | jq -c '. | length')" -eq 0 ]; then
             echo "all platform assets already attached to $TAG — skipping builds."
             echo "skip=true" >> "$GITHUB_OUTPUT"
@@ -297,6 +324,26 @@ jobs:
           echo "need_macos=$MAC" >> "$GITHUB_OUTPUT"
           echo "need_android=$AND" >> "$GITHUB_OUTPUT"
           echo "need_ios=$IOS" >> "$GITHUB_OUTPUT"
+          echo "need_windows_x64=$W64" >> "$GITHUB_OUTPUT"
+          echo "need_windows_arm64=$WARM" >> "$GITHUB_OUTPUT"
+          echo "need_linux_x64=$L64" >> "$GITHUB_OUTPUT"
+          echo "need_linux_arm64=$LARM" >> "$GITHUB_OUTPUT"
+          echo "need_macos_x64=$M64" >> "$GITHUB_OUTPUT"
+          echo "need_macos_arm64=$MARM" >> "$GITHUB_OUTPUT"
+          echo "build_arch_windows=$WIN_ARCH" >> "$GITHUB_OUTPUT"
+          echo "build_arch_linux=$LIN_ARCH" >> "$GITHUB_OUTPUT"
+          echo "build_arch_macos=$MAC_ARCH" >> "$GITHUB_OUTPUT"
+          # Platforms with any missing arch are built (one runner per
+          # platform, building only its missing arches — see lab
+          # per-platform arch inputs).
+          PLATS=""
+          [ "$WIN" = 'true' ] && PLATS="${PLATS}windows,"
+          [ "$LIN" = 'true' ] && PLATS="${PLATS}linux,"
+          [ "$MAC" = 'true' ] && PLATS="${PLATS}macos,"
+          [ "$AND" = 'true' ] && PLATS="${PLATS}android,"
+          [ "$IOS" = 'true' ] && PLATS="${PLATS}ios"
+          PLATS="${PLATS%,}"
+          echo "build_platforms=$PLATS" >> "$GITHUB_OUTPUT"
           echo "matrix_windows=$(echo "$LEGS" | jq -c '{include: [.[] | select(.platform=="windows")]}')" >> "$GITHUB_OUTPUT"
           echo "matrix_linux=$(echo "$LEGS" | jq -c '{include: [.[] | select(.platform=="linux")]}')" >> "$GITHUB_OUTPUT"
           echo "matrix_macos=$(echo "$LEGS" | jq -c '{include: [.[] | select(.platform=="macos")]}')" >> "$GITHUB_OUTPUT"
@@ -314,7 +361,10 @@ jobs:
       repository: ${{ github.repository }}
       ref: ${{ needs.check.outputs.tag }}
       profile: tauri
-      build_platforms: all
+      build_platforms: ${{ needs.check.outputs.build_platforms }}
+      build_arch_windows: ${{ needs.check.outputs.build_arch_windows }}
+      build_arch_linux: ${{ needs.check.outputs.build_arch_linux }}
+      build_arch_macos: ${{ needs.check.outputs.build_arch_macos }}
       build_arch: all
       skip_tests: true
     secrets: inherit
@@ -348,6 +398,8 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
           TAG: ${{ needs.check.outputs.tag }}
+          NEED_X64: ${{ needs.check.outputs.need_windows_x64 }}
+          NEED_ARM64: ${{ needs.check.outputs.need_windows_arm64 }}
         run: |
           set -euo pipefail
           # Stage canonical asset names from lab build artifacts
@@ -356,6 +408,13 @@ jobs:
           for dir in all-artifacts/*/; do
             [ -d "$dir" ] || continue
             arch=$(basename "$dir"); arch=${arch#windows-}
+            # Only attach arches missing from the release (attached
+            # arches keep their existing assets untouched).
+            case "$arch" in
+              x64) [ "${NEED_X64:-true}" = 'true' ] || continue ;;
+              arm64) [ "${NEED_ARM64:-true}" = 'true' ] || continue ;;
+              *) continue ;;
+            esac
             setup=$(find "$dir" -name '*-setup.exe' | sort | head -n 1)
             msi=$(find "$dir" -name '*.msi' | sort | head -n 1)
             if [ -n "$setup" ]; then cp "$setup" "staged/nh-reader-windows-$arch-setup.exe"; fi
@@ -518,6 +577,8 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
           TAG: ${{ needs.check.outputs.tag }}
+          NEED_X64: ${{ needs.check.outputs.need_linux_x64 }}
+          NEED_ARM64: ${{ needs.check.outputs.need_linux_arm64 }}
         run: |
           set -euo pipefail
           # Stage canonical asset names from lab build artifacts
@@ -526,6 +587,13 @@ jobs:
           for dir in all-artifacts/*/; do
             [ -d "$dir" ] || continue
             arch=$(basename "$dir"); arch=${arch#linux-}
+            # Only attach arches missing from the release (attached
+            # arches keep their existing assets untouched).
+            case "$arch" in
+              x64) [ "${NEED_X64:-true}" = 'true' ] || continue ;;
+              arm64) [ "${NEED_ARM64:-true}" = 'true' ] || continue ;;
+              *) continue ;;
+            esac
             for ext in deb AppImage rpm; do
               f=$(find "$dir" -name "*.$ext" | sort | head -n 1)
               if [ -n "$f" ]; then cp "$f" "staged/nh-reader-linux-$arch.$ext"; fi
@@ -688,6 +756,8 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
           TAG: ${{ needs.check.outputs.tag }}
+          NEED_X64: ${{ needs.check.outputs.need_macos_x64 }}
+          NEED_ARM64: ${{ needs.check.outputs.need_macos_arm64 }}
         run: |
           set -euo pipefail
           # Stage canonical asset names from lab build artifacts
@@ -696,6 +766,13 @@ jobs:
           for dir in all-artifacts/*/; do
             [ -d "$dir" ] || continue
             arch=$(basename "$dir"); arch=${arch#macos-}
+            # Only attach arches missing from the release (attached
+            # arches keep their existing assets untouched).
+            case "$arch" in
+              x64) [ "${NEED_X64:-true}" = 'true' ] || continue ;;
+              arm64) [ "${NEED_ARM64:-true}" = 'true' ] || continue ;;
+              *) continue ;;
+            esac
             dmg=$(find "$dir" -name '*.dmg' | sort | head -n 1)
             if [ -n "$dmg" ]; then cp "$dmg" "staged/nh-reader-macos-$arch.dmg"; fi
           done
