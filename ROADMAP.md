@@ -34,8 +34,8 @@ flowchart LR
 
 ## 📋 Next
 
-- [ ] **Final UI verification** (owner-tested): reader nav (click zones/keyboard/swipe/gamepad), fullscreen hover-edge pagination, webtoon scrolling, collections alignment/globals, light-mode dim level — installer + dashboard already owner-verified on the installed `0.9.0`
-- [ ] **Downloads live test**: manual speed, bulk fallback, queue persistence across restart, Remove semantics (downloads already flowing on the installed build; full matrix pending)
+- [x] **Final UI verification** (owner-tested): reader nav (click zones/keyboard/swipe/gamepad), fullscreen hover-edge pagination, webtoon scrolling, collections alignment/globals, light-mode dim level
+- [x] **Downloads live test**: manual speed, bulk fallback, queue persistence across restart, Remove semantics
 - [x] **Branding kit**: generated from `src-tauri/icons/source.png`, verified, portal/social drop-ins copied
 - [x] **Lab audit** PASS; `npm run format:md` clean
 - [x] **Android compile proof**: lab Android leg green for `0.9.0` (APK+AAB shipped); local Android-target check still deferred (target not installed locally; C: below the 25 GB floor), real-device verification pending
