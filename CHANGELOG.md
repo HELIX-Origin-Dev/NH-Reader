@@ -4,6 +4,12 @@ All notable changes to **NH Reader** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.9.7] - 2026-12-24
+
+### Fixed
+
+- **Absolute sign-script path in the signing merge config:** the bundler invokes the custom sign command from a working directory where the relative `scripts/sign-windows.ps1` path does not resolve, failing every Windows leg at inner signing (v0.9.6). The generated merge config now carries the absolute checkout path.
+
 ## [0.9.6] - 2026-12-24
 
 ### Fixed

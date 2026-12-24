@@ -1,6 +1,6 @@
 [package]
 name = "nh-reader"
-version = "0.9.6"
+version = "0.9.7"
 description = "NH Reader — nhentai desktop reader (Tauri v2 + React)"
 authors = ["HELIX Origin"]
 license = "MIT"
