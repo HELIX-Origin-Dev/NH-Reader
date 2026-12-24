@@ -426,7 +426,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p release-assets
-          BUNDLE="$RUNNER_TEMP/nh-out/NH Reader-tauri"
+          BUNDLE=$(find "$RUNNER_TEMP/nh-out" -type d -name bundle | head -n 1)
+          find "$RUNNER_TEMP/nh-out" -type f | sort
           if [ "$PLATFORM" = "windows" ]; then
             NH_BUILD_OUT="$RUNNER_TEMP/nh-out" node scripts/build-app.mjs -p "$PLATFORM" -a "$LABEL" --bundle-targets nsis,msi
             cp "$BUNDLE"/nsis/*-setup.exe "release-assets/nh-reader-windows-$LABEL-setup.exe"
@@ -572,7 +573,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p release-assets
-          BUNDLE="$RUNNER_TEMP/nh-out/NH Reader-tauri"
+          BUNDLE=$(find "$RUNNER_TEMP/nh-out" -type d -name bundle | head -n 1)
+          find "$RUNNER_TEMP/nh-out" -type f | sort
           if [ "$PLATFORM" = "windows" ]; then
             NH_BUILD_OUT="$RUNNER_TEMP/nh-out" node scripts/build-app.mjs -p "$PLATFORM" -a "$LABEL" --bundle-targets nsis,msi
             cp "$BUNDLE"/nsis/*-setup.exe "release-assets/nh-reader-windows-$LABEL-setup.exe"
@@ -680,7 +682,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p release-assets
-          BUNDLE="$RUNNER_TEMP/nh-out/NH Reader-tauri"
+          BUNDLE=$(find "$RUNNER_TEMP/nh-out" -type d -name bundle | head -n 1)
+          find "$RUNNER_TEMP/nh-out" -type f | sort
           if [ "$PLATFORM" = "windows" ]; then
             NH_BUILD_OUT="$RUNNER_TEMP/nh-out" node scripts/build-app.mjs -p "$PLATFORM" -a "$LABEL" --bundle-targets nsis,msi
             cp "$BUNDLE"/nsis/*-setup.exe "release-assets/nh-reader-windows-$LABEL-setup.exe"
