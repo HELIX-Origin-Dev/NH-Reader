@@ -704,6 +704,8 @@ jobs:
               line = lines[i]
               if line.strip() == start_marker:
                   if filled: fail(f'duplicate {slot} slot')
+                  if not any(x.startswith('| Platform | Arch |') for x in out):
+                      out.extend(['| Platform | Arch | Format | File |', '|---|---|---|---|'])
                   out.extend(gen)
                   filled = True
                   i += 1
@@ -714,6 +716,8 @@ jobs:
               if (not filled) and own_arch(line):
                   # Our own previously filled arch lines (markers were
                   # removed when filled) — replace this arch's group.
+                  if not any(x.startswith('| Platform | Arch |') for x in out):
+                      out.extend(['| Platform | Arch | Format | File |', '|---|---|---|---|'])
                   out.extend(gen)
                   filled = True
                   while i < end and own_arch(lines[i]): i += 1
@@ -891,6 +895,8 @@ jobs:
               line = lines[i]
               if line.strip() == start_marker:
                   if filled: fail(f'duplicate {slot} slot')
+                  if not any(x.startswith('| Platform | Arch |') for x in out):
+                      out.extend(['| Platform | Arch | Format | File |', '|---|---|---|---|'])
                   out.extend(gen)
                   filled = True
                   i += 1
@@ -901,6 +907,8 @@ jobs:
               if (not filled) and own_arch(line):
                   # Our own previously filled arch lines (markers were
                   # removed when filled) — replace this arch's group.
+                  if not any(x.startswith('| Platform | Arch |') for x in out):
+                      out.extend(['| Platform | Arch | Format | File |', '|---|---|---|---|'])
                   out.extend(gen)
                   filled = True
                   while i < end and own_arch(lines[i]): i += 1
@@ -1076,6 +1084,8 @@ jobs:
               line = lines[i]
               if line.strip() == start_marker:
                   if filled: fail(f'duplicate {slot} slot')
+                  if not any(x.startswith('| Platform | Arch |') for x in out):
+                      out.extend(['| Platform | Arch | Format | File |', '|---|---|---|---|'])
                   out.extend(gen)
                   filled = True
                   i += 1
@@ -1086,6 +1096,8 @@ jobs:
               if (not filled) and own_arch(line):
                   # Our own previously filled arch lines (markers were
                   # removed when filled) — replace this arch's group.
+                  if not any(x.startswith('| Platform | Arch |') for x in out):
+                      out.extend(['| Platform | Arch | Format | File |', '|---|---|---|---|'])
                   out.extend(gen)
                   filled = True
                   while i < end and own_arch(lines[i]): i += 1
@@ -1368,6 +1380,8 @@ jobs:
           while i < end:
               line = lines[i]
               if line.strip() == start_marker:
+                  if not any(x.startswith('| Platform | Arch |') for x in out):
+                      out.extend(['| Platform | Arch | Format | File |', '|---|---|---|---|'])
                   out.extend(gen)
                   filled = True
                   i += 1
@@ -1378,6 +1392,8 @@ jobs:
               def own_single(ln):
                   return ln.startswith(f'| {plat} | {arch} |') or ln.startswith(f'**{arch}**') or (match_re.search(ln) and ln.startswith('- '))
               if not filled and own_single(line):
+                  if not any(x.startswith('| Platform | Arch |') for x in out):
+                      out.extend(['| Platform | Arch | Format | File |', '|---|---|---|---|'])
                   out.extend(gen)
                   filled = True
                   consuming = True
@@ -1493,6 +1509,8 @@ jobs:
           while i < end:
               line = lines[i]
               if line.strip() == start_marker:
+                  if not any(x.startswith('| Platform | Arch |') for x in out):
+                      out.extend(['| Platform | Arch | Format | File |', '|---|---|---|---|'])
                   out.extend(gen)
                   filled = True
                   i += 1
@@ -1503,6 +1521,8 @@ jobs:
               def own_single(ln):
                   return ln.startswith(f'| {plat} | {arch} |') or ln.startswith(f'**{arch}**') or (match_re.search(ln) and ln.startswith('- '))
               if not filled and own_single(line):
+                  if not any(x.startswith('| Platform | Arch |') for x in out):
+                      out.extend(['| Platform | Arch | Format | File |', '|---|---|---|---|'])
                   out.extend(gen)
                   filled = True
                   consuming = True
@@ -1628,6 +1648,8 @@ jobs:
               line = lines[i]
               if line.strip() == start_marker:
                   if filled: fail(f'duplicate {slot} slot')
+                  if not any(x.startswith('| Platform | Arch |') for x in out):
+                      out.extend(['| Platform | Arch | Format | File |', '|---|---|---|---|'])
                   out.extend(gen)
                   filled = True
                   i += 1
@@ -1638,6 +1660,8 @@ jobs:
               if (not filled) and own_arch(line):
                   # Our own previously filled arch lines (markers were
                   # removed when filled) — replace this arch's group.
+                  if not any(x.startswith('| Platform | Arch |') for x in out):
+                      out.extend(['| Platform | Arch | Format | File |', '|---|---|---|---|'])
                   out.extend(gen)
                   filled = True
                   while i < end and own_arch(lines[i]): i += 1
