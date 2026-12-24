@@ -2,7 +2,7 @@
 
 Current-state milestones for this repository.
 
-## 📊 Current State (Taurifier rebuild, next release `0.9.0`)
+## 📊 Current State (Taurifier rebuild, `0.9.0`)
 
 | Area | State |
 | --- | --- |
@@ -12,7 +12,7 @@ Current-state milestones for this repository.
 | **Theme** | ✅ Fully system-derived palette/type (system anchors + `color-mix`, WinRT accent on Windows); dimmed light mode; native decorations |
 | **Layout** | ✅ Purpose-built dashboard; bottom bar (back left / dock centered / pagination right); Settings login-first masonry |
 | **Grids** | ✅ Dynamic sizing everywhere (shared hook, display-capped); pagination wherever content exceeds one page; Discover single-page by design |
-| **Release** | ✅ Publish-first workflows ready (desktop legs via Taurifier builder, Android/iOS standalone); `0.9.0` prepped (next up from shipped `v0.8.0`), tag pending owner go |
+| **Release** | ✅ Publish-first workflows; packaging via a single lab Test Matrix call (one runner per platform, only missing arches built/attached, warnings as errors), hourly release-scan backfills missing arches; `0.9.0` following shipped `v0.8.0` |
 | **CI** | 🔄 Lab `tauri` gate profile via `.github/workflows/ci.yml` |
 
 ```mermaid
