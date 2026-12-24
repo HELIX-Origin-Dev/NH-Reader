@@ -2,7 +2,7 @@
 
 Current-state milestones for this repository.
 
-## 📊 Current State (Taurifier rebuild, `0.9.0`)
+## 📊 Current State (`0.9.0` shipped)
 
 | Area | State |
 | --- | --- |
@@ -12,8 +12,8 @@ Current-state milestones for this repository.
 | **Theme** | ✅ Fully system-derived palette/type (system anchors + `color-mix`, WinRT accent on Windows); dimmed light mode; native decorations |
 | **Layout** | ✅ Purpose-built dashboard; bottom bar (back left / dock centered / pagination right); Settings login-first masonry |
 | **Grids** | ✅ Dynamic sizing everywhere (shared hook, display-capped); pagination wherever content exceeds one page; Discover single-page by design |
-| **Release** | ✅ Publish-first workflows; packaging via a single lab Test Matrix call (one runner per platform, only missing arches built/attached, warnings as errors), hourly release-scan backfills missing arches; `0.9.0` following shipped `v0.8.0` |
-| **CI** | 🔄 Lab `tauri` gate profile via `.github/workflows/ci.yml` |
+| **Release** | ✅ `0.9.0` shipped via publish-first workflows (packaging via a single lab Test Matrix call — one runner per platform, only missing arches built/attached, warnings as errors); assets 14/15 attached (Linux x64 `.rpm` pending scan backfill — builder produced no RPM on the current runner image; notes carry its manual-build row); hourly release-scan backfills missing arches |
+| **CI** | ✅ Lab `tauri` gate profile via `.github/workflows/ci.yml` (install, audit, typecheck, frontend build) |
 
 ```mermaid
 flowchart LR
@@ -34,11 +34,14 @@ flowchart LR
 
 ## 📋 Next
 
-- [ ] **Final UI verification** (owner-tested): reader nav (click zones/keyboard/swipe/gamepad), fullscreen hover-edge pagination, webtoon scrolling, collections alignment/globals, light-mode dim level
-- [ ] **Downloads live test**: manual speed, bulk fallback, queue persistence across restart, Remove semantics
+- [ ] **Final UI verification** (owner-tested): reader nav (click zones/keyboard/swipe/gamepad), fullscreen hover-edge pagination, webtoon scrolling, collections alignment/globals, light-mode dim level — installer + dashboard already owner-verified on the installed `0.9.0`
+- [ ] **Downloads live test**: manual speed, bulk fallback, queue persistence across restart, Remove semantics (downloads already flowing on the installed build; full matrix pending)
 - [x] **Branding kit**: generated from `src-tauri/icons/source.png`, verified, portal/social drop-ins copied
 - [x] **Lab audit** PASS; `npm run format:md` clean
-- [ ] **Android-target cargo check** (`-j 1`) — deferred to the CI Android leg (target not installed locally; C: below the 25 GB floor)
-- [ ] **Android Gradle warning fixes** (prototype in NH, carry verified fixes to the other apps); installer is stock NSIS scheme (system-derived palette dropped — fought MUI theming)
-- [ ] **Login completion**: API Key only (Username+Password dropped — the custom frontend likely won't allow credential login; no child-window Turnstile flow); DOB mandatory
-- [ ] **Release `0.9.0`**: commit/push only with explicit authorization; tag only after local validation
+- [x] **Android compile proof**: lab Android leg green for `0.9.0` (APK+AAB shipped); local Android-target check still deferred (target not installed locally; C: below the 25 GB floor), real-device verification pending
+- [x] **Android Gradle warning fixes** prototyped here (Java/Kotlin 17 alignment + sanctioned AGP suppressions in `scripts/android/patch-manifest.mjs`) — carry to the other apps with their updates; installer is stock NSIS scheme (system-derived palette dropped — fought MUI theming)
+- [x] **Login**: API Key only (Username+Password dropped — the custom frontend likely won't allow credential login; no child-window Turnstile flow); DOB mandatory
+- [x] **Release `0.9.0`** shipped (tag at the lab-validated tree; assets attached by lab builds + attach jobs)
+- [ ] **Linux x64 `.rpm` backfill**: the builder produced no RPM for x64 on the current runner image (deb/AppImage fine, exit 0); hourly scan keeps re-detecting linux x64 as missing — diagnose from the lab Linux build logs (OUT listing + rpmbuild diagnostics added) and let the scan attach it; until then the notes table carries its manual-build row
+- [x] **Release notes format**: single template (no duplicated title H1, real one-line summary derived from the changelog, one conditional `## 📦 Assets` table with per-format manual-build rows for skipped/failed assets); `0.9.0` notes updated directly, workflows render it for future releases
+- [x] **Tracking issue #14** resolved and closed with verification evidence (icons, dynamic grids superseding fixed 4×8, Downloads/Library/sync, installer maintenance flow)
