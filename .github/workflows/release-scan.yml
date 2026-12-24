@@ -127,8 +127,8 @@ jobs:
           echo "matrix=$MATRIX" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
-  build-x64:
-    name: Build via lab Test Matrix (x64)
+  build-lab:
+    name: Build via lab Test Matrix (all platforms/arches, one runner each)
     needs: [check]
     if: needs.check.outputs.skip != 'true'
     uses: HELIX-Origin-Dev/helix-test-lab/.github/workflows/test-matrix.yml@main
@@ -136,42 +136,14 @@ jobs:
       repository: ${{ github.repository }}
       ref: ${{ needs.check.outputs.tag }}
       profile: tauri
-      build_platforms: windows,linux,macos
-      build_arch: x64
-      skip_tests: true
-    secrets: inherit
-
-  build-arm64:
-    name: Build via lab Test Matrix (arm64)
-    needs: [check]
-    if: needs.check.outputs.skip != 'true'
-    uses: HELIX-Origin-Dev/helix-test-lab/.github/workflows/test-matrix.yml@main
-    with:
-      repository: ${{ github.repository }}
-      ref: ${{ needs.check.outputs.tag }}
-      profile: tauri
-      build_platforms: windows,linux,macos
-      build_arch: arm64
-      skip_tests: true
-    secrets: inherit
-
-  build-mobile:
-    name: Build via lab Test Matrix (android/ios)
-    needs: [check]
-    if: needs.check.outputs.skip != 'true'
-    uses: HELIX-Origin-Dev/helix-test-lab/.github/workflows/test-matrix.yml@main
-    with:
-      repository: ${{ github.repository }}
-      ref: ${{ needs.check.outputs.tag }}
-      profile: tauri
-      build_platforms: android,ios
-      build_arch: x64
+      build_platforms: all
+      build_arch: all
       skip_tests: true
     secrets: inherit
 
   attach-windows:
     name: Attach Windows assets and fill windows slots
-    needs: [check, build-x64, build-arm64, build-mobile]
+    needs: [check, build-lab]
     if: always() && needs.check.outputs.need_windows == 'true'
     runs-on: ubuntu-latest
     steps:
@@ -182,7 +154,7 @@ jobs:
         run: |
           set -uo pipefail
           mkdir -p all-artifacts
-          for pat in 'windows-*'; do
+          for pat in 'windows'; do
             gh run download "${{ github.run_id }}" -R "${{ github.repository }}" -D all-artifacts -p "$pat" \
               || echo "::warning::no artifacts for pattern $pat (legs may have capacity-cancelled)"
           done
@@ -203,7 +175,7 @@ jobs:
           # Stage canonical asset names from lab build artifacts
           # (per-arch dirs carry the builder OUT trees).
           mkdir -p staged
-          for dir in all-artifacts/windows-*/; do
+          for dir in all-artifacts/*/; do
             [ -d "$dir" ] || continue
             arch=$(basename "$dir"); arch=${arch#windows-}
             setup=$(find "$dir" -name '*-setup.exe' | sort | head -n 1)
@@ -341,7 +313,7 @@ jobs:
 
   attach-linux:
     name: Attach Linux assets and fill linux slots
-    needs: [check, build-x64, build-arm64, build-mobile]
+    needs: [check, build-lab]
     if: always() && needs.check.outputs.need_linux == 'true'
     runs-on: ubuntu-latest
     steps:
@@ -352,7 +324,7 @@ jobs:
         run: |
           set -uo pipefail
           mkdir -p all-artifacts
-          for pat in 'linux-*'; do
+          for pat in 'linux'; do
             gh run download "${{ github.run_id }}" -R "${{ github.repository }}" -D all-artifacts -p "$pat" \
               || echo "::warning::no artifacts for pattern $pat (legs may have capacity-cancelled)"
           done
@@ -373,7 +345,7 @@ jobs:
           # Stage canonical asset names from lab build artifacts
           # (per-arch dirs carry the builder OUT trees).
           mkdir -p staged
-          for dir in all-artifacts/linux-*/; do
+          for dir in all-artifacts/*/; do
             [ -d "$dir" ] || continue
             arch=$(basename "$dir"); arch=${arch#linux-}
             for ext in deb AppImage rpm; do
@@ -511,7 +483,7 @@ jobs:
 
   attach-macos:
     name: Attach macOS assets and fill macos slots
-    needs: [check, build-x64, build-arm64, build-mobile]
+    needs: [check, build-lab]
     if: always() && needs.check.outputs.need_macos == 'true'
     runs-on: ubuntu-latest
     steps:
@@ -522,7 +494,7 @@ jobs:
         run: |
           set -uo pipefail
           mkdir -p all-artifacts
-          for pat in 'macos-*'; do
+          for pat in 'macos'; do
             gh run download "${{ github.run_id }}" -R "${{ github.repository }}" -D all-artifacts -p "$pat" \
               || echo "::warning::no artifacts for pattern $pat (legs may have capacity-cancelled)"
           done
@@ -543,7 +515,7 @@ jobs:
           # Stage canonical asset names from lab build artifacts
           # (per-arch dirs carry the builder OUT trees).
           mkdir -p staged
-          for dir in all-artifacts/macos-*/; do
+          for dir in all-artifacts/*/; do
             [ -d "$dir" ] || continue
             arch=$(basename "$dir"); arch=${arch#macos-}
             dmg=$(find "$dir" -name '*.dmg' | sort | head -n 1)
@@ -682,7 +654,7 @@ jobs:
 
   attach-android:
     name: Attach Android assets and fill android slots
-    needs: [check, build-x64, build-arm64, build-mobile]
+    needs: [check, build-lab]
     if: always() && needs.check.outputs.need_android == 'true'
     runs-on: ubuntu-latest
     steps:
@@ -795,7 +767,7 @@ jobs:
 
   attach-ios:
     name: Attach iOS assets and fill ios slots
-    needs: [check, build-x64, build-arm64, build-mobile]
+    needs: [check, build-lab]
     if: always() && needs.check.outputs.need_ios == 'true'
     runs-on: ubuntu-latest
     steps:
