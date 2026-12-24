@@ -4,6 +4,13 @@ All notable changes to **NH Reader** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.9.6] - 2026-12-24
+
+### Fixed
+
+- **Custom Windows sign command skips foreign-arch PEs:** Tauri's built-in signtool signing fails the bundle on foreign-arch PE resources ("file format cannot be signed because it is not recognized"); signing now goes through `scripts/sign-windows.ps1`, which signs only host-arch PEs.
+- **Android builds retry transient Maven 429s** (3 attempts, 45s backoff), and Android/iOS attach jobs fail loudly when a needed platform staged nothing instead of passing with manual-build rows only.
+
 ## [0.9.5] - 2026-12-24
 
 ### Fixed
