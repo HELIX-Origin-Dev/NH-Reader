@@ -24,6 +24,7 @@
     "licenseFile": "../LICENSE",
     "linux": {
       "deb": {
+        "changelog": "../CHANGELOG.md",
         "desktopTemplate": "linux/NHReader.desktop",
         "files": {
           "/usr/share/metainfo/NHReader.metainfo.xml": "metainfo/NHReader.metainfo.xml"

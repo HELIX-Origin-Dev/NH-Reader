@@ -4,6 +4,7 @@ Categories={{categories}}
 Comment={{comment}}
 {{/if}}
 Exec={{exec}}{{exec_arg}}
+Keywords=nhentai;gallery;reader;comic;manga;downloader;
 StartupWMClass=NHReader
 Icon={{icon}}
 Name={{name}}
