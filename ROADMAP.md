@@ -6,7 +6,7 @@ Cross-platform native manga/gallery reader built on Tauri v2 (Rust backend + nat
 
 | Area | Current State | Notes |
 | --- | --- | --- |
-| Release Status | `v0.9.0` shipped / `v0.9.1-rc.2` building | Hourly staggered `pre-release.yml` (`:17`) + `release.yml` (`:47`) |
+| Release Status | `v0.9.0` shipped / `v0.9.1-rc.3` preparing | Hourly staggered `pre-release.yml` (`:17`) + `release.yml` (`:47`) |
 | Engine & Persistence | ✅ Live | Tauri v2 + in-memory state + dedicated Rust SQLite worker (`src-tauri/src/store.rs`) |
 | Downloads | ✅ Live | Manual per-page first with official bulk fallback and persistent queue |
 | Theme & UI | ✅ Live | Cross-OS device theme (incl. multi-DE Linux), purpose-built Dashboard, login-first Settings masonry |
@@ -34,7 +34,7 @@ flowchart LR
   - System-derived palette and accent colors across Windows, macOS, multi-DE Linux, Android, and iOS with dimmed light mode and native OS window decorations.
   - Purpose-built Dashboard, unified bottom bar (back left, dock centered, pagination right), gapless login-first Settings masonry, and holiday icon sets.
 - **Release & Quality Gates:**
-  - `v0.9.0` shipped with tracking issue `#14` resolved and closed; `v0.9.1-rc.2` currently building across all 5 platforms.
+  - `v0.9.0` shipped with tracking issue `#14` resolved and closed; `v0.9.1-rc.3` prepared with multi-category Linux desktop entries.
   - Updated hourly staggered `pre-release.yml` (`:17`) + `release.yml` (`:47`) workflows with bounded `SHA256SUMS.txt` upload retry loops.
 
 ## 🚫 Deliberately Absent
@@ -49,13 +49,12 @@ flowchart LR
 
 | Milestone | Status | Scope |
 | --- | --- | --- |
-| `v0.9.1` Promotion | In Flight | Promote `v0.9.1-rc.2` to stable once all platform assets verify and attach |
-| Linux x64 `.rpm` Check | Watching | Verify `v0.9.1-rc.2` RPM output and ensure backfill attaches cleanly |
+| `v0.9.1` Promotion | Preparing | Promote `v0.9.1-rc.3` to stable once all platform assets verify and attach |
 | Real-Device Mobile Testing | Pending | Hardware verification for Android APK/AAB and iOS IPA builds |
 | Follows & Notifications | Planned | Follow authors/tags with SQLite notifications store and Dashboard bell popout |
 
 - **Current Release Verification:**
-  - Complete `v0.9.1-rc.2` builds across Windows, Linux (including `x64` `.rpm`), macOS, Android, and iOS and promote to stable `v0.9.1`.
+  - Complete `v0.9.1-rc.3` builds across Windows, Linux, macOS, Android, and iOS and promote to stable `v0.9.1`.
   - Test Android and iOS builds directly on physical devices once local SDK/device testing is scheduled.
 - **Upcoming Features:**
   - Add Follows for authors and tags backed by a chunked background Rust checker, an in-app bell popout recording all followed/app-update events, and a Settings toggle gating desktop notifications while keeping Dashboard feeds general.
