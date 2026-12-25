@@ -26,7 +26,7 @@ NH Reader is a cross-platform nhentai reader built for [nhentai.net](https://nhe
 
 ## Installing the App
 
-Download the latest release package for your platform from the [GitHub Releases](https://github.com/HELIX-Origin-Dev/nh-reader/releases) page. Asset filenames are version-free:
+Download the latest release package for your platform from the [GitHub Releases](https://github.com/HELIX-Origin-Dev/NH-Reader/releases) page. Asset filenames are version-free:
 
 ### Windows
 

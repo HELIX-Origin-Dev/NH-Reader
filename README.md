@@ -1,19 +1,19 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/HELIX-Origin-Dev/nh-reader/main/.github/branding/banners/readme-banner-1280x320-light.png">
-    <img src="https://raw.githubusercontent.com/HELIX-Origin-Dev/nh-reader/main/.github/branding/banners/readme-banner-1280x320-dark.png" alt="NH Reader Banner" width="100%">
+    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/HELIX-Origin-Dev/NH-Reader/main/.github/branding/banners/readme-banner-1280x320-light.png">
+    <img src="https://raw.githubusercontent.com/HELIX-Origin-Dev/NH-Reader/main/.github/branding/banners/readme-banner-1280x320-dark.png" alt="NH Reader Banner" width="100%">
   </picture>
 </p>
 
 # NH Reader
 
 <p>
-  <a href="https://github.com/HELIX-Origin-Dev/nh-reader/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/HELIX-Origin-Dev/nh-reader/ci.yml?branch=main&amp;label=CI&amp;style=plastic&amp;labelColor=090b12" alt="CI" height="22" /></a>
-  <a href="https://nh-reader.helix-origin.club/"><img src="https://img.shields.io/github/actions/workflow/status/HELIX-Origin-Dev/nh-reader/pages.yml?branch=main&amp;label=Docs&amp;style=plastic&amp;labelColor=090b12" alt="Docs" height="22" /></a>
-  <a href="https://github.com/HELIX-Origin-Dev/nh-reader/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-38bdf8?style=plastic&amp;labelColor=090b12" alt="License: MIT" height="22" /></a>
+  <a href="https://github.com/HELIX-Origin-Dev/NH-Reader/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/HELIX-Origin-Dev/NH-Reader/ci.yml?branch=main&amp;label=CI&amp;style=plastic&amp;labelColor=090b12" alt="CI" height="22" /></a>
+  <a href="https://nh-reader.helix-origin.club/"><img src="https://img.shields.io/github/actions/workflow/status/HELIX-Origin-Dev/NH-Reader/pages.yml?branch=main&amp;label=Docs&amp;style=plastic&amp;labelColor=090b12" alt="Docs" height="22" /></a>
+  <a href="https://github.com/HELIX-Origin-Dev/NH-Reader/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-38bdf8?style=plastic&amp;labelColor=090b12" alt="License: MIT" height="22" /></a>
 </p>
 
-Cross-platform nhentai reader for [nhentai.net](https://nhentai.net/), built with [Taurifier](https://github.com/HELIX-Origin-Dev/taurifier) (Tauri v2 native webviews + React).
+Cross-platform nhentai reader for [nhentai.net](https://nhentai.net/), built with [Taurifier](https://github.com/HELIX-Origin-Dev/Taurifier) (Tauri v2 native webviews + React).
 
 NH Reader replaces browser tab-hopping with a purpose-built reader: a device-themed dashboard (Popular hero, Continue Reading, favourites wall, collections sidebar, latest rail), dynamic grids that size to any display, and a library with favourites, collections, history, and offline downloads. The whole interface follows your system at runtime — colors derive from the OS palette (with a dimmed light mode), type from system fonts, and every grid paginates at the size your display actually fits.
 
@@ -41,7 +41,7 @@ npm run build     # Vite production frontend -> dist/
 npm run tauri dev # Tauri dev shell (src-tauri)
 ```
 
-Full app build token-free via the Taurifier release tarball (download `taurifier.tgz` from the [latest Taurifier GitHub Release](https://github.com/HELIX-Origin-Dev/taurifier/releases/latest) first):
+Full app build token-free via the Taurifier release tarball (download `taurifier.tgz` from the [latest Taurifier GitHub Release](https://github.com/HELIX-Origin-Dev/Taurifier/releases/latest) first):
 
 ```bash
 npm install -g ./taurifier.tgz
@@ -60,4 +60,4 @@ Documentation: <https://nh-reader.helix-origin.club/> — source in `portal/_doc
 
 ## Disclaimer
 
-NH Reader is an independent third-party project and is **not associated with nhentai**. For app issues, use [GitHub Issues](https://github.com/HELIX-Origin-Dev/nh-reader/issues).
+NH Reader is an independent third-party project and is **not associated with nhentai**. For app issues, use [GitHub Issues](https://github.com/HELIX-Origin-Dev/NH-Reader/issues).

@@ -2742,7 +2742,7 @@ checksum = "650eef8c711430f1a879fdd01d4745a7deea475becfb90269c06775983bbf086"
 
 [[package]]
 name = "nh-reader"
-version = "0.9.8"
+version = "0.9.10"
 dependencies = [
  "chrono",
  "discord-rpc-client",

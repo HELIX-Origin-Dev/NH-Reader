@@ -14,7 +14,7 @@ actions:
       url: /user/getting-started/
       style: primary
     - label: GitHub Repository
-      url: https://github.com/HELIX-Origin-Dev/nh-reader
+      url: https://github.com/HELIX-Origin-Dev/NH-Reader
 ---
 
 <p align="center">
@@ -28,7 +28,7 @@ actions:
 **NH Reader** is an open-source, cross-platform nhentai reader built for [nhentai.net](https://nhentai.net/). It replaces browser tab-hopping with a purpose-designed reader: a cycling Popular hero dashboard, dynamic grids that fill complete rows at any resolution, cover-tile collections, and a download manager that persists across restarts — all themed entirely from your operating system's own colors and type, with a dimmed light mode that spares your eyes.
 
 > **Live Documentation**: [https://nh-reader.helix-origin.club/](https://nh-reader.helix-origin.club/)  
-> **Source Repository**: [HELIX-Origin-Dev/nh-reader](https://github.com/HELIX-Origin-Dev/nh-reader)
+> **Source Repository**: [HELIX-Origin-Dev/NH-Reader](https://github.com/HELIX-Origin-Dev/NH-Reader)
 
 ---
 
@@ -91,4 +91,4 @@ flowchart LR
 
 ## Community & Disclaimer
 
-> **Non-Affiliation Notice:** **NH Reader** is an independent third-party project and is **not associated with nhentai**. For NH Reader issues, please use [GitHub Issues](https://github.com/HELIX-Origin-Dev/nh-reader/issues/new/choose).
+> **Non-Affiliation Notice:** **NH Reader** is an independent third-party project and is **not associated with nhentai**. For NH Reader issues, please use [GitHub Issues](https://github.com/HELIX-Origin-Dev/NH-Reader/issues/new/choose).

@@ -1,7 +1,7 @@
 {
   "name": "nh-reader",
   "private": true,
-  "version": "0.9.9",
+  "version": "0.9.10",
   "type": "module",
   "productName": "NH Reader",
   "description": "NH Reader — nhentai desktop reader built with Taurifier (Tauri v2 + React UI)",
@@ -27,7 +27,7 @@
     "react-dom": "^19.1.0"
   },
   "devDependencies": {
-    "@helix-origin-dev/taurifier": "latest",
+    "@helix-origin-dev/taurifier": ">=53.2.6",
     "@tauri-apps/cli": "^2.0.0",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.0.0",

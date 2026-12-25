@@ -38,4 +38,4 @@ Settings, library, and caches live in the app's on-device SQLite store under you
 
 ## Still stuck?
 
-Reset the cache from **Settings → Privacy → Refresh cache** (marks entries stale and forces clean revalidation; it also signs you out, so sign in again afterwards), or reporting details via [GitHub Issues](https://github.com/HELIX-Origin-Dev/nh-reader/issues).
+Reset the cache from **Settings → Privacy → Refresh cache** (marks entries stale and forces clean revalidation; it also signs you out, so sign in again afterwards), or reporting details via [GitHub Issues](https://github.com/HELIX-Origin-Dev/NH-Reader/issues).
