@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { getCurrentWindow } from '@tauri-apps/api/window';
 import { ArrowLeft, Compass, Download, LayoutGrid, Library, Settings } from 'lucide-react';
 import styles from './App.module.scss';
 import type { AppInfo, AppSettings, AppUpdateInfo, DownloadProgress, LibraryState } from '@shared/types';
@@ -182,20 +183,52 @@ function Shell({
   // ── Colour scheme (dark/light/system → data-theme on <html>) ─────────
   const colorScheme = settings?.colorScheme ?? 'system';
   useEffect(() => {
-    const apply = () => {
-      const resolved =
-        colorScheme === 'system'
-          ? window.matchMedia('(prefers-color-scheme: light)').matches
-            ? 'light'
-            : 'dark'
-          : colorScheme;
+    // System resolution prefers Tauri's window theme (portal-backed
+    // on Linux via tao) over the webview media query: WebKitGTK's
+    // prefers-color-scheme heuristic (theme name ending in "-dark")
+    // does not follow KDE color schemes reliably.
+    let cancelled = false;
+    let unlistenTheme: (() => void) | null = null;
+    const apply = (resolved: 'light' | 'dark') => {
       document.documentElement.dataset.theme = resolved;
     };
-    apply();
-    if (colorScheme !== 'system') return;
+    const applySystem = async () => {
+      let resolved: 'light' | 'dark' | null = null;
+      try {
+        const t = await getCurrentWindow().theme();
+        if (t === 'light' || t === 'dark') resolved = t;
+      } catch {
+        // fall through to the media query
+      }
+      if (!resolved) {
+        resolved = window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+      }
+      if (!cancelled) apply(resolved);
+    };
+    if (colorScheme !== 'system') {
+      apply(colorScheme);
+      return;
+    }
+    void applySystem();
     const query = window.matchMedia('(prefers-color-scheme: light)');
-    query.addEventListener('change', apply);
-    return () => query.removeEventListener('change', apply);
+    const onMedia = () => {
+      void applySystem();
+    };
+    query.addEventListener('change', onMedia);
+    void getCurrentWindow()
+      .onThemeChanged(() => {
+        void applySystem();
+      })
+      .then((fn) => {
+        if (cancelled) fn();
+        else unlistenTheme = fn;
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+      query.removeEventListener('change', onMedia);
+      unlistenTheme?.();
+    };
   }, [colorScheme]);
 
   // ── Launch PIN lock ───────────────────────────────────────────────────
