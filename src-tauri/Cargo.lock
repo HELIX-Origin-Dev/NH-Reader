@@ -2708,6 +2708,7 @@ name = "nh-reader"
 version = "0.9.10"
 dependencies = [
  "discord-rpc-client",
+ "glib",
  "regex",
  "rusqlite",
  "serde",

@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
-  <id>NHReader</id>
+  <id>com.helixorigin.nhreader</id>
   <name>NH Reader</name>
   <developer>
+    <id>helix-origin.club</id>
     <name>HELIX Origin</name>
   </developer>
   <summary>NHentai gallery reader and downloader</summary>
@@ -16,6 +17,7 @@
     <category>Network</category>
   </categories>
   <icon type="stock">nh-reader</icon>
+  <launchable type="desktop-id">NHReader.desktop</launchable>
   <provides>
     <binary>nh-reader</binary>
   </provides>
