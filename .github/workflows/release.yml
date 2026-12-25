@@ -839,7 +839,17 @@ jobs:
             (cd existing-assets && sha256sum ./* > ../SHA256SUMS.txt)
             cat SHA256SUMS.txt
             # shellcheck disable=SC2046
-            gh release upload "$TAG" $FILES SHA256SUMS.txt -R "${{ github.repository }}" --clobber
+            case "$TAG" in
+              *.pre.*)
+                echo "::notice::pre-release dry run — staged assets verified locally, NOT uploaded:"
+                echo "$FILES"
+                echo "STAGED_CSV=$(basename -a $FILES | paste -sd ',' -)" >> "$GITHUB_ENV"
+                echo "DRY_RUN=1" >> "$GITHUB_ENV"
+                ;;
+              *)
+                gh release upload "$TAG" $FILES SHA256SUMS.txt -R "${{ github.repository }}" --clobber
+                ;;
+            esac
           fi
 
       - name: Fill windows notes slots and publish notes
@@ -853,6 +863,7 @@ jobs:
           # an arch already present from an earlier run counts as attached
           # even when its leg was skipped this run.
           ASSETS_AFTER=$(gh release view "$TAG" -R "${{ github.repository }}" --json assets --jq '.assets[].name')
+          if [ -n "${STAGED_CSV:-}" ]; then ASSETS_AFTER=$(printf '%s' "$STAGED_CSV" | tr ',' '\n'); fi
           list_arch() { echo "$ASSETS_AFTER" | grep -E -- "$1" | grep -vE -- "${2:-^$}" | sort | paste -sd ',' -; }
           FILL_FAILURES=""
           fill_arch() {
@@ -878,7 +889,8 @@ jobs:
           missing_fmts = [e for e in expected if e not in present]
           if attached:
               # One table row per package (platform + arch stay explicit).
-              gen = [f'| {plat} | {arch} | `{"." + f.rsplit(".", 1)[-1]}` | `{f}` |' for f in attached]
+              dry = ' (dry run)' if os.environ.get('DRY_RUN') else ''
+              gen = [f'| {plat} | {arch} | `{"." + f.rsplit(".", 1)[-1]}` | `{f}{dry}` |' for f in attached]
           else:
               gen = []
           gen += [f'| {plat} | {arch} | `{e}` | Build from source: `{manual}` |' for e in missing_fmts]
@@ -1030,7 +1042,17 @@ jobs:
             (cd existing-assets && sha256sum ./* > ../SHA256SUMS.txt)
             cat SHA256SUMS.txt
             # shellcheck disable=SC2046
-            gh release upload "$TAG" $FILES SHA256SUMS.txt -R "${{ github.repository }}" --clobber
+            case "$TAG" in
+              *.pre.*)
+                echo "::notice::pre-release dry run — staged assets verified locally, NOT uploaded:"
+                echo "$FILES"
+                echo "STAGED_CSV=$(basename -a $FILES | paste -sd ',' -)" >> "$GITHUB_ENV"
+                echo "DRY_RUN=1" >> "$GITHUB_ENV"
+                ;;
+              *)
+                gh release upload "$TAG" $FILES SHA256SUMS.txt -R "${{ github.repository }}" --clobber
+                ;;
+            esac
           fi
 
       - name: Fill linux notes slots and publish notes
@@ -1044,6 +1066,7 @@ jobs:
           # an arch already present from an earlier run counts as attached
           # even when its leg was skipped this run.
           ASSETS_AFTER=$(gh release view "$TAG" -R "${{ github.repository }}" --json assets --jq '.assets[].name')
+          if [ -n "${STAGED_CSV:-}" ]; then ASSETS_AFTER=$(printf '%s' "$STAGED_CSV" | tr ',' '\n'); fi
           list_arch() { echo "$ASSETS_AFTER" | grep -E -- "$1" | grep -vE -- "${2:-^$}" | sort | paste -sd ',' -; }
           FILL_FAILURES=""
           fill_arch() {
@@ -1069,7 +1092,8 @@ jobs:
           missing_fmts = [e for e in expected if e not in present]
           if attached:
               # One table row per package (platform + arch stay explicit).
-              gen = [f'| {plat} | {arch} | `{"." + f.rsplit(".", 1)[-1]}` | `{f}` |' for f in attached]
+              dry = ' (dry run)' if os.environ.get('DRY_RUN') else ''
+              gen = [f'| {plat} | {arch} | `{"." + f.rsplit(".", 1)[-1]}` | `{f}{dry}` |' for f in attached]
           else:
               gen = []
           gen += [f'| {plat} | {arch} | `{e}` | Build from source: `{manual}` |' for e in missing_fmts]
@@ -1219,7 +1243,17 @@ jobs:
             (cd existing-assets && sha256sum ./* > ../SHA256SUMS.txt)
             cat SHA256SUMS.txt
             # shellcheck disable=SC2046
-            gh release upload "$TAG" $FILES SHA256SUMS.txt -R "${{ github.repository }}" --clobber
+            case "$TAG" in
+              *.pre.*)
+                echo "::notice::pre-release dry run — staged assets verified locally, NOT uploaded:"
+                echo "$FILES"
+                echo "STAGED_CSV=$(basename -a $FILES | paste -sd ',' -)" >> "$GITHUB_ENV"
+                echo "DRY_RUN=1" >> "$GITHUB_ENV"
+                ;;
+              *)
+                gh release upload "$TAG" $FILES SHA256SUMS.txt -R "${{ github.repository }}" --clobber
+                ;;
+            esac
           fi
 
       - name: Fill macos notes slots and publish notes
@@ -1233,6 +1267,7 @@ jobs:
           # an arch already present from an earlier run counts as attached
           # even when its leg was skipped this run.
           ASSETS_AFTER=$(gh release view "$TAG" -R "${{ github.repository }}" --json assets --jq '.assets[].name')
+          if [ -n "${STAGED_CSV:-}" ]; then ASSETS_AFTER=$(printf '%s' "$STAGED_CSV" | tr ',' '\n'); fi
           list_arch() { echo "$ASSETS_AFTER" | grep -E -- "$1" | grep -vE -- "${2:-^$}" | sort | paste -sd ',' -; }
           FILL_FAILURES=""
           fill_arch() {
@@ -1258,7 +1293,8 @@ jobs:
           missing_fmts = [e for e in expected if e not in present]
           if attached:
               # One table row per package (platform + arch stay explicit).
-              gen = [f'| {plat} | {arch} | `{"." + f.rsplit(".", 1)[-1]}` | `{f}` |' for f in attached]
+              dry = ' (dry run)' if os.environ.get('DRY_RUN') else ''
+              gen = [f'| {plat} | {arch} | `{"." + f.rsplit(".", 1)[-1]}` | `{f}{dry}` |' for f in attached]
           else:
               gen = []
           gen += [f'| {plat} | {arch} | `{e}` | Build from source: `{manual}` |' for e in missing_fmts]
@@ -1551,7 +1587,17 @@ jobs:
             cp -v staged/* existing-assets/
             (cd existing-assets && sha256sum ./* > ../SHA256SUMS.txt)
             # shellcheck disable=SC2046
-            gh release upload "$TAG" $FILES SHA256SUMS.txt -R "${{ github.repository }}" --clobber
+            case "$TAG" in
+              *.pre.*)
+                echo "::notice::pre-release dry run — staged assets verified locally, NOT uploaded:"
+                echo "$FILES"
+                echo "STAGED_CSV=$(basename -a $FILES | paste -sd ',' -)" >> "$GITHUB_ENV"
+                echo "DRY_RUN=1" >> "$GITHUB_ENV"
+                ;;
+              *)
+                gh release upload "$TAG" $FILES SHA256SUMS.txt -R "${{ github.repository }}" --clobber
+                ;;
+            esac
           fi
 
       - name: Fill android notes slot and publish notes
@@ -1566,6 +1612,7 @@ jobs:
             exit 0
           fi
           ASSETS_AFTER=$(gh release view "$TAG" -R "${{ github.repository }}" --json assets --jq '.assets[].name')
+          if [ -n "${STAGED_CSV:-}" ]; then ASSETS_AFTER=$(printf '%s' "$STAGED_CSV" | tr ',' '\n'); fi
           ATTACHED_CSV=$(echo "$ASSETS_AFTER" | grep -E -- '-android\.(apk|aab)$' | sort | paste -sd ',' - || true)
           SLOT_NAME=android-apk HEADING='## 📦 Assets' ARCH_LABEL='apk/aab' MATCH_REGEX='-android\.(apk|aab)$' \
           MANUAL_CMD='npx tauri android build --apk --aab' ATTACHED_CSV="$ATTACHED_CSV" RUN_URL="$RUN_URL" \
@@ -1585,7 +1632,8 @@ jobs:
           present = {'.' + f.rsplit('.', 1)[-1] for f in attached}
           missing_fmts = [e for e in expected if e not in present]
           if attached:
-              gen = [f'| {plat} | {arch} | `{"." + f.rsplit(".", 1)[-1]}` | `{f}` |' for f in attached]
+              dry = ' (dry run)' if os.environ.get('DRY_RUN') else ''
+              gen = [f'| {plat} | {arch} | `{"." + f.rsplit(".", 1)[-1]}` | `{f}{dry}` |' for f in attached]
           else:
               gen = []
           gen += [f'| {plat} | {arch} | `{e}` | Build from source: `{manual}` |' for e in missing_fmts]
@@ -1681,7 +1729,17 @@ jobs:
             (cd existing-assets && sha256sum ./* > ../SHA256SUMS.txt)
             cat SHA256SUMS.txt
             # shellcheck disable=SC2046
-            gh release upload "$TAG" $FILES SHA256SUMS.txt -R "${{ github.repository }}" --clobber
+            case "$TAG" in
+              *.pre.*)
+                echo "::notice::pre-release dry run — staged assets verified locally, NOT uploaded:"
+                echo "$FILES"
+                echo "STAGED_CSV=$(basename -a $FILES | paste -sd ',' -)" >> "$GITHUB_ENV"
+                echo "DRY_RUN=1" >> "$GITHUB_ENV"
+                ;;
+              *)
+                gh release upload "$TAG" $FILES SHA256SUMS.txt -R "${{ github.repository }}" --clobber
+                ;;
+            esac
           fi
 
       - name: Fill ios notes slot and publish notes
@@ -1696,6 +1754,7 @@ jobs:
             exit 0
           fi
           ASSETS_AFTER=$(gh release view "$TAG" -R "${{ github.repository }}" --json assets --jq '.assets[].name')
+          if [ -n "${STAGED_CSV:-}" ]; then ASSETS_AFTER=$(printf '%s' "$STAGED_CSV" | tr ',' '\n'); fi
           ATTACHED_CSV=$(echo "$ASSETS_AFTER" | grep -E -- '-ios\.ipa$' | sort | paste -sd ',' - || true)
           SLOT_NAME=ios-ipa HEADING='## 📦 Assets' ARCH_LABEL='ipa' MATCH_REGEX='-ios\.ipa$' \
           MANUAL_CMD='npx tauri ios build --target aarch64 --no-sign' ATTACHED_CSV="$ATTACHED_CSV" RUN_URL="$RUN_URL" \
@@ -1715,7 +1774,8 @@ jobs:
           present = {'.' + f.rsplit('.', 1)[-1] for f in attached}
           missing_fmts = [e for e in expected if e not in present]
           if attached:
-              gen = [f'| {plat} | {arch} | `{"." + f.rsplit(".", 1)[-1]}` | `{f}` |' for f in attached]
+              dry = ' (dry run)' if os.environ.get('DRY_RUN') else ''
+              gen = [f'| {plat} | {arch} | `{"." + f.rsplit(".", 1)[-1]}` | `{f}{dry}` |' for f in attached]
           else:
               gen = []
           gen += [f'| {plat} | {arch} | `{e}` | Build from source: `{manual}` |' for e in missing_fmts]
@@ -1792,6 +1852,9 @@ jobs:
           RUN_URL: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -uo pipefail
+          case "$TAG" in
+            *.pre.*) echo "::notice::pre-release — dry-run attach results already recorded by attach jobs; skipping final slot sweep."; exit 0 ;;
+          esac
           mkdir -p final-assets
           gh release download "$TAG" -R "${{ github.repository }}" -D final-assets --clobber || true
           rm -f final-assets/SHA256SUMS.txt
@@ -1804,6 +1867,7 @@ jobs:
           # an arch already present from an earlier run counts as attached
           # even when its leg was skipped this run.
           ASSETS_AFTER=$(gh release view "$TAG" -R "${{ github.repository }}" --json assets --jq '.assets[].name')
+          if [ -n "${STAGED_CSV:-}" ]; then ASSETS_AFTER=$(printf '%s' "$STAGED_CSV" | tr ',' '\n'); fi
           list_arch() { echo "$ASSETS_AFTER" | grep -E -- "$1" | grep -vE -- "${2:-^$}" | sort | paste -sd ',' -; }
           FILL_FAILURES=""
           fill_arch() {
@@ -1829,7 +1893,8 @@ jobs:
           missing_fmts = [e for e in expected if e not in present]
           if attached:
               # One table row per package (platform + arch stay explicit).
-              gen = [f'| {plat} | {arch} | `{"." + f.rsplit(".", 1)[-1]}` | `{f}` |' for f in attached]
+              dry = ' (dry run)' if os.environ.get('DRY_RUN') else ''
+              gen = [f'| {plat} | {arch} | `{"." + f.rsplit(".", 1)[-1]}` | `{f}{dry}` |' for f in attached]
           else:
               gen = []
           gen += [f'| {plat} | {arch} | `{e}` | Build from source: `{manual}` |' for e in missing_fmts]
