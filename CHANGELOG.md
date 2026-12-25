@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Changed
 
 - **Holiday icon switching restored (all platforms):** seasonal icons apply automatically again — Windows (Task Scheduler + shortcut repointing), Linux (systemd user timer + XDG desktop-entry shadow), macOS (Dock tile while running), Android (launcher activity-alias), and iOS (alternate app icon). The variant `.ico` files continue to ship inside the exe and as standalone files for manual shortcut use.
+- **Downloads: manual-only with embedded metadata:** the official bulk-endpoint fallback is removed (its archives carry no metadata, and per-page manual downloading is faster); CBZ downloads now pack a `metadata.json` entry (id, title, page count, tags, download date) alongside the pages.
 
 ## [0.9.1] - 2026-12-25
 

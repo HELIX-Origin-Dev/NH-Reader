@@ -32,7 +32,7 @@ import { appDataDir, appLocalDataDir, join as pathJoin } from '@tauri-apps/api/p
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { fetch as httpFetch } from '@tauri-apps/plugin-http';
 import { open as dialogOpen, save as dialogSave } from '@tauri-apps/plugin-dialog';
-import { exists, mkdir, open as openFile, readDir, readFile, remove, writeFile } from '@tauri-apps/plugin-fs';
+import { exists, mkdir, open as openFile, readDir, readFile, writeFile } from '@tauri-apps/plugin-fs';
 import { openPath, openUrl } from '@tauri-apps/plugin-opener';
 import { register as registerShortcut, unregister as unregisterShortcut } from '@tauri-apps/plugin-global-shortcut';
 import { check as checkUpdater, type Update } from '@tauri-apps/plugin-updater';
@@ -1118,11 +1118,10 @@ async function apiGetFeedPage(req: NhFeedPageRequest): Promise<NhFeedPageRespons
 
 // ── Local CBZ packer (manual fast path) ───────────────────────────────
 // Per-page parallel fetching is faster in practice than the single-
-// stream bulk transfer, but nhentai advises against manual downloading
-// for rate-limit reasons — so the manager tries manual first (modest
-// concurrency + shared throttle + mirror fallthrough + backoff) and
-// falls back to the official bulk endpoint on failure (see
-// executeJob). Packing streams chunk-by-chunk to disk with yields.
+// stream bulk transfer; the bulk endpoint fallback was dropped
+// 2026-12-25 (its archives carry no metadata, and the manual path
+// below provides metadata + speed). Packing streams chunk-by-chunk
+// to disk with yields.
 
 const CRC_TABLE = (() => {
   const table = new Uint32Array(256);
@@ -1212,73 +1211,7 @@ async function packCbzToFile(outputPath: string, entries: CbzEntry[]): Promise<n
   }
 }
 
-// ── Bulk download (nhentai official endpoint) + ZIP/CBZ reader ──
-// Downloads use nhentai's own bulk endpoint (OpenAPI:
-// POST /galleries/{id}/download?format=zip|cbz returns a short-lived
-// {url, expires_at}) instead of fetching every page and packing a CBZ
-// locally. The archive streams to disk chunk-by-chunk (throttled,
-// cancellable, yields to the event loop); folder downloads extract
-// the bulk ZIP. Offline reading parses the same archives.
-
-/** Issue a fresh short-lived bulk-download URL for a gallery. */
-async function issueBulkDownloadUrl(galleryId: number, format: 'zip' | 'cbz'): Promise<string> {
-  const reply = await requestJson<{ url: string; expires_at: number }>(
-    `/galleries/${galleryId}/download?format=${format}`,
-    { method: 'POST' }
-  );
-  if (!reply?.url) throw new Error('nhentai returned no download URL.');
-  return reply.url;
-}
-
-/**
- * Stream a bulk archive URL to destPath. Chunked writes with throttle
- * pacing and cooperative cancellation; progress emits are rate-limited
- * (≤1 per 250ms) so the UI thread stays free. Returns bytes written.
- */
-async function streamBulkToFile(
-  job: DownloadJob,
-  url: string,
-  destPath: string,
-  totalPages: number,
-  startedAt: number
-): Promise<number> {
-  const res = await httpFetch(url, { headers: { Referer: 'https://nhentai.net/' } });
-  if (!res.ok) throw new Error(`bulk download HTTP ${res.status}`);
-  const total = Number(res.headers.get('content-length') ?? 0) || 0;
-  if (!res.body) throw new Error('bulk download returned no body.');
-  const reader = res.body.getReader();
-  const handle = await openFile(destPath, { create: true, write: true, truncate: true });
-  let received = 0;
-  let lastEmit = 0;
-  try {
-    for (;;) {
-      if (job.cancelled) {
-        await reader.cancel().catch(() => undefined);
-        throw new Error('cancelled');
-      }
-      const { done, value } = await reader.read();
-      if (done) break;
-      if (!value) continue;
-      await handle.write(value);
-      received += value.length;
-      await applyThrottle(value.length);
-      const now = Date.now();
-      if (now - lastEmit >= 250) {
-        lastEmit = now;
-        job.progress.completedPages = total > 0 ? Math.min(totalPages, Math.round((received / total) * totalPages)) : job.progress.completedPages;
-        job.progress.speedBps = Math.round(received / Math.max(0.2, (now - startedAt) / 1000));
-        emitProgress(job.progress);
-      }
-    }
-  } finally {
-    await handle.close().catch(() => undefined);
-  }
-  if (job.cancelled) {
-    await remove(destPath).catch(() => undefined);
-    throw new Error('cancelled');
-  }
-  return received;
-}
+// ── ZIP/CBZ reader ─────────────────────────────────────────────
 
 interface CbzIndexEntry {
   name: string;
@@ -1545,60 +1478,38 @@ async function executeJob(job: DownloadJob): Promise<void> {
         emitProgress(progress);
         await yieldTurn();
         outputPath = await pathJoin(baseDir, `${folderName}.cbz`);
-        const entries = results.filter((r): r is CbzEntry => Boolean(r));
-        totalSize = await packCbzToFile(outputPath, entries);
+        const pageEntries = results.filter((r): r is CbzEntry => Boolean(r));
+        // Metadata rides inside the CBZ (readers filter by image
+        // extension, so this entry is invisible to the page list);
+        // the bulk endpoint was dropped 2026-12-25 precisely because
+        // its archives carry no metadata and manual is faster.
+        const metadataEntry: CbzEntry = {
+          name: 'metadata.json',
+          data: new TextEncoder().encode(
+            JSON.stringify(
+              {
+                id: gallery.id,
+                title: gallery.title,
+                num_pages: gallery.num_pages,
+                tags: gallery.tags,
+                downloadedAt: new Date().toISOString(),
+              },
+              null,
+              2,
+            ),
+          ),
+        };
+        totalSize = await packCbzToFile(outputPath, [metadataEntry, ...pageEntries]);
       }
     };
 
     try {
       await manualDownload();
     } catch (manualErr) {
-      if (job.cancelled) return;
-      // Bulk fallback: nhentai's official single-request archive.
-      // Reached when manual fetching fails (rate limits, exhausted
-      // mirrors); the normal retry policy applies if this also fails.
-      progress.completedPages = 0;
-      progress.error = undefined;
-      progress.status = 'downloading';
-      emitProgress(progress);
-      totalSize = 0;
-      try {
-        if (format === 'cbz') {
-          outputPath = await pathJoin(baseDir, `${folderName}.cbz`);
-          const url = await issueBulkDownloadUrl(gallery.id, 'cbz');
-          totalSize = await streamBulkToFile(job, url, outputPath, gallery.pages.length, startedAt);
-        } else {
-          const zipPath = await pathJoin(baseDir, `.${folderName}.zip.part`);
-          try {
-            const url = await issueBulkDownloadUrl(gallery.id, 'zip');
-            await streamBulkToFile(job, url, zipPath, gallery.pages.length, startedAt);
-            if (job.cancelled) return;
-            const archive = await readFile(zipPath);
-            const entries = parseZipIndex(archive);
-            if (entries.length === 0) throw new Error('bulk ZIP contained no image pages.');
-            let extracted = 0;
-            for (const entry of entries) {
-              if (job.cancelled) return;
-              const data = await zipEntryData(archive, entry);
-              if (!data) continue;
-              const baseName = entry.name.split('/').pop()?.trim() || `${extracted + 1}.img`;
-              const safeName = sanitizeFileName(baseName) || `${extracted + 1}.img`;
-              await writeFile(await pathJoin(targetFolder, safeName), data);
-              extracted += 1;
-              totalSize += data.length;
-              progress.completedPages = extracted;
-              progress.speedBps = Math.round(totalSize / Math.max(0.2, (Date.now() - startedAt) / 1000));
-              emitProgress(progress);
-              await yieldTurn();
-            }
-            if (extracted === 0) throw new Error('bulk ZIP contained no readable image pages.');
-          } finally {
-            await remove(zipPath).catch(() => undefined);
-          }
-        }
-      } catch {
-        throw manualErr;
-      }
+      // No bulk fallback: the official bulk archive carries no
+      // metadata and the manual path is faster; the normal retry
+      // policy applies to manual failures (rate limits, mirrors).
+      throw manualErr;
     }
     if (job.cancelled) return;
 
