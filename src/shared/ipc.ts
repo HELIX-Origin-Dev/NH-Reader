@@ -16,6 +16,7 @@
  */
 import type {
   AppInfo,
+  AppUpdateInfo,
   AppSettings,
   AuthState,
   CacheStats,
@@ -150,6 +151,9 @@ export interface DesktopBridge {
     getInfo: () => Promise<AppInfo>;
     openExternal: (url: string) => Promise<boolean>;
     quit: () => Promise<void>;
+    checkForUpdate: () => Promise<AppUpdateInfo | null>;
+    installUpdate: (onProgress?: (percent: number) => void) => Promise<boolean>;
+    notifyUpdate: (version: string) => Promise<void>;
   };
 
   window: {

@@ -35,6 +35,8 @@ import { open as dialogOpen, save as dialogSave } from '@tauri-apps/plugin-dialo
 import { exists, mkdir, open as openFile, readDir, readFile, remove, writeFile } from '@tauri-apps/plugin-fs';
 import { openPath, openUrl } from '@tauri-apps/plugin-opener';
 import { register as registerShortcut, unregister as unregisterShortcut } from '@tauri-apps/plugin-global-shortcut';
+import { check as checkUpdater, type Update } from '@tauri-apps/plugin-updater';
+import { isPermissionGranted, requestPermission, sendNotification } from '@tauri-apps/plugin-notification';
 import { DEFAULT_CDN_CONFIG, enrichDetailUrls, enrichSummaryUrls, getImageMirrorUrls, getThumbMirrorUrls } from '../shared/cdn';
 import { buildSearchQuery, DEFAULT_FILTER_SETTINGS, filterGalleries } from '../shared/filterEngine';
 import type { DesktopBridge } from '../shared/ipc';
@@ -190,6 +192,7 @@ function defaultSettings(dirs: Dirs): AppSettings {
     prodLogLevel: null,
     bossKey: 'CommandOrControl+Shift+H',
     pinEnabled: false,
+    notificationsEnabled: false,
     ageGateDob: null,
     rememberLogin: false,
     downloadFormat: 'cbz',
@@ -1912,6 +1915,10 @@ function commitSettings(next: AppSettings): AppSettings {
 
 // ── Bridge ────────────────────────────────────────────────────────────────
 
+// The update found by the most recent check, held for installUpdate
+// so the banner's Install button acts on exactly what was checked.
+let pendingAppUpdate: Update | null = null;
+
 const bridge: DesktopBridge = {
   app: {
     getInfo: async (): Promise<AppInfo> => {
@@ -1946,6 +1953,51 @@ const bridge: DesktopBridge = {
     },
     quit: async () => {
       await getCurrentWindow().close();
+    },
+    checkForUpdate: async () => {
+      try {
+        const update = await checkUpdater();
+        if (!update) return null;
+        pendingAppUpdate = update;
+        return { version: update.version, notes: update.body ?? '', date: update.date ?? '' };
+      } catch {
+        return null;
+      }
+    },
+    installUpdate: async (onProgress?: (percent: number) => void) => {
+      try {
+        if (!pendingAppUpdate) {
+          pendingAppUpdate = await checkUpdater();
+          if (!pendingAppUpdate) return false;
+        }
+        let downloaded = 0;
+        let total = 0;
+        await pendingAppUpdate.downloadAndInstall((event) => {
+          if (event.event === 'Started') {
+            total = event.data.contentLength ?? 0;
+          } else if (event.event === 'Progress') {
+            downloaded += event.data.chunkLength;
+            onProgress?.(total > 0 ? Math.round((downloaded / total) * 100) : 0);
+          }
+        });
+        await invoke('relaunch_app').catch(() => undefined);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    notifyUpdate: async (version: string) => {
+      try {
+        let granted = await isPermissionGranted();
+        if (!granted) granted = (await requestPermission()) === 'granted';
+        if (!granted) return;
+        sendNotification({
+          title: 'NH Reader update available',
+          body: `Version ${version} is ready to install.`,
+        });
+      } catch {
+        // Notifications are best-effort; the in-app banner still shows.
+      }
     },
   },
 

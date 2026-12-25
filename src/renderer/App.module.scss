@@ -497,6 +497,22 @@
 }
 
 // ── Notice (no desktop bridge) ─────────────────────────────────────────────
+// Slim full-width strip under the top bar when an app update is
+// available (opt-in install; dismiss remembers the version).
+.updateBanner {
+  display: flex;
+  align-items: center;
+  gap: t.$space-3;
+  padding: t.$space-2 t.$space-3;
+  background: t.$gradient-bar-top;
+  border-bottom: 1px solid t.$color-border-strong;
+  font-size: t.$font-size-sm;
+
+  span {
+    flex: 1;
+  }
+}
+
 .notice {
   max-width: 42rem;
   padding: t.$space-6;

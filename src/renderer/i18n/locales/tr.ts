@@ -2,6 +2,14 @@ import type { Messages } from './en';
 
 /** Turkish — Türkçe. */
 export const tr: Messages = {
+  'update.available': 'Update available: version {version}',
+  'update.install': 'Download & install',
+  'update.installing': 'Installing… {percent}%',
+  'update.dismiss': 'Dismiss',
+  'update.check': 'Check for updates',
+  'update.checking': 'Checking for updates…',
+  'update.upToDate': 'You are up to date.',
+  'settings.notifications': 'Desktop notifications for updates',
   'nav.library': 'Kitaplık',
   'nav.browse': 'Göz At',
   'nav.settings': 'Ayarlar',

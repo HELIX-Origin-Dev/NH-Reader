@@ -2,6 +2,14 @@ import type { Messages } from './en';
 
 /** Hebrew — עברית (RTL). */
 export const he: Messages = {
+  'update.available': 'Update available: version {version}',
+  'update.install': 'Download & install',
+  'update.installing': 'Installing… {percent}%',
+  'update.dismiss': 'Dismiss',
+  'update.check': 'Check for updates',
+  'update.checking': 'Checking for updates…',
+  'update.upToDate': 'You are up to date.',
+  'settings.notifications': 'Desktop notifications for updates',
   'nav.library': 'הספרייה',
   'nav.browse': 'גלישה',
   'nav.settings': 'הגדרות',

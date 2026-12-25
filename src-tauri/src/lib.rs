@@ -282,6 +282,7 @@ pub fn run() {
             store::secure_set,
             store::secure_delete,
             store::fs_allow_dir,
+            store::relaunch_app,
             store::system_accent,
             store::system_colors,
         ])

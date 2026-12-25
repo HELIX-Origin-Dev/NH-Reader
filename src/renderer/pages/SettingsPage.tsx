@@ -120,6 +120,7 @@ export function SettingsPage({
     patch({ bossKey: v || DEFAULT_BOSS_KEY });
   };
   const [cacheStats, setCacheStats] = useState<CacheStats | null>(null);
+  const [updateCheckStatus, setUpdateCheckStatus] = useState<string | null>(null);
   const [resetArmed, setResetArmed] = useState(false);
   const [cacheStatus, setCacheStatus] = useState('');
   useEffect(() => {
@@ -485,6 +486,39 @@ export function SettingsPage({
         <Panel title={t('settings.about')}>
           <Row label={t('settings.version')}>
             <span className={styles.plain}>{info?.version ?? '—'}</span>
+            <button
+              type="button"
+              className={styles.secondaryButton}
+              onClick={async () => {
+                setUpdateCheckStatus(t('update.checking'));
+                const found = await window.desktop?.app.checkForUpdate().catch(() => null);
+                setUpdateCheckStatus(
+                  found ? t('update.available', { version: found.version }) : t('update.upToDate'),
+                );
+              }}
+            >
+              {t('update.check')}
+            </button>
+          </Row>
+          {updateCheckStatus ? (
+            <Row label="">
+              <span className={styles.hint}>{updateCheckStatus}</span>
+            </Row>
+          ) : null}
+          <Row label="">
+            <label className={styles.checkLabel}>
+              <input
+                type="checkbox"
+                data-testid="notifications-toggle"
+                checked={settings.notificationsEnabled ?? false}
+                onChange={(event) =>
+                  void window.desktop?.settings
+                    .update({ notificationsEnabled: event.target.checked })
+                    .then(onSettings)
+                }
+              />
+              {t('settings.notifications')}
+            </label>
           </Row>
           <Row label={t('settings.platform')}>
             <span className={styles.plain}>{info?.platform ?? '—'}</span>

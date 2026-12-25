@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowLeft, Compass, Download, LayoutGrid, Library, Settings } from 'lucide-react';
 import styles from './App.module.scss';
-import type { AppInfo, AppSettings, DownloadProgress, LibraryState } from '@shared/types';
+import type { AppInfo, AppSettings, AppUpdateInfo, DownloadProgress, LibraryState } from '@shared/types';
 import { isSupportedLocale } from '@shared/types';
 import { navSectionFor, routeToHash, surfaceKey } from './app/route';
 import { useIsMobile } from './app/useIsMobile';
@@ -207,6 +207,28 @@ function Shell({
     if (pinArmedAtLaunch === null && settings) setPinArmedAtLaunch(settings.pinEnabled);
   }, [settings, pinArmedAtLaunch]);
   const locked = Boolean(settings?.pinEnabled && pinArmedAtLaunch && !unlocked);
+
+  // ── App update state (Tauri updater check, opt-in install) ───────────
+  const [appUpdate, setAppUpdate] = useState<AppUpdateInfo | null>(null);
+  const [updateInstallPct, setUpdateInstallPct] = useState<number | null>(null);
+  const appUpdateCheckedRef = useRef(false);
+  useEffect(() => {
+    if (!settings || appUpdateCheckedRef.current) return;
+    appUpdateCheckedRef.current = true;
+    const desktop = window.desktop;
+    if (!desktop) return;
+    void desktop.app
+      .checkForUpdate()
+      .then(async (info) => {
+        if (!info) return;
+        if (localStorage.getItem('nh.update.dismissed') === info.version) return;
+        setAppUpdate(info);
+        if (settings.notificationsEnabled) {
+          await desktop.app.notifyUpdate(info.version);
+        }
+      })
+      .catch(() => undefined);
+  }, [settings]);
 
   // ── Shell badge state (library / active downloads) ───────────────────
   const [library, setLibrary] = useState<LibraryState | null>(null);
@@ -600,6 +622,41 @@ function Shell({
         </div>
 
       </header>
+      ) : null}
+
+      {appUpdate ? (
+        <section className={styles.updateBanner} role="status">
+          <span>{t('update.available', { version: appUpdate.version })}</span>
+          <button
+            type="button"
+            className={styles.chromeButton}
+            disabled={updateInstallPct !== null}
+            onClick={() => {
+              setUpdateInstallPct(0);
+              void window.desktop?.app
+                .installUpdate((pct) => setUpdateInstallPct(pct))
+                .then((ok) => {
+                  if (!ok) setUpdateInstallPct(null);
+                });
+            }}
+          >
+            {updateInstallPct === null
+              ? t('update.install')
+              : t('update.installing', { percent: updateInstallPct })}
+          </button>
+          <button
+            type="button"
+            className={styles.chromeButton}
+            aria-label={t('update.dismiss')}
+            title={t('update.dismiss')}
+            onClick={() => {
+              localStorage.setItem('nh.update.dismissed', appUpdate.version);
+              setAppUpdate(null);
+            }}
+          >
+            ✕
+          </button>
+        </section>
       ) : null}
 
       {/* Back navigation is per-page now (components/BackButton.tsx in

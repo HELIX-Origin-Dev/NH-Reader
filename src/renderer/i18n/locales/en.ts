@@ -14,6 +14,14 @@
 export type PluralForms = Partial<Record<Intl.LDMLPluralRule, string>> & { other: string };
 export type MessageValue = string | PluralForms;
 export const en = {
+  'update.available': 'Update available: version {version}',
+  'update.install': 'Download & install',
+  'update.installing': 'Installing… {percent}%',
+  'update.dismiss': 'Dismiss',
+  'update.check': 'Check for updates',
+  'update.checking': 'Checking for updates…',
+  'update.upToDate': 'You are up to date.',
+  'settings.notifications': 'Desktop notifications for updates',
   'nav.library': 'Library',
   'nav.browse': 'Browse',
   'nav.settings': 'Settings',

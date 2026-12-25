@@ -355,6 +355,8 @@ export interface AppSettings {
   prodLogLevel: 'error' | 'warn' | 'info' | 'debug' | null;
   bossKey: string;
   pinEnabled: boolean;
+  /** Opt-in: allow OS desktop notifications (update alerts). Default off. */
+  notificationsEnabled?: boolean;
   /**
    * The user's own date of birth, used ONLY to pass nhentai's age gate
    * in the hidden browser window with the real date (never a made-up
@@ -435,6 +437,13 @@ export interface AppInfo {
   windowControls: 'native' | 'custom';
   /** True in the packaged production build (drives the mode log default). */
   isPackaged: boolean;
+}
+
+/** One available app update reported by the Tauri updater check. */
+export interface AppUpdateInfo {
+  version: string;
+  notes: string;
+  date: string;
 }
 
 // ── Narrowing helpers ─────────────────────────────────────────────────────
