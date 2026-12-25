@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>NHReader</id>
+  <name>NH Reader</name>
+  <developer>
+    <name>HELIX Origin</name>
+  </developer>
+  <summary>NHentai gallery reader and downloader</summary>
+  <description>
+    <p>NH Reader is a native desktop client for nhentai: browse and search galleries, manage favourites and collections, download galleries for offline reading, and read them in paged or webtoon mode.</p>
+  </description>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <url type="homepage">https://nh-reader.helix-origin.club</url>
+  <categories>
+    <category>Network</category>
+  </categories>
+  <icon type="stock">nh-reader</icon>
+  <provides>
+    <binary>nh-reader</binary>
+  </provides>
+</component>

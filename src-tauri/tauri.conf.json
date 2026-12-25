@@ -18,6 +18,18 @@
   },
   "bundle": {
     "publisher": "HELIX Origin",
+    "linux": {
+      "deb": {
+        "files": {
+          "/usr/share/metainfo/NHReader.metainfo.xml": "metainfo/NHReader.metainfo.xml"
+        }
+      },
+      "rpm": {
+        "files": {
+          "/usr/share/metainfo/NHReader.metainfo.xml": "metainfo/NHReader.metainfo.xml"
+        }
+      }
+    },
     "copyright": "Copyright © HELIX Origin",
     "shortDescription": "NHentai gallery reader and downloader",
     "longDescription": "NH Reader is a native desktop client for nhentai: browse and search galleries, manage favourites and collections, download galleries for offline reading, and read them in paged or webtoon mode.",
