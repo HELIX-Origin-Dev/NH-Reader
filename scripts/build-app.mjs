@@ -61,6 +61,7 @@ const tauriMerge = configPath
 
 const OUT =
   process.env.NH_BUILD_OUT ||
+  process.env.HELIX_BUILD_OUT ||
   path.join(root, '..', 'profile-test', 'NHReaderApp');
 const version = readFileSync(path.join(root, 'VERSION'), 'utf8').trim();
 // Identifier comes from the template conf (source of truth) — older

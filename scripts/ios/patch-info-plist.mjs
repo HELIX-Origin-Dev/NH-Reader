@@ -35,6 +35,19 @@ function findFile(root, name) {
   return null;
 }
 
+function findDir(root, name) {
+  if (!fs.existsSync(root)) return null;
+  for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
+    const p = path.join(root, entry.name);
+    if (entry.isDirectory()) {
+      if (entry.name === name) return p;
+      const hit = findDir(p, name);
+      if (hit) return hit;
+    }
+  }
+  return null;
+}
+
 if (!findFile(appleRoot, 'Info.plist')) {
   execFileSync(process.platform === 'win32' ? 'npx.cmd' : 'npx', ['tauri', 'ios', 'init'], {
     cwd: repoRoot,
@@ -43,8 +56,11 @@ if (!findFile(appleRoot, 'Info.plist')) {
 }
 const plistPath = findFile(appleRoot, 'Info.plist');
 if (!plistPath) throw new Error(`Info.plist not found under ${appleRoot}`);
-const assetsDir = path.join(path.dirname(plistPath), 'Assets.xcassets');
-if (!fs.existsSync(assetsDir)) throw new Error(`Assets.xcassets not found next to ${plistPath}`);
+const assetsDir = [
+  path.join(path.dirname(plistPath), 'Assets.xcassets'),
+  path.join(appleRoot, 'Assets.xcassets'),
+].find((candidate) => fs.existsSync(candidate)) || findDir(appleRoot, 'Assets.xcassets');
+if (!assetsDir) throw new Error(`Assets.xcassets not found under ${appleRoot}`);
 
 const VARIANTS = [
   ['AppIcon-Christmas', 'christmas'],
