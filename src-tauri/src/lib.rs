@@ -131,6 +131,7 @@ fn to_accelerator(key: &str) -> String {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let options = options::load();
+    platform::prepare_platform_identity(&options.app_name());
     apply_startup_env(&options);
     install_crash_hook(options.crash_reporter.clone());
 
@@ -283,6 +284,7 @@ pub fn run() {
             store::secure_delete,
             store::fs_allow_dir,
             store::relaunch_app,
+            store::install_layout,
             store::system_accent,
             store::system_colors,
         ])

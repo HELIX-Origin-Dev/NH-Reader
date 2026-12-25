@@ -1970,6 +1970,16 @@ const bridge: DesktopBridge = {
           pendingAppUpdate = await checkUpdater();
           if (!pendingAppUpdate) return false;
         }
+        // deb/rpm installs have no signed updater artifact (the
+        // bundler only signs AppImage/NSIS/DMG payloads): send the
+        // user to the release page to install the new package there.
+        const layout = await invoke<string>('install_layout').catch(() => 'portable');
+        if (layout === 'package') {
+          await openUrl(
+            `https://github.com/HELIX-Origin-Dev/NH-Reader/releases/tag/v${pendingAppUpdate.version}`,
+          ).catch(() => undefined);
+          return false;
+        }
         let downloaded = 0;
         let total = 0;
         await pendingAppUpdate.downloadAndInstall((event) => {

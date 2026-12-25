@@ -18,16 +18,19 @@
   },
   "bundle": {
     "publisher": "HELIX Origin",
+    "homepage": "https://nh-reader.helix-origin.club",
     "category": "Entertainment",
     "license": "MIT",
     "licenseFile": "../LICENSE",
     "linux": {
       "deb": {
+        "desktopTemplate": "linux/NHReader.desktop",
         "files": {
           "/usr/share/metainfo/NHReader.metainfo.xml": "metainfo/NHReader.metainfo.xml"
         }
       },
       "rpm": {
+        "desktopTemplate": "linux/NHReader.desktop",
         "files": {
           "/usr/share/metainfo/NHReader.metainfo.xml": "metainfo/NHReader.metainfo.xml"
         }

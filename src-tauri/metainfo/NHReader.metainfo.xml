@@ -2,8 +2,7 @@
 <component type="desktop-application">
   <id>com.helixorigin.nhreader</id>
   <name>NH Reader</name>
-  <developer>
-    <id>helix-origin.club</id>
+  <developer id="club.helix-origin">
     <name>HELIX Origin</name>
   </developer>
   <summary>NHentai gallery reader and downloader</summary>
