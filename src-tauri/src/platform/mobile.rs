@@ -50,6 +50,7 @@ pub fn apply_alternate_icon(variant: Option<crate::holiday::Variant>) {
     let name: Option<&str> = match variant {
         Some(crate::holiday::Variant::Christmas) => Some("AppIcon-Christmas"),
         Some(crate::holiday::Variant::NewYear) => Some("AppIcon-NewYear"),
+        Some(crate::holiday::Variant::Halloween) => Some("AppIcon-Halloween"),
         None => None,
     };
     unsafe {
@@ -194,11 +195,12 @@ mod android_impl {
         })
     }
 
-    const ALIASES: [&str; 4] = [
+    const ALIASES: [&str; 5] = [
         "AliasDefault",
         "AliasDefaultClone",
         "AliasChristmas",
         "AliasNewYear",
+        "AliasHalloween",
     ];
 
     /// Effective enabled state: explicit ENABLED, or DEFAULT with a
@@ -211,6 +213,7 @@ mod android_impl {
         let target = match variant {
             Some(crate::holiday::Variant::Christmas) => "AliasChristmas",
             Some(crate::holiday::Variant::NewYear) => "AliasNewYear",
+            Some(crate::holiday::Variant::Halloween) => "AliasHalloween",
             None => "AliasDefaultClone",
         };
         let _ = with_env(|env, ctx| {

@@ -73,6 +73,7 @@ $color-text-disabled: var(--color-text-disabled);
 // Only semantic success/warning/danger remain per-platform hexes
 // (each platform's own semantic colors), plus radii/fonts/buttons.
 :root {
+  color-scheme: dark;
   --color-bg: Canvas;
   --color-bg-raised: color-mix(in srgb, Canvas 92%, CanvasText);
   --color-surface: color-mix(in srgb, Canvas 88%, CanvasText);
@@ -119,6 +120,7 @@ $color-text-disabled: var(--color-text-disabled);
 }
 
 :root[data-theme='light'] {
+  color-scheme: light;
   // Dimmed light mode (user, 2026-12-23): stock light Canvas is often
   // full-bright white and eye-straining. Mix Canvas toward CanvasText
   // (both system anchors, no hardcoded hex) to take ~10% luminance off

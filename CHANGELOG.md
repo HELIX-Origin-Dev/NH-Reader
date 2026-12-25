@@ -6,19 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-### Changed
-
-- **Holiday icon switching restored (all platforms):** seasonal icons apply automatically again — Windows (Task Scheduler + shortcut repointing), Linux (systemd user timer + XDG desktop-entry shadow), macOS (Dock tile while running), Android (launcher activity-alias), and iOS (alternate app icon). The variant `.ico` files continue to ship inside the exe and as standalone files for manual shortcut use.
-- **Downloads: manual-only with embedded metadata:** the official bulk-endpoint fallback is removed (its archives carry no metadata, and per-page manual downloading is faster); CBZ downloads now pack a `metadata.json` entry (id, title, page count, tags, download date) alongside the pages.
-
 ## [0.9.1] - 2026-12-25
+
+### Added
+
+- **Halloween seasonal icons (Oct 1–31):** new Halloween icon variant wired across all 5 platforms (Windows, Linux hicolor, macOS, Android, iOS) alongside Christmas (Dec 1–25) and New Year (Dec 31 + Jan 1).
 
 ### Fixed
 
+- **System dark/light color mode & accent detection across all OSes and Linux DEs:** native color-mode detection now checks Windows `UISettings`, macOS `AppleInterfaceStyle`, and the full Linux chain (`GTK_THEME`, XDG Desktop Portal `org.freedesktop.appearance`, GNOME/Budgie `gsettings`, KDE `kdeglobals`, XFCE `xfconf-query`, Cinnamon/MATE, and GTK 3/4 `settings.ini`), paired with explicit CSS `color-scheme` and focus re-checks so Linux desktops (including Debian 13 KDE) match the active OS theme and accent color accurately.
 - **Non-Windows compile failures:** the Windows-only holiday icon `resource_id` is now cfg-gated to Windows (it was dead code under `-D warnings` on Linux/macOS), and the mobile holiday-icon loader is cfg-gated to desktop (it referenced the desktop-only holiday module on Android/iOS). All v0.9.9 non-Windows legs failed on these; Windows was unaffected.
 - **NSIS sidebar image renders:** `nsis/sidebar.bmp` was a BITMAPV4HEADER BMP, which NSIS MUI rejects at compile time (`warning 5040: Unsupported format`) and silently drops, leaving the installer welcome page blank. The BMP is rewritten with a classic BITMAPINFOHEADER (same pixels, 164x314x24); makensis now accepts and embeds it (verified locally).
 
 ### Changed
+
+- **Holiday icon switching restored (all platforms):** seasonal icons apply automatically again — Windows (Task Scheduler + shortcut repointing), Linux (systemd user timer + XDG desktop-entry shadow), macOS (Dock tile while running), Android (launcher activity-alias), and iOS (alternate app icon). The variant `.ico` files continue to ship inside the exe and as standalone files for manual shortcut use.
+- **Downloads: manual-only with embedded metadata:** the official bulk-endpoint fallback is removed (its archives carry no metadata, and per-page manual downloading is faster); CBZ downloads now pack a `metadata.json` entry (id, title, page count, tags, download date) alongside the pages.
+- **Regenerated stamped branding kit:** refreshed dark/light banners, social cards, and embedded vector logo assets.
 
 - **Holiday icons also shipped as files:** the Christmas/New Year `.ico` files now ship as bundle resources alongside the exe-embedded runtime-switching resources, so Windows users can point any shortcut at a holiday icon manually. Date-based switching itself stays in the app template (no background service).
 - **Windows holiday switching via Task Scheduler:** Windows registers a per-user scheduled task (daily + at-logon, least-privilege, no elevation) on first launch; its shipped PowerShell script repoints this app's shortcuts at the holiday icon on variant dates (Christmas Dec 1–25, New Year Dec 31 + Jan 1) and back to the default afterwards — so switching happens on boundary days even when the app never launches. The NSIS uninstaller removes the task (kept across updates). The same daily task also checks the app's official GitHub repo for the latest published release and records it in an app-data state file (surfaced in-app); its desktop balloon follows the app's notification toggle (enabled-marker file) like every other notification.

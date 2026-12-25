@@ -30,16 +30,22 @@
           "/usr/share/metainfo/NHReader.metainfo.xml": "metainfo/NHReader.metainfo.xml",
           "/usr/share/icons/hicolor/32x32/apps/nh-reader-christmas.png": "icons/holiday/hicolor/32x32/apps/nh-reader-christmas.png",
           "/usr/share/icons/hicolor/32x32/apps/nh-reader-new-year.png": "icons/holiday/hicolor/32x32/apps/nh-reader-new-year.png",
+          "/usr/share/icons/hicolor/32x32/apps/nh-reader-halloween.png": "icons/holiday/hicolor/32x32/apps/nh-reader-halloween.png",
           "/usr/share/icons/hicolor/48x48/apps/nh-reader-christmas.png": "icons/holiday/hicolor/48x48/apps/nh-reader-christmas.png",
           "/usr/share/icons/hicolor/48x48/apps/nh-reader-new-year.png": "icons/holiday/hicolor/48x48/apps/nh-reader-new-year.png",
+          "/usr/share/icons/hicolor/48x48/apps/nh-reader-halloween.png": "icons/holiday/hicolor/48x48/apps/nh-reader-halloween.png",
           "/usr/share/icons/hicolor/64x64/apps/nh-reader-christmas.png": "icons/holiday/hicolor/64x64/apps/nh-reader-christmas.png",
           "/usr/share/icons/hicolor/64x64/apps/nh-reader-new-year.png": "icons/holiday/hicolor/64x64/apps/nh-reader-new-year.png",
+          "/usr/share/icons/hicolor/64x64/apps/nh-reader-halloween.png": "icons/holiday/hicolor/64x64/apps/nh-reader-halloween.png",
           "/usr/share/icons/hicolor/128x128/apps/nh-reader-christmas.png": "icons/holiday/hicolor/128x128/apps/nh-reader-christmas.png",
           "/usr/share/icons/hicolor/128x128/apps/nh-reader-new-year.png": "icons/holiday/hicolor/128x128/apps/nh-reader-new-year.png",
+          "/usr/share/icons/hicolor/128x128/apps/nh-reader-halloween.png": "icons/holiday/hicolor/128x128/apps/nh-reader-halloween.png",
           "/usr/share/icons/hicolor/256x256/apps/nh-reader-christmas.png": "icons/holiday/hicolor/256x256/apps/nh-reader-christmas.png",
           "/usr/share/icons/hicolor/256x256/apps/nh-reader-new-year.png": "icons/holiday/hicolor/256x256/apps/nh-reader-new-year.png",
+          "/usr/share/icons/hicolor/256x256/apps/nh-reader-halloween.png": "icons/holiday/hicolor/256x256/apps/nh-reader-halloween.png",
           "/usr/share/icons/hicolor/512x512/apps/nh-reader-christmas.png": "icons/holiday/hicolor/512x512/apps/nh-reader-christmas.png",
-          "/usr/share/icons/hicolor/512x512/apps/nh-reader-new-year.png": "icons/holiday/hicolor/512x512/apps/nh-reader-new-year.png"
+          "/usr/share/icons/hicolor/512x512/apps/nh-reader-new-year.png": "icons/holiday/hicolor/512x512/apps/nh-reader-new-year.png",
+          "/usr/share/icons/hicolor/512x512/apps/nh-reader-halloween.png": "icons/holiday/hicolor/512x512/apps/nh-reader-halloween.png"
         }
       },
       "rpm": {
@@ -48,16 +54,22 @@
           "/usr/share/metainfo/NHReader.metainfo.xml": "metainfo/NHReader.metainfo.xml",
           "/usr/share/icons/hicolor/32x32/apps/nh-reader-christmas.png": "icons/holiday/hicolor/32x32/apps/nh-reader-christmas.png",
           "/usr/share/icons/hicolor/32x32/apps/nh-reader-new-year.png": "icons/holiday/hicolor/32x32/apps/nh-reader-new-year.png",
+          "/usr/share/icons/hicolor/32x32/apps/nh-reader-halloween.png": "icons/holiday/hicolor/32x32/apps/nh-reader-halloween.png",
           "/usr/share/icons/hicolor/48x48/apps/nh-reader-christmas.png": "icons/holiday/hicolor/48x48/apps/nh-reader-christmas.png",
           "/usr/share/icons/hicolor/48x48/apps/nh-reader-new-year.png": "icons/holiday/hicolor/48x48/apps/nh-reader-new-year.png",
+          "/usr/share/icons/hicolor/48x48/apps/nh-reader-halloween.png": "icons/holiday/hicolor/48x48/apps/nh-reader-halloween.png",
           "/usr/share/icons/hicolor/64x64/apps/nh-reader-christmas.png": "icons/holiday/hicolor/64x64/apps/nh-reader-christmas.png",
           "/usr/share/icons/hicolor/64x64/apps/nh-reader-new-year.png": "icons/holiday/hicolor/64x64/apps/nh-reader-new-year.png",
+          "/usr/share/icons/hicolor/64x64/apps/nh-reader-halloween.png": "icons/holiday/hicolor/64x64/apps/nh-reader-halloween.png",
           "/usr/share/icons/hicolor/128x128/apps/nh-reader-christmas.png": "icons/holiday/hicolor/128x128/apps/nh-reader-christmas.png",
           "/usr/share/icons/hicolor/128x128/apps/nh-reader-new-year.png": "icons/holiday/hicolor/128x128/apps/nh-reader-new-year.png",
+          "/usr/share/icons/hicolor/128x128/apps/nh-reader-halloween.png": "icons/holiday/hicolor/128x128/apps/nh-reader-halloween.png",
           "/usr/share/icons/hicolor/256x256/apps/nh-reader-christmas.png": "icons/holiday/hicolor/256x256/apps/nh-reader-christmas.png",
           "/usr/share/icons/hicolor/256x256/apps/nh-reader-new-year.png": "icons/holiday/hicolor/256x256/apps/nh-reader-new-year.png",
+          "/usr/share/icons/hicolor/256x256/apps/nh-reader-halloween.png": "icons/holiday/hicolor/256x256/apps/nh-reader-halloween.png",
           "/usr/share/icons/hicolor/512x512/apps/nh-reader-christmas.png": "icons/holiday/hicolor/512x512/apps/nh-reader-christmas.png",
-          "/usr/share/icons/hicolor/512x512/apps/nh-reader-new-year.png": "icons/holiday/hicolor/512x512/apps/nh-reader-new-year.png"
+          "/usr/share/icons/hicolor/512x512/apps/nh-reader-new-year.png": "icons/holiday/hicolor/512x512/apps/nh-reader-new-year.png",
+          "/usr/share/icons/hicolor/512x512/apps/nh-reader-halloween.png": "icons/holiday/hicolor/512x512/apps/nh-reader-halloween.png"
         }
       },
       "appimage": {
@@ -65,16 +77,22 @@
           "/usr/share/metainfo/NHReader.metainfo.xml": "metainfo/NHReader.metainfo.xml",
           "/usr/share/icons/hicolor/32x32/apps/nh-reader-christmas.png": "icons/holiday/hicolor/32x32/apps/nh-reader-christmas.png",
           "/usr/share/icons/hicolor/32x32/apps/nh-reader-new-year.png": "icons/holiday/hicolor/32x32/apps/nh-reader-new-year.png",
+          "/usr/share/icons/hicolor/32x32/apps/nh-reader-halloween.png": "icons/holiday/hicolor/32x32/apps/nh-reader-halloween.png",
           "/usr/share/icons/hicolor/48x48/apps/nh-reader-christmas.png": "icons/holiday/hicolor/48x48/apps/nh-reader-christmas.png",
           "/usr/share/icons/hicolor/48x48/apps/nh-reader-new-year.png": "icons/holiday/hicolor/48x48/apps/nh-reader-new-year.png",
+          "/usr/share/icons/hicolor/48x48/apps/nh-reader-halloween.png": "icons/holiday/hicolor/48x48/apps/nh-reader-halloween.png",
           "/usr/share/icons/hicolor/64x64/apps/nh-reader-christmas.png": "icons/holiday/hicolor/64x64/apps/nh-reader-christmas.png",
           "/usr/share/icons/hicolor/64x64/apps/nh-reader-new-year.png": "icons/holiday/hicolor/64x64/apps/nh-reader-new-year.png",
+          "/usr/share/icons/hicolor/64x64/apps/nh-reader-halloween.png": "icons/holiday/hicolor/64x64/apps/nh-reader-halloween.png",
           "/usr/share/icons/hicolor/128x128/apps/nh-reader-christmas.png": "icons/holiday/hicolor/128x128/apps/nh-reader-christmas.png",
           "/usr/share/icons/hicolor/128x128/apps/nh-reader-new-year.png": "icons/holiday/hicolor/128x128/apps/nh-reader-new-year.png",
+          "/usr/share/icons/hicolor/128x128/apps/nh-reader-halloween.png": "icons/holiday/hicolor/128x128/apps/nh-reader-halloween.png",
           "/usr/share/icons/hicolor/256x256/apps/nh-reader-christmas.png": "icons/holiday/hicolor/256x256/apps/nh-reader-christmas.png",
           "/usr/share/icons/hicolor/256x256/apps/nh-reader-new-year.png": "icons/holiday/hicolor/256x256/apps/nh-reader-new-year.png",
+          "/usr/share/icons/hicolor/256x256/apps/nh-reader-halloween.png": "icons/holiday/hicolor/256x256/apps/nh-reader-halloween.png",
           "/usr/share/icons/hicolor/512x512/apps/nh-reader-christmas.png": "icons/holiday/hicolor/512x512/apps/nh-reader-christmas.png",
-          "/usr/share/icons/hicolor/512x512/apps/nh-reader-new-year.png": "icons/holiday/hicolor/512x512/apps/nh-reader-new-year.png"
+          "/usr/share/icons/hicolor/512x512/apps/nh-reader-new-year.png": "icons/holiday/hicolor/512x512/apps/nh-reader-new-year.png",
+          "/usr/share/icons/hicolor/512x512/apps/nh-reader-halloween.png": "icons/holiday/hicolor/512x512/apps/nh-reader-halloween.png"
         }
       }
     },
@@ -95,6 +113,7 @@
     "resources": [
       "icons/holiday/christmas.ico",
       "icons/holiday/new-year.ico",
+      "icons/holiday/halloween.ico",
       "icons/holiday/holiday-icons.ps1",
       "icons/holiday/icns",
       "icons/holiday/ico",
@@ -117,5 +136,12 @@
       "signingIdentity": "-"
     }
   },
-  "plugins": {}
+  "plugins": {
+    "updater": {
+      "endpoints": [
+        "https://github.com/HELIX-Origin-Dev/NH-Reader/releases/latest/download/latest.json"
+      ],
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDI3OENEQzhGNEY2M0ZFQTkKUldTcC9tTlBqOXlNSjYwSzhSR0F6TjArQU8wcGh2TVBmdVlCejkyWmswZHgxZjl2M3BvemQxZEwK"
+    }
+  }
 }
