@@ -26,6 +26,7 @@
       "deb": {
         "changelog": "../CHANGELOG.md",
         "desktopTemplate": "linux/NHReader.desktop",
+        "postInstallScript": "linux/postinst.sh",
         "files": {
           "/usr/share/metainfo/NHReader.metainfo.xml": "metainfo/NHReader.metainfo.xml",
           "/usr/share/icons/hicolor/32x32/apps/nh-reader-christmas.png": "icons/holiday/hicolor/32x32/apps/nh-reader-christmas.png",
@@ -50,6 +51,7 @@
       },
       "rpm": {
         "desktopTemplate": "linux/NHReader.desktop",
+        "postInstallScript": "linux/postinst.sh",
         "files": {
           "/usr/share/metainfo/NHReader.metainfo.xml": "metainfo/NHReader.metainfo.xml",
           "/usr/share/icons/hicolor/32x32/apps/nh-reader-christmas.png": "icons/holiday/hicolor/32x32/apps/nh-reader-christmas.png",
