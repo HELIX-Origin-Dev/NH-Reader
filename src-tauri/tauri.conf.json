@@ -34,8 +34,7 @@
     ],
     "resources": [
       "icons/holiday/christmas.ico",
-      "icons/holiday/new-year.ico",
-      "icons/holiday/holiday-icons.ps1"
+      "icons/holiday/new-year.ico"
     ],
     "windows": {
       "webviewInstallMode": {

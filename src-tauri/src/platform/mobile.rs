@@ -26,13 +26,3 @@ pub fn apply_title_bar_style<'a, R: tauri::Runtime, M: Manager<R>>(
 ) -> WebviewWindowBuilder<'a, R, M> {
     builder
 }
-
-/// No holiday-variant runtime icon surface on mobile (launcher
-/// icons are static); the dispatcher never reaches this in
-/// practice because the holiday hook is desktop-only.
-#[cfg(desktop)]
-pub fn load_holiday_icon(
-    _variant: crate::holiday::Variant,
-) -> Option<tauri::image::Image<'static>> {
-    None
-}
