@@ -18,6 +18,7 @@
   </content_rating>
   <categories>
     <category>Network</category>
+    <category>AudioVideo</category>
   </categories>
   <icon type="stock">nh-reader</icon>
   <launchable type="desktop-id">NHReader.desktop</launchable>
