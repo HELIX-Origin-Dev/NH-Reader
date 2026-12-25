@@ -10,7 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - **Holiday auto-switching removed:** variant icons are no longer applied automatically — the startup icon swap, shortcut repointing, and the Windows scheduled task are gone. The Christmas/New Year `.ico` files still ship inside the exe and as standalone files for users who want to set them on shortcuts manually.
 
-## [0.9.10] - 2026-12-25
+## [0.9.1] - 2026-12-25
 
 ### Fixed
 

@@ -1,7 +1,7 @@
 {
   "name": "nh-reader",
   "private": true,
-  "version": "0.9.10",
+  "version": "0.9.1",
   "type": "module",
   "productName": "NH Reader",
   "description": "NH Reader — nhentai desktop reader built with Taurifier (Tauri v2 + React UI)",

@@ -25,7 +25,7 @@
     <binary>nh-reader</binary>
   </provides>
   <releases>
-    <release version="0.9.10" date="2026-12-25"/>
+    <release version="0.9.1" date="2026-12-25"/>
   </releases>
   <screenshots>
     <screenshot type="default">
