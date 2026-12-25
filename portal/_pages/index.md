@@ -68,6 +68,21 @@ flowchart LR
 
 ---
 
+## Screenshots
+
+<img alt="NH Reader dashboard, signed out" src="/assets/img/screenshots/dashboard.png" width="100%" />
+
+<details>
+<summary>More screenshots (adult content — click to expand)</summary>
+
+<img alt="NH Reader discover grid, signed out" src="/assets/img/screenshots/discover.jpg" width="100%" />
+
+<img alt="NH Reader dashboard hero, signed in" src="/assets/img/screenshots/dashboard-hero.jpg" width="100%" />
+
+</details>
+
+---
+
 ## Documentation Map
 
 ### User Guide
