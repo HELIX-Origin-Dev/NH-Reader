@@ -29,7 +29,7 @@
     "react-dom": "^19.1.0"
   },
   "devDependencies": {
-    "@helix-origin-dev/taurifier": ">=53.2.6",
+    "@helix-origin-dev/taurifier": ">=53.2.6 <54.0.0",
     "@tauri-apps/cli": "^2.0.0",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.0.0",
