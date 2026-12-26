@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-26
+
+### Removed
+
+- **Holiday icon switching:** removed seasonal holiday icon switching code, hooks, bundled assets, and the unused `chrono` dependency across all platforms (`postinst.sh` keeps cleanup of legacy holiday shadow `.desktop` files).
+
+### Fixed
+
+- **Linux Wayland window icon:** stopped stripping spaces in `set_gtk_program_name` so GTK `prgname` matches the packaged `NH Reader.desktop` entry on Wayland.
+
 ## [0.9.1] - 2026-12-25
 
 ### Added
