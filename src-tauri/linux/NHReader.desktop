@@ -7,7 +7,7 @@ Exec={{exec}}{{exec_arg}}
 Keywords=nhentai;gallery;reader;comic;manga;downloader;
 StartupWMClass=NHReader
 Icon={{icon}}
-Name={{name}}
+Name=NH Reader
 Terminal=false
 Type=Application
 {{#if mime_type}}
