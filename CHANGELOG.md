@@ -14,9 +14,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- **Linux holiday-shadow auto-removal & multi-distro categories:** added `src-tauri/linux/postinst.sh` (wired to deb/rpm `postInstallScript`), `--clear-holiday-icon`, and `$XDG_DATA_DIRS` system-entry refresh with symlink safety and atomic writes so stale user-shadow `.desktop` files are cleared automatically across Linux distros and flavors.
 - **Linux desktop menu categories:** updated the `.desktop` template, AppStream metainfo, and fallback desktop entry to declare `Categories=Network;AudioVideo;` so NH Reader appears under both **Internet** and **Multimedia** on FreeDesktop/KDE menus.
 - **System dark/light color mode & accent detection across all OSes and Linux DEs:** native color-mode detection now checks Windows `UISettings`, macOS `AppleInterfaceStyle`, and the full Linux chain (`GTK_THEME`, XDG Desktop Portal `org.freedesktop.appearance`, GNOME/Budgie `gsettings`, KDE `kdeglobals`, XFCE `xfconf-query`, Cinnamon/MATE, and GTK 3/4 `settings.ini`), paired with explicit CSS `color-scheme` and focus re-checks so Linux desktops (including Debian 13 KDE) match the active OS theme and accent color accurately.
-- **Non-Windows compile failures:** the Windows-only holiday icon `resource_id` is now cfg-gated to Windows (it was dead code under `-D warnings` on Linux/macOS), and the mobile holiday-icon loader is cfg-gated to desktop (it referenced the desktop-only holiday module on Android/iOS). All v0.9.9 non-Windows legs failed on these; Windows was unaffected.
+- **Non-Windows compile failures:** the Windows-only holiday icon `resource_id` is now cfg-gated to Windows (it was dead code under `-D warnings` on Linux/macOS), and the mobile holiday-icon loader is cfg-gated to desktop (it referenced the desktop-only holiday module on Android/iOS).
 - **NSIS sidebar image renders:** `nsis/sidebar.bmp` was a BITMAPV4HEADER BMP, which NSIS MUI rejects at compile time (`warning 5040: Unsupported format`) and silently drops, leaving the installer welcome page blank. The BMP is rewritten with a classic BITMAPINFOHEADER (same pixels, 164x314x24); makensis now accepts and embeds it (verified locally).
 
 ### Changed
@@ -29,69 +30,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Windows holiday switching via Task Scheduler:** Windows registers a per-user scheduled task (daily + at-logon, least-privilege, no elevation) on first launch; its shipped PowerShell script repoints this app's shortcuts at the holiday icon on variant dates (Christmas Dec 1–25, New Year Dec 31 + Jan 1) and back to the default afterwards — so switching happens on boundary days even when the app never launches. The NSIS uninstaller removes the task (kept across updates). The same daily task also checks the app's official GitHub repo for the latest published release and records it in an app-data state file (surfaced in-app); its desktop balloon follows the app's notification toggle (enabled-marker file) like every other notification.
 - **Build invocation cleaned up:** release legs pass `-p/-a/--bundle-targets` explicitly and `--config windows-signing.conf.json` (a plain Tauri merge config) when signing is prepared, instead of generating a consolidated `build.config.json`. Taurifier's `--config` no longer conflates builder keys with the Tauri merge.
 - **Release rollback:** the patch releases between v0.9.0 and this version shipped with incomplete download sets and have been withdrawn. This release resumes from v0.9.0 — the last complete release — and restores the full asset set, including the previously missing Linux x64 `.rpm`.
-
-## [0.9.9] - 2026-12-24
-
-### Fixed
-
-- **Outer installer signing after inner signing:** every Windows leg built and inner-signed successfully in v0.9.8, but the staged NSIS setup exe itself was left unsigned (`NotSigned`), so signature verification failed and no Windows artifacts were uploaded. The staged setup/MSI are now signed with osslsigncode after bundling (the same inner-then-outer order as the Electron builds); the earlier skip-outer-when-inner-configured gate is gone.
-
-### Changed
-
-- **New default icon:** the plated master (solid black tile, bevel, inset hairline) with the current nhentai art centred in the art area, icon sets regenerated from it.
-- **Holiday icon variants at runtime:** Christmas (Dec 1-25) and New Year (Dec 31 + Jan 1) variants are embedded in the exe and selected by the app itself at startup by local date — window/tray icons swap and Windows shortcuts repoint at the matching icon resource; default icon resumes outside those windows. The installer also gains the Taurifier sidebar image.
-
-## [0.9.8] - 2026-12-24
-
-### Fixed
-
-- **Unquoted sign-script path in the signing merge config:** single quotes around the absolute `sign-windows.ps1` path were passed through doubled by the bundler (`''D:\...\sign-windows.ps1''`), so pwsh rejected the argument and every Windows leg failed at inner signing (v0.9.7). The path now goes unquoted (runner workspace paths contain no spaces).
-
-## [0.9.7] - 2026-12-24
-
-### Fixed
-
-- **Absolute sign-script path in the signing merge config:** the bundler invokes the custom sign command from a working directory where the relative `scripts/sign-windows.ps1` path does not resolve, failing every Windows leg at inner signing (v0.9.6). The generated merge config now carries the absolute checkout path.
-
-## [0.9.6] - 2026-12-24
-
-### Fixed
-
-- **Custom Windows sign command skips foreign-arch PEs:** Tauri's built-in signtool signing fails the bundle on foreign-arch PE resources ("file format cannot be signed because it is not recognized"); signing now goes through `scripts/sign-windows.ps1`, which signs only host-arch PEs.
-- **Android builds retry transient Maven 429s** (3 attempts, 45s backoff), and Android/iOS attach jobs fail loudly when a needed platform staged nothing instead of passing with manual-build rows only.
-
-## [0.9.5] - 2026-12-24
-
-### Fixed
-
-- **Bundle directory resolved after the build:** the find-based bundle resolution ran before the build invocation, where the output dir does not exist yet — `find` exited 1 under `pipefail` and killed every desktop leg before compiling (v0.9.3 release). Resolution now runs after each branch's build, before the copies that consume it.
-
-## [0.9.4] - 2026-12-24
-
-### Fixed
-
-- **Complete PE version metadata on Windows binaries:** bundle publisher/copyright and purpose-written short/long descriptions are now set, so the app exe and installers carry CompanyName/LegalCopyright instead of empty metadata (which draws Defender static-analysis flags even when signed). Note upstream Tauri derives FileDescription from the product name; the descriptions complete the remaining metadata and bundle descriptions.
-
-## [0.9.3] - 2026-12-24
-
-### Changed
-
-- **Windows inner signing + consolidated build config:** release legs now sign the inner app exe during bundling (certificateThumbprint + RFC 3161 timestamp from the org codesigning secret via a CI-generated Tauri merge config) instead of only the outer installer afterwards, and desktop legs build through one consolidated `build.config.json` (platform/arch/bundleTargets + tauri merge) consumed via Taurifier's programmatic API. Taurifier lock bumped to 53.2.5.
-
-## [0.9.2] - 2026-12-24
-
-### Fixed
-
-- **Builder bundle dir resolved by search:** desktop legs copied bundles from a guessed `<Product With Spaces>-tauri` path, but the builder strips spaces on Linux (`NHReader-tauri`), failing the copy after a successful build. The bundle directory is now located with `find` over the builder output.
-- **Assets table hidden until filled:** publish emits only the heading and invisible slot markers; the table header and each platform's rows appear only when that platform's attach fill edits its dedicated slot (previously pending rows rendered as broken raw text around the markers).
-
-## [0.9.1] - 2026-12-24
-
-### Changed
-
-- **Dependencies:** chore(deps): bump @helix-origin-dev/taurifier to 53.2.4 (lockfile) (automated Dependabot patch release)
-
-## [Unreleased]
 
 ## [0.9.0] - 2026-12-23
 
