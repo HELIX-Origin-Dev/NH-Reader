@@ -28,77 +28,23 @@
         "desktopTemplate": "linux/NHReader.desktop",
         "postInstallScript": "linux/postinst.sh",
         "files": {
-          "/usr/share/metainfo/NHReader.metainfo.xml": "metainfo/NHReader.metainfo.xml",
-          "/usr/share/icons/hicolor/32x32/apps/nh-reader-christmas.png": "icons/holiday/hicolor/32x32/apps/nh-reader-christmas.png",
-          "/usr/share/icons/hicolor/32x32/apps/nh-reader-new-year.png": "icons/holiday/hicolor/32x32/apps/nh-reader-new-year.png",
-          "/usr/share/icons/hicolor/32x32/apps/nh-reader-halloween.png": "icons/holiday/hicolor/32x32/apps/nh-reader-halloween.png",
-          "/usr/share/icons/hicolor/48x48/apps/nh-reader-christmas.png": "icons/holiday/hicolor/48x48/apps/nh-reader-christmas.png",
-          "/usr/share/icons/hicolor/48x48/apps/nh-reader-new-year.png": "icons/holiday/hicolor/48x48/apps/nh-reader-new-year.png",
-          "/usr/share/icons/hicolor/48x48/apps/nh-reader-halloween.png": "icons/holiday/hicolor/48x48/apps/nh-reader-halloween.png",
-          "/usr/share/icons/hicolor/64x64/apps/nh-reader-christmas.png": "icons/holiday/hicolor/64x64/apps/nh-reader-christmas.png",
-          "/usr/share/icons/hicolor/64x64/apps/nh-reader-new-year.png": "icons/holiday/hicolor/64x64/apps/nh-reader-new-year.png",
-          "/usr/share/icons/hicolor/64x64/apps/nh-reader-halloween.png": "icons/holiday/hicolor/64x64/apps/nh-reader-halloween.png",
-          "/usr/share/icons/hicolor/128x128/apps/nh-reader-christmas.png": "icons/holiday/hicolor/128x128/apps/nh-reader-christmas.png",
-          "/usr/share/icons/hicolor/128x128/apps/nh-reader-new-year.png": "icons/holiday/hicolor/128x128/apps/nh-reader-new-year.png",
-          "/usr/share/icons/hicolor/128x128/apps/nh-reader-halloween.png": "icons/holiday/hicolor/128x128/apps/nh-reader-halloween.png",
-          "/usr/share/icons/hicolor/256x256/apps/nh-reader-christmas.png": "icons/holiday/hicolor/256x256/apps/nh-reader-christmas.png",
-          "/usr/share/icons/hicolor/256x256/apps/nh-reader-new-year.png": "icons/holiday/hicolor/256x256/apps/nh-reader-new-year.png",
-          "/usr/share/icons/hicolor/256x256/apps/nh-reader-halloween.png": "icons/holiday/hicolor/256x256/apps/nh-reader-halloween.png",
-          "/usr/share/icons/hicolor/512x512/apps/nh-reader-christmas.png": "icons/holiday/hicolor/512x512/apps/nh-reader-christmas.png",
-          "/usr/share/icons/hicolor/512x512/apps/nh-reader-new-year.png": "icons/holiday/hicolor/512x512/apps/nh-reader-new-year.png",
-          "/usr/share/icons/hicolor/512x512/apps/nh-reader-halloween.png": "icons/holiday/hicolor/512x512/apps/nh-reader-halloween.png"
+          "/usr/share/metainfo/NHReader.metainfo.xml": "metainfo/NHReader.metainfo.xml"
         }
       },
       "rpm": {
         "desktopTemplate": "linux/NHReader.desktop",
         "postInstallScript": "linux/postinst.sh",
         "files": {
-          "/usr/share/metainfo/NHReader.metainfo.xml": "metainfo/NHReader.metainfo.xml",
-          "/usr/share/icons/hicolor/32x32/apps/nh-reader-christmas.png": "icons/holiday/hicolor/32x32/apps/nh-reader-christmas.png",
-          "/usr/share/icons/hicolor/32x32/apps/nh-reader-new-year.png": "icons/holiday/hicolor/32x32/apps/nh-reader-new-year.png",
-          "/usr/share/icons/hicolor/32x32/apps/nh-reader-halloween.png": "icons/holiday/hicolor/32x32/apps/nh-reader-halloween.png",
-          "/usr/share/icons/hicolor/48x48/apps/nh-reader-christmas.png": "icons/holiday/hicolor/48x48/apps/nh-reader-christmas.png",
-          "/usr/share/icons/hicolor/48x48/apps/nh-reader-new-year.png": "icons/holiday/hicolor/48x48/apps/nh-reader-new-year.png",
-          "/usr/share/icons/hicolor/48x48/apps/nh-reader-halloween.png": "icons/holiday/hicolor/48x48/apps/nh-reader-halloween.png",
-          "/usr/share/icons/hicolor/64x64/apps/nh-reader-christmas.png": "icons/holiday/hicolor/64x64/apps/nh-reader-christmas.png",
-          "/usr/share/icons/hicolor/64x64/apps/nh-reader-new-year.png": "icons/holiday/hicolor/64x64/apps/nh-reader-new-year.png",
-          "/usr/share/icons/hicolor/64x64/apps/nh-reader-halloween.png": "icons/holiday/hicolor/64x64/apps/nh-reader-halloween.png",
-          "/usr/share/icons/hicolor/128x128/apps/nh-reader-christmas.png": "icons/holiday/hicolor/128x128/apps/nh-reader-christmas.png",
-          "/usr/share/icons/hicolor/128x128/apps/nh-reader-new-year.png": "icons/holiday/hicolor/128x128/apps/nh-reader-new-year.png",
-          "/usr/share/icons/hicolor/128x128/apps/nh-reader-halloween.png": "icons/holiday/hicolor/128x128/apps/nh-reader-halloween.png",
-          "/usr/share/icons/hicolor/256x256/apps/nh-reader-christmas.png": "icons/holiday/hicolor/256x256/apps/nh-reader-christmas.png",
-          "/usr/share/icons/hicolor/256x256/apps/nh-reader-new-year.png": "icons/holiday/hicolor/256x256/apps/nh-reader-new-year.png",
-          "/usr/share/icons/hicolor/256x256/apps/nh-reader-halloween.png": "icons/holiday/hicolor/256x256/apps/nh-reader-halloween.png",
-          "/usr/share/icons/hicolor/512x512/apps/nh-reader-christmas.png": "icons/holiday/hicolor/512x512/apps/nh-reader-christmas.png",
-          "/usr/share/icons/hicolor/512x512/apps/nh-reader-new-year.png": "icons/holiday/hicolor/512x512/apps/nh-reader-new-year.png",
-          "/usr/share/icons/hicolor/512x512/apps/nh-reader-halloween.png": "icons/holiday/hicolor/512x512/apps/nh-reader-halloween.png"
+          "/usr/share/metainfo/NHReader.metainfo.xml": "metainfo/NHReader.metainfo.xml"
         }
       },
       "appimage": {
         "files": {
-          "/usr/share/metainfo/NHReader.metainfo.xml": "metainfo/NHReader.metainfo.xml",
-          "/usr/share/icons/hicolor/32x32/apps/nh-reader-christmas.png": "icons/holiday/hicolor/32x32/apps/nh-reader-christmas.png",
-          "/usr/share/icons/hicolor/32x32/apps/nh-reader-new-year.png": "icons/holiday/hicolor/32x32/apps/nh-reader-new-year.png",
-          "/usr/share/icons/hicolor/32x32/apps/nh-reader-halloween.png": "icons/holiday/hicolor/32x32/apps/nh-reader-halloween.png",
-          "/usr/share/icons/hicolor/48x48/apps/nh-reader-christmas.png": "icons/holiday/hicolor/48x48/apps/nh-reader-christmas.png",
-          "/usr/share/icons/hicolor/48x48/apps/nh-reader-new-year.png": "icons/holiday/hicolor/48x48/apps/nh-reader-new-year.png",
-          "/usr/share/icons/hicolor/48x48/apps/nh-reader-halloween.png": "icons/holiday/hicolor/48x48/apps/nh-reader-halloween.png",
-          "/usr/share/icons/hicolor/64x64/apps/nh-reader-christmas.png": "icons/holiday/hicolor/64x64/apps/nh-reader-christmas.png",
-          "/usr/share/icons/hicolor/64x64/apps/nh-reader-new-year.png": "icons/holiday/hicolor/64x64/apps/nh-reader-new-year.png",
-          "/usr/share/icons/hicolor/64x64/apps/nh-reader-halloween.png": "icons/holiday/hicolor/64x64/apps/nh-reader-halloween.png",
-          "/usr/share/icons/hicolor/128x128/apps/nh-reader-christmas.png": "icons/holiday/hicolor/128x128/apps/nh-reader-christmas.png",
-          "/usr/share/icons/hicolor/128x128/apps/nh-reader-new-year.png": "icons/holiday/hicolor/128x128/apps/nh-reader-new-year.png",
-          "/usr/share/icons/hicolor/128x128/apps/nh-reader-halloween.png": "icons/holiday/hicolor/128x128/apps/nh-reader-halloween.png",
-          "/usr/share/icons/hicolor/256x256/apps/nh-reader-christmas.png": "icons/holiday/hicolor/256x256/apps/nh-reader-christmas.png",
-          "/usr/share/icons/hicolor/256x256/apps/nh-reader-new-year.png": "icons/holiday/hicolor/256x256/apps/nh-reader-new-year.png",
-          "/usr/share/icons/hicolor/256x256/apps/nh-reader-halloween.png": "icons/holiday/hicolor/256x256/apps/nh-reader-halloween.png",
-          "/usr/share/icons/hicolor/512x512/apps/nh-reader-christmas.png": "icons/holiday/hicolor/512x512/apps/nh-reader-christmas.png",
-          "/usr/share/icons/hicolor/512x512/apps/nh-reader-new-year.png": "icons/holiday/hicolor/512x512/apps/nh-reader-new-year.png",
-          "/usr/share/icons/hicolor/512x512/apps/nh-reader-halloween.png": "icons/holiday/hicolor/512x512/apps/nh-reader-halloween.png"
+          "/usr/share/metainfo/NHReader.metainfo.xml": "metainfo/NHReader.metainfo.xml"
         }
       }
     },
-    "copyright": "Copyright © HELIX Origin",
+    "copyright": "Copyright \u00a9 HELIX Origin",
     "shortDescription": "NHentai gallery reader and downloader",
     "longDescription": "NH Reader is a native desktop client for nhentai: browse and search galleries, manage favourites and collections, download galleries for offline reading, and read them in paged or webtoon mode.",
     "active": true,
@@ -111,15 +57,6 @@
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.png"
-    ],
-    "resources": [
-      "icons/holiday/christmas.ico",
-      "icons/holiday/new-year.ico",
-      "icons/holiday/halloween.ico",
-      "icons/holiday/holiday-icons.ps1",
-      "icons/holiday/icns",
-      "icons/holiday/ico",
-      "icons/holiday/hicolor"
     ],
     "windows": {
       "webviewInstallMode": {
